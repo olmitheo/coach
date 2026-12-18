@@ -2,16 +2,71 @@
 // calculs.js : les calories, les macros, le poids moyen
 // ============================================================
 
-const ACTIVITES = {
-  sedentaire: { nom: 'Sédentaire', detail: 'Travail assis, peu de marche', facteur: 1.2 },
-  legere: { nom: 'Légère', detail: '1 à 3 séances par semaine', facteur: 1.375 },
-  moderee: { nom: 'Modérée', detail: '3 à 5 séances par semaine', facteur: 1.55 },
-  elevee: { nom: 'Élevée', detail: '6 à 7 séances ou métier physique', facteur: 1.725 }
+// ----- Les objectifs (repris du document du projet) -----
+// ajustement : comment les calories bougent par rapport à la dépense
+//   'deficit' / 'surplus' : selon le rythme choisi ; un nombre : écart fixe en kcal par jour
+// proteines : grammes par kg de poids de référence
+// poids : true si l'objectif a un poids visé (et donc un rythme)
+const OBJECTIFS = {
+  perte:       { nom: 'Perte de poids', detail: 'Déficit modéré', ajustement: 'deficit', proteines: 1.8, poids: true },
+  gras:        { nom: 'Perte de gras', detail: 'Léger déficit, protéines hautes', ajustement: 'deficit-leger', proteines: 2.2, poids: true },
+  masse:       { nom: 'Prise de masse', detail: 'Léger surplus, protéines hautes', ajustement: 'surplus', proteines: 2.0, poids: true },
+  maintien:    { nom: 'Maintien', detail: 'Rester à ton poids', ajustement: 0, proteines: 1.6 },
+  recompo:     { nom: 'Recomposition', detail: 'Perdre du gras et prendre du muscle, à poids presque stable', ajustement: -200, proteines: 2.2 },
+  force:       { nom: 'Force', detail: 'Soulever plus lourd', ajustement: 150, proteines: 2.0 },
+  endurance:   { nom: 'Endurance', detail: 'Courir, rouler ou nager plus longtemps', ajustement: 0, proteines: 1.6 },
+  performance: { nom: 'Performance dans un sport', detail: 'Foot, tennis, combat : vitesse et explosivité', ajustement: 0, proteines: 1.8 },
+  evenement:   { nom: 'Préparer un événement', detail: 'Une course, un triathlon, avec une date', ajustement: 0, proteines: 1.6 },
+  forme:       { nom: 'Remise en forme', detail: 'Reprendre après un long arrêt', ajustement: 0, proteines: 1.6 },
+  bienetre:    { nom: 'Bien-être', detail: 'Énergie, sommeil, stress, sans objectif de poids', ajustement: 0, proteines: 1.4 }
 };
 
+// ----- L'activité : le travail, puis le sport déjà pratiqué -----
+const TRAVAILS = {
+  assis:    { nom: 'Assis', detail: 'Bureau, études, peu de marche', facteur: 1.2 },
+  debout:   { nom: 'Debout', detail: 'Vente, enseignement, beaucoup de marche', facteur: 1.3 },
+  physique: { nom: 'Physique', detail: 'Chantier, manutention, port de charges', facteur: 1.45 }
+};
+const SPORTS = {
+  '0':   { nom: 'Pas de sport', ajout: 0 },
+  '1-2': { nom: '1 à 2 fois par semaine', ajout: 0.175 },
+  '3-4': { nom: '3 à 4 fois par semaine', ajout: 0.35 },
+  '5+':  { nom: '5 fois ou plus', ajout: 0.525 }
+};
+
+// ----- Le rythme, toujours dans les limites de sécurité -----
+// Pour une perte : kg par semaine (repère de sécurité : 0,5 à 0,9 kg, ou moins pour aller doucement).
+// Pour une prise de masse : surplus en kcal par jour.
+const RYTHMES = {
+  tranquille: { nom: 'Tranquille', detail: 'Sans pression', perte: 0.35, surplus: 150 },
+  normal:     { nom: 'Normal', detail: 'Le bon équilibre', perte: 0.5, surplus: 250 },
+  rapide:     { nom: 'Rapide', detail: 'Plus exigeant, toujours sans danger', perte: 0.8, surplus: 400 }
+};
+
+const JOURS = [
+  { id: 'lun', court: 'L', nom: 'Lundi' }, { id: 'mar', court: 'M', nom: 'Mardi' },
+  { id: 'mer', court: 'M', nom: 'Mercredi' }, { id: 'jeu', court: 'J', nom: 'Jeudi' },
+  { id: 'ven', court: 'V', nom: 'Vendredi' }, { id: 'sam', court: 'S', nom: 'Samedi' },
+  { id: 'dim', court: 'D', nom: 'Dimanche' }
+];
+
 const KCAL_PAR_KG = 7700;        // environ 7 700 kcal pour 1 kg de graisse
-const DEFICIT_VISE = 550;        // environ 0,5 kg perdu par semaine
-const MINIMUM_KCAL = { homme: 1500, femme: 1200 }; // jamais en dessous
+const MINIMUM_KCAL = { homme: 1500, femme: 1200 }; // jamais en dessous, quel que soit l'objectif
+
+// Les anciens profils (première version) avaient un seul choix « activité » : on le convertit
+function migrerProfil(p) {
+  if (!p) return p;
+  if (p.activite && !p.travail) {
+    const anciens = { sedentaire: '0', legere: '1-2', moderee: '3-4', elevee: '5+' };
+    p.travail = 'assis';
+    p.sport = anciens[p.activite] || '1-2';
+    delete p.activite;
+  }
+  if (!p.rythme) p.rythme = 'normal';
+  if (!p.jours) p.jours = [];
+  if (!OBJECTIFS[p.objectif]) p.objectif = 'perte';
+  return p;
+}
 
 // ----- Poids -----
 
@@ -32,26 +87,47 @@ function poidsActuel() {
   return { kg: etat.profil.poids, source: 'poids de départ' };
 }
 
+// Vrai si l'objectif a un poids visé
+function objectifAvecPoids(profil) {
+  return Boolean(OBJECTIFS[profil.objectif] && OBJECTIFS[profil.objectif].poids);
+}
+
 // ----- Le plan : calories et macros -----
 function calculerPlan(profil, poids) {
+  const objectif = OBJECTIFS[profil.objectif];
+  const rythme = RYTHMES[profil.rythme] || RYTHMES.normal;
   const tailleM = profil.taille / 100;
 
   // 1. Métabolisme de base (formule de Mifflin-St Jeor) : ce que le corps brûle au repos
   const base = 10 * poids + 6.25 * profil.taille - 5 * profil.age + (profil.sexe === 'homme' ? 5 : -161);
 
-  // 2. Dépense de la journée, selon l'activité
-  const depense = base * ACTIVITES[profil.activite].facteur;
+  // 2. Dépense de la journée : le travail, plus le sport déjà pratiqué
+  const facteur = Math.min(1.9, TRAVAILS[profil.travail].facteur + SPORTS[profil.sport].ajout);
+  const depense = base * facteur;
 
-  // 3. Objectif : un déficit modéré, jamais plus de 25 % de la dépense, jamais sous le minimum
+  // 3. Calories visées selon l'objectif et le rythme
+  //    Un déficit ne dépasse jamais 25 % de la dépense, et on ne descend jamais sous le minimum.
   const minimum = MINIMUM_KCAL[profil.sexe];
-  const deficit = Math.min(DEFICIT_VISE, depense * 0.25);
-  const cible = Math.round(Math.max(minimum, depense - deficit) / 10) * 10;
-  const perteParSemaine = Math.max(0, ((depense - cible) * 7) / KCAL_PAR_KG);
+  let ecart = 0;
+  let deficitPlafonne = false;
+  if (objectif.ajustement === 'deficit' || objectif.ajustement === 'deficit-leger') {
+    const kgSemaine = rythme.perte * (objectif.ajustement === 'deficit-leger' ? 0.6 : 1);
+    const voulu = (kgSemaine * KCAL_PAR_KG) / 7;
+    const deficit = Math.min(voulu, depense * 0.25);
+    deficitPlafonne = deficit < voulu - 1;
+    ecart = -deficit;
+  } else if (objectif.ajustement === 'surplus') {
+    ecart = rythme.surplus;
+  } else {
+    ecart = objectif.ajustement;
+  }
+  const cible = Math.round(Math.max(minimum, depense + ecart) / 10) * 10;
+  const variationParSemaine = ((cible - depense) * 7) / KCAL_PAR_KG; // négatif = perte
 
   // 4. Macros. Pour une personne en surpoids, on calcule sur un poids « de référence »
   //    (celui d'un IMC de 25), sinon les protéines seraient trop hautes.
   const reference = Math.min(poids, 25 * tailleM * tailleM);
-  const proteines = Math.round(1.8 * reference);
+  const proteines = Math.round(objectif.proteines * reference);
   let lipides = Math.round(0.8 * reference);
   let glucides = Math.round((cible - proteines * 4 - lipides * 9) / 4);
   if (glucides < 100) {
@@ -60,33 +136,35 @@ function calculerPlan(profil, poids) {
     glucides = Math.max(0, Math.round((cible - proteines * 4 - lipides * 9) / 4));
   }
 
-  // 5. Quand l'objectif serait atteint
-  const aPerdre = poids - profil.poidsVise;
-  const semaines = aPerdre > 0 && perteParSemaine > 0 ? Math.ceil(aPerdre / perteParSemaine) : 0;
+  // 5. Quand le poids visé serait atteint
+  const avecPoids = objectif.poids && profil.poidsVise;
+  const ecartPoids = avecPoids ? profil.poidsVise - poids : 0; // négatif = à perdre
+  let semaines = 0;
+  if (avecPoids && ecartPoids !== 0 && Math.sign(ecartPoids) === Math.sign(variationParSemaine)) {
+    semaines = Math.ceil(Math.abs(ecartPoids / variationParSemaine));
+  }
   const dateFin = semaines ? ajouterJours(cleDuJour(), semaines * 7) : null;
 
   // 6. Avertissements de sécurité
   const alertes = [];
   const imcActuel = poids / (tailleM * tailleM);
-  const imcVise = profil.poidsVise / (tailleM * tailleM);
-  if (aPerdre <= 0) {
-    alertes.push('Le poids visé est déjà atteint. Choisis un poids visé plus bas que ton poids actuel.');
+  if (avecPoids) {
+    const imcVise = profil.poidsVise / (tailleM * tailleM);
+    const veutPerdre = objectif.ajustement !== 'surplus';
+    if (veutPerdre && ecartPoids >= 0) alertes.push('Le poids visé est déjà atteint. Choisis un poids visé plus bas que ton poids actuel.');
+    if (!veutPerdre && ecartPoids <= 0) alertes.push('Pour une prise de masse, choisis un poids visé plus haut que ton poids actuel.');
+    if (imcVise < 18.5) alertes.push(`Le poids visé correspond à un IMC de ${fmt(imcVise, 1)}, sous le seuil de 18,5. Un poids visé plus haut est plus sûr.`);
+    if (veutPerdre && (-ecartPoids > poids * 0.15 || imcActuel >= 35)) alertes.push("Pour une perte de cette ampleur, demande d'abord l'avis d'un médecin.");
   }
-  if (imcVise < 18.5) {
-    alertes.push(`Le poids visé correspond à un IMC de ${fmt(imcVise, 1)}, sous le seuil de 18,5. Un poids visé plus haut est plus sûr.`);
-  }
-  if (aPerdre > poids * 0.15 || imcActuel >= 35) {
-    alertes.push("Pour une perte de cette ampleur, demande d'abord l'avis d'un médecin.");
-  }
-  if (cible === minimum) {
-    alertes.push(`Ton objectif est fixé au minimum de ${fmt(minimum)} kcal. La perte sera plus lente, c'est normal.`);
-  }
+  if (deficitPlafonne && cible > minimum) alertes.push('Le rythme est limité pour rester sans danger : le déficit ne dépasse jamais un quart de ta dépense.');
+  if (cible === minimum && ecart < 0) alertes.push(`Ton objectif est fixé au minimum de ${fmt(minimum)} kcal. La perte sera plus lente, c'est normal.`);
 
   return {
     base: Math.round(base),
     depense: Math.round(depense),
     cible, proteines, glucides, lipides,
-    perteParSemaine, semaines, dateFin, alertes
+    variationParSemaine, perteParSemaine: Math.max(0, -variationParSemaine),
+    semaines, dateFin, alertes
   };
 }
 

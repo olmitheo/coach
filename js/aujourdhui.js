@@ -7,7 +7,6 @@ const ecranAujourdhui = {
     const cle = cleDuJour();
     const plan = planDuJour();
     const mange = totalJour(cle, 'mange');
-    const prevu = totalJour(cle, 'prevu');
     const restant = Math.round(plan.cible - mange.kcal);
     const pourcent = (valeur, total) => Math.min(100, Math.round((valeur / total) * 100));
 
@@ -22,13 +21,8 @@ const ecranAujourdhui = {
     const jour = journalDuJour(cle);
     const lignesRepas = REPAS.map((r) => {
       const liste = jour[r.id];
-      let valeur = 'Rien de prévu';
-      if (liste.length) {
-        const m = Math.round(totalAliments(liste, 'mange').kcal);
-        const p = Math.round(totalAliments(liste, 'prevu').kcal);
-        const toutSaisi = liste.every((l) => l.mange !== null);
-        valeur = toutSaisi ? `${fmt(m)} kcal mangées` : `${fmt(p)} kcal prévues`;
-      }
+      let valeur = 'Rien pour l’instant';
+      if (liste.length) valeur = `${fmt(Math.round(totalAliments(liste, 'mange').kcal))} kcal`;
       return `<a class="ligne" href="#repas"><span>${r.nom}</span><span class="valeur">${valeur}</span></a>`;
     }).join('');
 
@@ -46,7 +40,7 @@ const ecranAujourdhui = {
             : `<b style="font-weight: 600" class="ecart-plus">${fmt(-restant)}</b> kcal en trop`}</span>
         </div>
         <div class="barre epaisse"><div class="accent" style="width: ${pourcent(mange.kcal, plan.cible)}%"></div></div>
-        <div class="discret">${fmt(mange.kcal)} mangées sur ${fmt(plan.cible)} kcal, ${fmt(prevu.kcal)} prévues</div>
+        <div class="discret">${fmt(Math.round(mange.kcal))} mangées sur ${fmt(plan.cible)} kcal</div>
         <div class="macros">
           ${macro('Protéines', mange.p, plan.proteines)}
           ${macro('Glucides', mange.g, plan.glucides)}
@@ -69,26 +63,36 @@ function htmlBlocPoids() {
   const p = etat.profil;
   const actuel = poidsActuel().kg;
   const moyenne = poidsMoyen7j();
-  const parcouru = p.poids - actuel;
-  const total = p.poids - p.poidsVise;
-  const progression = total > 0 ? Math.max(0, Math.min(100, Math.round((parcouru / total) * 100))) : 0;
+  const difference = actuel - p.poids;
   const plan = planDuJour();
+  const avecPoids = objectifAvecPoids(p);
 
   let phrase;
-  if (parcouru > 0.05) phrase = `−${fmt(parcouru, 1)} kg depuis le départ`;
-  else if (parcouru < -0.05) phrase = `+${fmt(-parcouru, 1)} kg depuis le départ, seule la tendance compte`;
+  if (difference < -0.05) phrase = `−${fmt(-difference, 1)} kg depuis le départ`;
+  else if (difference > 0.05) phrase = `+${fmt(difference, 1)} kg depuis le départ`;
   else phrase = 'Point de départ';
+  // Pour une perte, une hausse du poids n'est qu'une variation : seule la tendance compte
+  if (avecPoids && p.poidsVise < p.poids && difference > 0.05) phrase += ', seule la tendance compte';
   if (plan.semaines) phrase += `, environ ${plan.semaines} semaines restantes`;
+
+  let barre = '';
+  let titre = `${fmt(actuel, 1)} kg`;
+  if (avecPoids) {
+    const total = p.poidsVise - p.poids;
+    const progression = total ? Math.max(0, Math.min(100, Math.round(((actuel - p.poids) / total) * 100))) : 0;
+    titre += `, objectif ${fmt(p.poidsVise, 1)} kg`;
+    barre = `<div class="barre" role="img" aria-label="${progression} % du chemin vers le poids visé">
+        <div class="accent" style="width: ${progression}%"></div>
+      </div>`;
+  }
 
   return `
     <section style="border-top: 1px solid var(--ligne); padding-top: 14px">
       <div class="titre-ligne">
         <h2>Poids</h2>
-        <span>${fmt(actuel, 1)} kg, objectif ${fmt(p.poidsVise, 1)} kg</span>
+        <span>${titre}</span>
       </div>
-      <div class="barre" role="img" aria-label="${progression} % du chemin vers le poids visé">
-        <div class="accent" style="width: ${progression}%"></div>
-      </div>
+      ${barre}
       <div class="discret">${phrase}</div>
       ${moyenne === null ? '<div class="discret">Aucune pesée cette semaine : pense à te peser.</div>' : ''}
       <a class="bouton secondaire" href="#suivi">Ajouter une pesée</a>

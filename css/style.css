@@ -1,4 +1,4 @@
-/* ===== Les deux thèmes, couleurs reprises de la maquette « Version pro » ===== */
+/* ===== Les cinq thèmes, couleurs reprises de la maquette « Version pro » ===== */
 html[data-theme="nuit"] {
   --fond: #0E1113;
   --carte: #171B1E;
@@ -25,6 +25,48 @@ html[data-theme="blanc"] {
   --accent-texte: #B5460B;
   --sur-accent: #1A0B03;
   --remplissage: #12171A;
+  color-scheme: light;
+}
+html[data-theme="ciel"] {
+  --fond: #EDF3F8;
+  --carte: #FFFFFF;
+  --ligne: #D3DEE8;
+  --piste: #D3DEE8;
+  --texte: #0F2233;
+  --discret: #4C6073;
+  --bord: #768BA0;
+  --accent: #1E5FA8;
+  --accent-texte: #1E5FA8;
+  --sur-accent: #FFFFFF;
+  --remplissage: #0F2233;
+  color-scheme: light;
+}
+html[data-theme="sapin"] {
+  --fond: #0F1F18;
+  --carte: #172A21;
+  --ligne: #294036;
+  --piste: #2F4A3E;
+  --texte: #F0F4EF;
+  --discret: #9DB3A7;
+  --bord: #5C7B6C;
+  --accent: #E9B93A;
+  --accent-texte: #E9B93A;
+  --sur-accent: #1F1602;
+  --remplissage: #F0F4EF;
+  color-scheme: dark;
+}
+html[data-theme="menthe"] {
+  --fond: #EFF6F1;
+  --carte: #FFFFFF;
+  --ligne: #D2E0D7;
+  --piste: #D2E0D7;
+  --texte: #11261C;
+  --discret: #4E6558;
+  --bord: #758E81;
+  --accent: #14694A;
+  --accent-texte: #14694A;
+  --sur-accent: #FFFFFF;
+  --remplissage: #11261C;
   color-scheme: light;
 }
 
@@ -143,12 +185,12 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--discret);
 .erreurs { color: var(--accent-texte); font-size: 14px; line-height: 1.45; }
 .erreurs:empty { display: none; }
 
-/* ===== Repas : tableau Prévu / Mangé ===== */
+/* ===== Repas : tableau des aliments (la colonne « Prévu » est cachée pour l'instant) ===== */
 .tableau-entete, .aliment {
-  display: grid; grid-template-columns: minmax(0, 1fr) 60px 70px 36px; gap: 6px; align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1fr) 70px 36px; gap: 6px; align-items: center;
 }
 .tableau-entete { font-size: 13px; color: var(--discret); padding-bottom: 8px; border-bottom: 1px solid var(--ligne); }
-.tableau-entete span:nth-child(2), .tableau-entete span:nth-child(3) { text-align: right; }
+.tableau-entete span:nth-child(2) { text-align: right; }
 .aliment { min-height: 60px; border-bottom: 1px solid var(--ligne); }
 .aliment .nom { font-size: 15px; min-width: 0; }
 .aliment .nom span { display: block; overflow-wrap: anywhere; }
@@ -159,15 +201,30 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--discret);
 .ecart-plus { color: var(--accent-texte); }
 .navigation-jour { display: flex; align-items: center; gap: 2px; }
 
-/* ===== Fenêtre du bas (ajout d'aliment) ===== */
+/* ===== Panneau plein écran (ajout d'aliment) ===== */
+/* La hauteur suit la partie visible de l'écran : quand le clavier s'ouvre,
+   le JavaScript met à jour --hauteur-visible pour que rien ne passe dessous. */
 dialog.feuille {
-  width: 100%; max-width: 480px; max-height: 88dvh; margin: auto auto 0;
-  border: 0; border-radius: 16px 16px 0 0; padding: 20px 20px calc(env(safe-area-inset-bottom) + 20px);
-  background: var(--fond); color: var(--texte); border-top: 1px solid var(--ligne);
+  position: fixed; top: var(--haut-visible, 0px); left: 0;
+  width: 100%; max-width: none; height: var(--hauteur-visible, 100dvh); max-height: none;
+  margin: 0; border: 0; border-radius: 0; padding: 0;
+  background: var(--fond); color: var(--texte);
 }
-dialog.feuille::backdrop { background: rgba(0, 0, 0, 0.55); }
-dialog.feuille[open] { display: flex; flex-direction: column; gap: 14px; }
-.resultats { overflow-y: auto; max-height: 46dvh; border-top: 1px solid var(--ligne); }
+dialog.feuille::backdrop { background: var(--fond); }
+dialog.feuille[open] { display: flex; flex-direction: column; }
+.feuille-haut {
+  flex: none; display: flex; flex-direction: column; gap: 12px;
+  padding: calc(env(safe-area-inset-top) + 12px) 20px 12px;
+  border-bottom: 1px solid var(--ligne);
+}
+.feuille-corps {
+  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  padding: 4px 20px calc(env(safe-area-inset-bottom) + 24px);
+  display: flex; flex-direction: column; gap: 14px;
+}
+.feuille-haut, .feuille-corps { width: 100%; max-width: 480px; margin: 0 auto; }
+.resultats { border-top: 0; }
+.rubrique { font-size: 13px; font-weight: 600; color: var(--discret); text-transform: uppercase; letter-spacing: 0.04em; padding-top: 10px; }
 .resultats button { width: 100%; background: transparent; border: 0; border-bottom: 1px solid var(--ligne); text-align: left; padding: 10px 0; min-height: 52px; display: flex; justify-content: space-between; align-items: center; gap: 12px; font-size: 15px; }
 .resultats button .discret { flex: none; }
 
@@ -192,3 +249,35 @@ dialog.feuille[open] { display: flex; flex-direction: column; gap: 14px; }
 }
 .onglets a[aria-current="page"] { color: var(--texte); font-weight: 600; }
 .sans-onglets .onglets { display: none; }
+
+/* Choix de l'unité (grammes, 1 œuf, 1 tranche…) : des pastilles qui passent à la ligne */
+.pastilles { display: flex; flex-wrap: wrap; gap: 8px; }
+.pastilles label { position: relative; display: flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--bord); border-radius: 20px; font-size: 15px; color: var(--texte); cursor: pointer; }
+.pastilles input { position: absolute; opacity: 0; width: 1px; height: 1px; }
+.pastilles label:has(input:checked) { background: var(--texte); color: var(--fond); border-color: var(--texte); font-weight: 600; }
+.pastilles label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* Macros sous chaque aliment, et total en bas de chaque repas */
+.aliment { padding: 8px 0; }
+.aliment .macros-ligne { font-size: 12px; }
+.total-repas { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding-top: 10px; font-size: 13px; color: var(--discret); }
+.total-repas b { font-weight: 600; color: var(--texte); }
+
+/* Petite étiquette « estimation » pour les plats de restaurant */
+.etiquette { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 4px; border: 1px solid var(--bord); color: var(--discret); vertical-align: 1px; white-space: nowrap; }
+
+/* Raccourcis en haut de la recherche */
+.ligne-plat { display: flex; align-items: center; border-bottom: 1px solid var(--ligne); }
+.resultats .ligne-plat button[data-plat] { flex: 1; border-bottom: 0; }
+.ligne-plat .retirer { width: 44px; height: 52px; border: 0; background: transparent; color: var(--discret); display: flex; align-items: center; justify-content: center; padding: 0; flex: none; }
+details.restaurant summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; min-height: 44px; align-items: center; }
+details.restaurant summary::-webkit-details-marker { display: none; }
+details.restaurant summary::after { content: "+"; font-size: 20px; font-weight: 400; }
+details.restaurant[open] summary::after { content: "−"; }
+.bouton-favori { align-self: flex-start; border: 0; background: transparent; padding: 6px 0; min-height: 44px; font-size: 15px; color: var(--accent-texte); }
+
+/* Jours d'entraînement : sept pastilles rondes sur une ligne */
+.pastilles.jours { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.pastilles.jours label { justify-content: center; padding: 0; aspect-ratio: 1; min-height: 0; border-radius: 50%; font-weight: 600; }
+/* Texte lu par VoiceOver mais caché à l'écran */
+.cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }

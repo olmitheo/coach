@@ -8,10 +8,13 @@ const CLE_STOCKAGE = 'coach-v1';
 function etatVide() {
   return {
     profil: null,      // âge, sexe, taille, poids, objectif...
-    theme: 'auto',     // 'auto', 'nuit' ou 'blanc'
+    theme: 'blanc',    // 'blanc', 'nuit', 'ciel', 'sapin' ou 'menthe'
     aliments: [],      // les aliments créés par l'utilisateur
     journal: {},       // les repas, rangés par jour : { '2026-12-17': { dejeuner: [...] } }
-    pesees: []         // [{ date: '2026-12-17', kg: 87.8 }]
+    pesees: [],        // [{ date: '2026-12-17', kg: 87.8 }]
+    favoris: [],       // identifiants des aliments favoris
+    recents: [],       // derniers aliments ajoutés : [{ alimentId, unite, nombre }]
+    plats: []          // plats enregistrés : [{ id, nom, lignes: [{ alimentId, mange, portion }] }]
   };
 }
 
@@ -38,10 +41,13 @@ const REPAS = [
   { id: 'diner', nom: 'Dîner' }
 ];
 
-// ----- Aliments de départ -----
+// ----- Aliments -----
+// La liste principale vient de la table Ciqual 2025 (fichier js/ciqual.js).
 // Valeurs pour 100 g : kcal, protéines (p), glucides (g), lipides (l).
-// Valeurs moyennes courantes, à vérifier plus tard avec la table Ciqual.
-const ALIMENTS_DE_BASE = [
+
+// Les 32 aliments de la première version : ils ne sont plus proposés dans la recherche,
+// mais on les garde pour que les repas déjà enregistrés s'affichent toujours.
+const ALIMENTS_ANCIENS = [
   ['a01', 'Blanc de poulet, cuit', 150, 30, 0, 3],
   ['a02', 'Steak haché 5 %, cru', 125, 21, 0, 5],
   ['a03', 'Saumon, cru', 200, 20, 0, 13],
@@ -76,12 +82,43 @@ const ALIMENTS_DE_BASE = [
   ['a32', 'Avocat', 160, 2, 1.5, 15]
 ].map(([id, nom, kcal, p, g, l]) => ({ id, nom, kcal, p, g, l }));
 
+const ALIMENTS_CIQUAL = CIQUAL.map(([id, nom, kcal, p, g, l]) => ({ id, nom, kcal, p, g, l, source: 'ciqual' }));
+
+// Ceux que l'on peut chercher : ceux créés par l'utilisateur, les plats de restaurant, puis Ciqual
 function tousLesAliments() {
-  return ALIMENTS_DE_BASE.concat(etat.aliments);
+  return etat.aliments.concat(ALIMENTS_RESTAURANT, ALIMENTS_CIQUAL);
 }
 
+// Retrouver un aliment par son identifiant (un index rend la recherche instantanée)
+const INDEX_ALIMENTS = new Map(ALIMENTS_CIQUAL.concat(ALIMENTS_RESTAURANT, ALIMENTS_ANCIENS).map((a) => [a.id, a]));
 function trouverAliment(id) {
-  return tousLesAliments().find((a) => a.id === id);
+  return INDEX_ALIMENTS.get(id) || etat.aliments.find((a) => a.id === id);
+}
+
+// « Pâtes », « pates » et « Œuf », « oeuf » doivent se trouver pareil
+function sansAccents(texte) {
+  return texte.toLowerCase().replace(/œ/g, 'oe').replace(/æ/g, 'ae')
+    .normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim();
+}
+
+// Recherche : tous les mots tapés doivent être dans le nom.
+// Les noms qui commencent par le premier mot passent devant, puis le « cru », puis les plus courts.
+function chercherAliments(texte, limite = 60) {
+  const mots = sansAccents(texte).split(/[\s,]+/).filter(Boolean);
+  if (!mots.length) return [];
+  const trouves = [];
+  for (const a of tousLesAliments()) {
+    const nom = a.nomSimple || (a.nomSimple = sansAccents(a.nom));
+    if (!mots.every((m) => nom.includes(m))) continue;
+    let score = 0;
+    if (nom.startsWith(mots[0])) score -= 100;
+    if (/\bcrue?s?\b/.test(nom)) score -= 20;
+    if (!a.source) score -= 50; // ses propres aliments d'abord
+    if (a.estimation) score -= 10; // puis les plats de restaurant
+    score += nom.length / 10;
+    trouves.push({ a, score });
+  }
+  return trouves.sort((x, y) => x.score - y.score).slice(0, limite).map((t) => t.a);
 }
 
 // ----- Dates : un jour s'écrit '2026-12-17' -----

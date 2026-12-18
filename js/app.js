@@ -29,17 +29,21 @@ function boutonProfil() {
   </a>`;
 }
 
-// ----- Thème Nuit ou Blanc -----
-const reglageSombre = window.matchMedia('(prefers-color-scheme: dark)');
+// ----- Les thèmes (Blanc par défaut) -----
+// fond : la couleur de la barre du haut de l'iPhone
+const THEMES = {
+  blanc:  { nom: 'Blanc', fond: '#FFFFFF' },
+  nuit:   { nom: 'Nuit', fond: '#0E1113' },
+  ciel:   { nom: 'Bleu clair', fond: '#EDF3F8' },
+  sapin:  { nom: 'Vert sapin', fond: '#0F1F18' },
+  menthe: { nom: 'Menthe', fond: '#EFF6F1' }
+};
 
 function appliquerTheme() {
-  let theme = etat.theme;
-  if (theme === 'auto') theme = reglageSombre.matches ? 'nuit' : 'blanc';
-  document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]').content = theme === 'nuit' ? '#0E1113' : '#FFFFFF';
+  if (!THEMES[etat.theme]) etat.theme = 'blanc'; // l'ancien réglage « Auto » devient Blanc
+  document.documentElement.dataset.theme = etat.theme;
+  document.querySelector('meta[name="theme-color"]').content = THEMES[etat.theme].fond;
 }
-// Si l'iPhone passe en mode sombre pendant que l'appli est ouverte
-reglageSombre.addEventListener('change', appliquerTheme);
 
 // ----- Affichage de l'écran demandé -----
 function afficher() {
@@ -63,9 +67,17 @@ function afficher() {
 
 window.addEventListener('hashchange', () => {
   profilVientDEtreCree = false;
+  if (etat.profil) installation = null; // on quitte « Modifier mes réponses » en changeant d'écran
   afficher();
   window.scrollTo(0, 0);
 });
 
-appliquerTheme();
+// Les données de la première version restent valables : on les met au nouveau format
+if (etat.profil) {
+  etat.profil = migrerProfil(etat.profil);
+  appliquerTheme();
+  sauver();
+} else {
+  appliquerTheme();
+}
 afficher();
