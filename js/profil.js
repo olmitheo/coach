@@ -313,7 +313,8 @@ function htmlResume() {
     <section>
       <h2>Données</h2>
       <p class="discret">Tes données restent sur ce téléphone, dans ce navigateur.</p>
-      <button class="bouton secondaire" type="button" id="tout-effacer">Effacer toutes mes données</button>
+      <button class="bouton secondaire" type="button" id="recommencer">Recommencer l'installation</button>
+      <p class="discret">Efface ton profil, tes repas, tes pesées, tes favoris et tes plats, puis repose les questions depuis le début.</p>
     </section>`;
 }
 
@@ -332,15 +333,17 @@ function brancherResume() {
     });
   });
 
-  document.getElementById('tout-effacer').addEventListener('click', () => {
-    if (confirm('Effacer le profil, les repas et les pesées ? Cette action est définitive.')) {
-      localStorage.removeItem(CLE_STOCKAGE);
-      etat = etatVide();
-      installation = null;
-      appliquerTheme();
-      location.hash = '';
-      afficher();
-    }
+  // Recommencer l'installation : on efface tout (après confirmation), puis on repart de la première question
+  document.getElementById('recommencer').addEventListener('click', () => {
+    const ok = confirm("Recommencer l'installation ?\n\nTon profil, tes repas, tes pesées, tes favoris et tes plats enregistrés seront effacés. Cette action est définitive.");
+    if (!ok) return;
+    localStorage.removeItem(CLE_STOCKAGE);
+    etat = etatVide();
+    installation = null;
+    appliquerTheme();
+    history.replaceState(null, '', '#profil');
+    afficher(); // sans profil, l'écran Profil lance l'installation à l'étape 1
+    window.scrollTo(0, 0);
   });
 }
 
