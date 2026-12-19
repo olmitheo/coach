@@ -51,11 +51,20 @@ const ecranRepas = {
           </div>
         </header>
 
-        <section class="chiffres" aria-label="Ce qu'il reste pour la journée">
-          <div><div class="discret">Restant</div><div class="nombre grand" id="reste-kcal"></div><div class="discret">kcal</div></div>
-          <div><div class="discret">Protéines</div><div class="nombre" id="reste-p"></div><div class="discret">sur ${plan.proteines} g</div></div>
-          <div><div class="discret">Glucides</div><div class="nombre" id="reste-g"></div><div class="discret">sur ${plan.glucides} g</div></div>
-          <div><div class="discret">Lipides</div><div class="nombre" id="reste-l"></div><div class="discret">sur ${plan.lipides} g</div></div>
+        <section class="progression" aria-label="Ta journée">
+          <div class="titre-ligne">
+            <span><b id="kcal-mange">0</b> / ${fmt(plan.cible)} kcal</span>
+            <span class="reste" id="kcal-reste"></span>
+          </div>
+          <div class="barre epaisse"><div id="barre-kcal"></div></div>
+          <div class="macros-barres">
+            ${[['p', 'Protéines', plan.proteines], ['g', 'Glucides', plan.glucides], ['l', 'Lipides', plan.lipides]].map(([cle, nom, objectif]) => `
+              <div>
+                <div>${nom}</div>
+                <div class="haut"><span><b id="macro-${cle}">0</b> / ${objectif} g</span></div>
+                <div class="barre"><div id="barre-${cle}"></div></div>
+              </div>`).join('')}
+          </div>
         </section>
 
         ${cartes}
@@ -208,12 +217,26 @@ function mettreAJourChiffres() {
       `<span>Total du repas</span><span><b>${fmt(Math.round(t.kcal))} kcal</b> · ${texteMacros(t)}</span>`;
   });
 
+  // La progression de la journée : la barre passe en orange discret si l'objectif est dépassé
   const mange = totalJour(jourRepas, 'mange');
-  const reste = Math.round(plan.cible - mange.kcal);
-  document.getElementById('reste-kcal').innerHTML = reste >= 0 ? fmt(reste) : `<span class="ecart-plus">−${fmt(-reste)}</span>`;
-  document.getElementById('reste-p').textContent = `${Math.round(mange.p)} g`;
-  document.getElementById('reste-g').textContent = `${Math.round(mange.g)} g`;
-  document.getElementById('reste-l').textContent = `${Math.round(mange.l)} g`;
+  const kcal = Math.round(mange.kcal);
+  const reste = plan.cible - kcal;
+  const remplir = (barre, valeur, objectif) => {
+    barre.style.width = `${objectif ? Math.min(100, (valeur / objectif) * 100) : 0}%`;
+    barre.classList.toggle('trop', valeur > objectif);
+  };
+  document.getElementById('kcal-mange').textContent = fmt(kcal);
+  const texteReste = document.getElementById('kcal-reste');
+  texteReste.textContent = reste >= 0 ? `reste ${fmt(reste)} kcal` : `+${fmt(-reste)} kcal`;
+  texteReste.classList.toggle('plus', reste < 0);
+  remplir(document.getElementById('barre-kcal'), kcal, plan.cible);
+  [['p', plan.proteines], ['g', plan.glucides], ['l', plan.lipides]].forEach(([cle, objectif]) => {
+    const valeur = Math.round(mange[cle]);
+    const nombre = document.getElementById(`macro-${cle}`);
+    nombre.textContent = fmt(valeur);
+    nombre.classList.toggle('plus', valeur > objectif);
+    remplir(document.getElementById(`barre-${cle}`), valeur, objectif);
+  });
 }
 
 // ============================================================

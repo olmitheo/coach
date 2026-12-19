@@ -1,5 +1,7 @@
 /* ===== Les cinq thèmes, couleurs reprises de la maquette « Version pro » ===== */
 html[data-theme="nuit"] {
+  --depasse: #D9925A;        /* orange discret : objectif dépassé */
+  --depasse-texte: #E8A774;
   --fond: #0E1113;
   --carte: #171B1E;
   --ligne: #272D31;
@@ -14,6 +16,8 @@ html[data-theme="nuit"] {
   color-scheme: dark;
 }
 html[data-theme="blanc"] {
+  --depasse: #E9A46E;        /* orange discret : objectif dépassé */
+  --depasse-texte: #A9561D;
   --fond: #FFFFFF;
   --carte: #F5F6F7;
   --ligne: #E2E5E8;
@@ -28,6 +32,8 @@ html[data-theme="blanc"] {
   color-scheme: light;
 }
 html[data-theme="ciel"] {
+  --depasse: #E3A06A;        /* orange discret : objectif dépassé */
+  --depasse-texte: #A3561F;
   --fond: #EDF3F8;
   --carte: #FFFFFF;
   --ligne: #D3DEE8;
@@ -42,6 +48,8 @@ html[data-theme="ciel"] {
   color-scheme: light;
 }
 html[data-theme="sapin"] {
+  --depasse: #D9925A;        /* orange discret : objectif dépassé */
+  --depasse-texte: #EDB287;
   --fond: #0F1F18;
   --carte: #172A21;
   --ligne: #294036;
@@ -56,6 +64,8 @@ html[data-theme="sapin"] {
   color-scheme: dark;
 }
 html[data-theme="menthe"] {
+  --depasse: #E3A06A;        /* orange discret : objectif dépassé */
+  --depasse-texte: #A0531C;
   --fond: #EFF6F1;
   --carte: #FFFFFF;
   --ligne: #D2E0D7;
@@ -123,9 +133,6 @@ section { display: flex; flex-direction: column; gap: 10px; }
 .ligne:last-child { border-bottom: 0; }
 .ligne .valeur { color: var(--discret); text-align: right; }
 .ligne .valeur.fort { color: var(--texte); font-weight: 600; }
-.chiffres { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; gap: 8px; padding: 12px 0; border-top: 1px solid var(--ligne); border-bottom: 1px solid var(--ligne); }
-.chiffres .nombre { font-size: 18px; font-weight: 600; line-height: 31px; }
-.chiffres .nombre.grand { font-size: 24px; }
 .alerte { border-left: 0; background: transparent; border: 1px solid var(--accent-texte); border-radius: 10px; padding: 12px; font-size: 14px; line-height: 1.45; }
 
 /* ===== Barres de progression ===== */
@@ -302,3 +309,16 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .rubrique-calcul { font-size: 14px; font-weight: 600; padding-top: 4px; }
 .proposition { border: 1px solid var(--accent); }
 .proposition .bouton { width: 100%; }
+
+/* Repas : progression de la journée (calories, puis protéines, glucides, lipides) */
+.progression { display: grid; gap: 10px; padding: 12px 0 14px; border-top: 1px solid var(--ligne); border-bottom: 1px solid var(--ligne); }
+.progression .titre-ligne { align-items: baseline; font-size: 15px; }
+.progression .titre-ligne b { font-size: 22px; font-weight: 600; }
+.progression .reste { color: var(--discret); }
+.progression .reste.plus { color: var(--depasse-texte); font-weight: 600; }
+.barre > div.trop { background: var(--depasse); }
+.macros-barres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.macros-barres > div { display: grid; gap: 4px; font-size: 12px; }
+.macros-barres .haut { display: flex; justify-content: space-between; gap: 4px; color: var(--discret); }
+.macros-barres .haut b { font-weight: 600; color: var(--texte); }
+.macros-barres .haut b.plus { color: var(--depasse-texte); }
