@@ -1,15 +1,27 @@
 // ============================================================
 // aliments.js : la liste courte des aliments proposés dans la recherche
 // ============================================================
-// Chaque ligne : [nom affiché, code Ciqual, unité facultative]
+// Chaque ligne : [nom affiché, code Ciqual, unités facultatives]
 // Les kcal, protéines, glucides et lipides ne sont PAS écrits ici : l'appli les lit
 // dans la table Ciqual 2025 (js/ciqual.js) grâce au code.
 //
-// Unité : [nom au singulier, nom au pluriel, poids moyen d'une unité en grammes].
+// Unités : une liste séparée par des virgules, chacune avec son poids en grammes pour CET aliment,
+// par exemple 'cas 13, cac 4' (huile) ou 'oeuf' (poids par défaut ci-dessous).
 // Ciqual ne donne pas le poids d'une unité : ces poids moyens (partie mangée) sont des
-// estimations, à corriger ici si besoin. Pour ces aliments, l'appli demande un nombre.
+// estimations, à corriger ici si besoin. L'utilisateur peut aussi les modifier dans l'appli.
+// Les grammes restent toujours proposés.
 
+// Nom de l'unité au singulier, au pluriel, et poids par défaut en grammes
 const UNITES = {
+  // Cuisine
+  cas:        ['cuillère à soupe', 'cuillères à soupe', 15],
+  cac:        ['cuillère à café', 'cuillères à café', 5],
+  pincee:     ['pincée', 'pincées', 0.5],
+  // Portions (légumes mélangés)
+  petite:     ['petite portion', 'petites portions', 100],
+  moyenne:    ['portion moyenne', 'portions moyennes', 150],
+  grande:     ['grande portion', 'grandes portions', 250],
+  // À l'unité
   oeuf:       ['œuf', 'œufs', 50],
   blancOeuf:  ['blanc d’œuf', 'blancs d’œuf', 30],
   banane:     ['banane', 'bananes', 120],
@@ -21,32 +33,24 @@ const UNITES = {
   peche:      ['pêche', 'pêches', 150],
   abricot:    ['abricot', 'abricots', 40],
   avocat:     ['avocat', 'avocats', 140],
+  demiAvocat: ['demi-avocat', 'demi-avocats', 70, '½ avocat'], // 4e valeur : texte de la pastille
   citron:     ['citron', 'citrons', 60],
   datte:      ['datte', 'dattes', 8],
   tomate:     ['tomate', 'tomates', 120],
-  trancheMie: ['tranche', 'tranches', 25],
-  tranchePain:['tranche', 'tranches', 30],
+  tranche:    ['tranche', 'tranches', 30],
   biscotte:   ['biscotte', 'biscottes', 8],
-  tortilla:   ['galette', 'galettes', 40],
+  galette:    ['galette', 'galettes', 40],
   croissant:  ['croissant', 'croissants', 45],
   painChoc:   ['pain au chocolat', 'pains au chocolat', 65],
-  galetteRiz: ['galette', 'galettes', 8],
-  petitBeurre:['biscuit', 'biscuits', 8],
-  yaourt:     ['pot', 'pots', 125],
-  yaourtGrec: ['pot', 'pots', 150],
+  biscuit:    ['biscuit', 'biscuits', 8],
+  pot:        ['pot', 'pots', 125],
   petitSuisse:['petit-suisse', 'petits-suisses', 60],
-  camembert:  ['portion', 'portions', 30],
-  trancheJambon: ['tranche', 'tranches', 40],
-  trancheBlanc:  ['tranche', 'tranches', 30],
-  saumonFume: ['tranche', 'tranches', 25],
-  knack:      ['saucisse', 'saucisses', 35],
+  portion:    ['portion', 'portions', 30],
+  saucisse:   ['saucisse', 'saucisses', 35],
   steakHache: ['steak haché', 'steaks hachés', 100],
-  carreChoc:  ['carré', 'carrés', 5],
-  sucre:      ['morceau', 'morceaux', 5],
-  cuillereHuile: ['cuillère à soupe', 'cuillères à soupe', 13],
-  noisetteBeurre: ['noisette', 'noisettes', 10],
-  cuillereCafe7:  ['cuillère à café', 'cuillères à café', 7],
-  cuillereSoupe15: ['cuillère à soupe', 'cuillères à soupe', 15]
+  carre:      ['carré', 'carrés', 5],
+  morceau:    ['morceau', 'morceaux', 5],
+  noisette:   ['noisette', 'noisettes', 10]
 };
 
 const LISTE_ALIMENTS = [
@@ -60,36 +64,38 @@ const LISTE_ALIMENTS = [
   ['Porc, filet mignon, cru', 28204], ['Porc, filet mignon, cuit', 28203], ['Porc, côte, cuite', 28101],
   ['Veau, escalope, crue', 6521], ['Veau, escalope, cuite', 6520],
   ['Agneau, gigot, cru', 21502],
-  ['Jambon blanc', 28900, 'trancheJambon'], ['Jambon cru', 28800, 'trancheBlanc'],
-  ['Blanc de poulet en tranches', 28963, 'trancheBlanc'], ['Blanc de dinde en tranches', 28964, 'trancheBlanc'],
-  ['Lardons, crus', 28501], ['Lardons, cuits', 28504],
-  ['Saucisse de Toulouse, crue', 30110], ['Saucisse de Toulouse, cuite', 30011],
-  ['Saucisse knack', 30742, 'knack'], ['Saucisson sec', 30300], ['Chorizo', 30315],
+  ['Jambon blanc', 28900, 'tranche 40'], ['Jambon cru', 28800, 'tranche 15'],
+  ['Blanc de poulet en tranches', 28963, 'tranche 30'], ['Blanc de dinde en tranches', 28964, 'tranche 30'],
+  ['Lardons, crus', 28501, 'cas 15'], ['Lardons, cuits', 28504, 'cas 12'],
+  ['Saucisse de Toulouse, crue', 30110, 'saucisse 120'], ['Saucisse de Toulouse, cuite', 30011, 'saucisse 100'],
+  ['Saucisse knack', 30742, 'saucisse'], ['Saucisson sec', 30300, 'tranche 5'], ['Chorizo', 30315, 'tranche 4'],
 
   // ----- Poissons et fruits de mer -----
-  ['Saumon, cru', 26036], ['Saumon, cuit', 25996], ['Saumon fumé', 26037, 'saumonFume'],
-  ['Thon, cru', 26053], ['Thon au naturel, en boîte, égoutté', 26039],
+  ['Saumon, cru', 26036], ['Saumon, cuit', 25996], ['Saumon fumé', 26037, 'tranche 25'],
+  ['Thon, cru', 26053], ['Thon au naturel, en boîte, égoutté', 26039, 'cas 15'],
   ['Cabillaud, cru', 26043], ['Cabillaud, cuit', 25997],
   ['Colin (lieu jaune), cru', 26129], ['Colin (lieu jaune), cuit', 26192],
   ['Sardines à l’huile, en boîte, égouttées', 26034],
   ['Maquereau, cru', 26051], ['Truite, crue', 27008],
   ['Crevettes, crues', 10021], ['Crevettes, cuites', 10007],
-  ['Surimi', 26046],
+  ['Surimi', 26046, 'tranche 15'],
 
   // ----- Œufs -----
   ['Œuf, cru', 22000, 'oeuf'], ['Œuf dur', 22010, 'oeuf'], ['Blanc d’œuf, cru', 22001, 'blancOeuf'],
 
   // ----- Produits laitiers -----
-  ['Lait demi-écrémé', 19041], ['Lait entier', 19023], ['Lait écrémé', 19050],
-  ['Yaourt nature', 19593, 'yaourt'], ['Yaourt nature 0 %', 19594, 'yaourt'],
-  ['Yaourt à la grecque, nature', 19860, 'yaourtGrec'],
-  ['Spécialité laitière riche en protéines (type skyr), nature', 19724, 'yaourtGrec'],
-  ['Fromage blanc 0 %', 19644], ['Fromage blanc 3 %', 19646],
+  ['Lait demi-écrémé', 19041, 'cas 15'], ['Lait entier', 19023, 'cas 15'], ['Lait écrémé', 19050, 'cas 15'],
+  ['Yaourt nature', 19593, 'pot'], ['Yaourt nature 0 %', 19594, 'pot'],
+  ['Yaourt à la grecque, nature', 19860, 'pot 150, cas 20'],
+  ['Spécialité laitière riche en protéines (type skyr), nature', 19724, 'pot 150, cas 20'],
+  ['Fromage blanc 0 %', 19644, 'pot 100, cas 30'], ['Fromage blanc 3 %', 19646, 'pot 100, cas 30'],
   ['Petit-suisse nature', 19664, 'petitSuisse'],
-  ['Crème fraîche 30 %', 19410, 'cuillereSoupe15'], ['Crème légère 15 %', 19436, 'cuillereSoupe15'],
-  ['Emmental', 12115], ['Emmental râpé', 12118], ['Comté', 12110], ['Parmesan', 12120],
-  ['Mozzarella', 19590], ['Camembert', 12001, 'camembert'], ['Feta', 12066],
-  ['Fromage de chèvre, bûche', 12812],
+  ['Crème fraîche épaisse 30 %', 19410, 'cas 15, cac 5'], ['Crème liquide 30 %', 19417, 'cas 15, cac 5'],
+  ['Crème légère 15 %', 19436, 'cas 15, cac 5'],
+  ['Emmental', 12115, 'portion'], ['Fromage râpé (emmental)', 12118, 'cas 7, pincee 2'],
+  ['Comté', 12110, 'portion'], ['Parmesan (en morceau ou râpé)', 12120, 'cas 5, cac 2, pincee 1'],
+  ['Mozzarella', 19590, 'portion 125'], ['Camembert', 12001, 'portion'], ['Feta', 12066, 'portion'],
+  ['Fromage de chèvre, bûche', 12812, 'portion'],
   ['Boisson au soja, nature', 18900], ['Boisson à l’amande', 18111], ['Boisson à l’avoine, nature', 18899],
 
   // ----- Féculents -----
@@ -97,28 +103,33 @@ const LISTE_ALIMENTS = [
   ['Riz complet, cru', 9102], ['Riz complet, cuit', 9103], ['Riz basmati, cuit', 9125],
   ['Pâtes, crues', 9810], ['Pâtes, cuites', 9811],
   ['Pâtes complètes, crues', 9870], ['Pâtes complètes, cuites', 9871],
-  ['Semoule, crue', 9610], ['Semoule, cuite', 9683],
-  ['Quinoa, cru', 9340], ['Quinoa, cuit', 9341],
-  ['Boulgour, cru', 9690], ['Boulgour, cuit', 9691],
-  ['Flocons d’avoine', 32140],
+  ['Semoule, crue', 9610, 'cas 12'], ['Semoule, cuite', 9683],
+  ['Quinoa, cru', 9340, 'cas 12'], ['Quinoa, cuit', 9341],
+  ['Boulgour, cru', 9690, 'cas 12'], ['Boulgour, cuit', 9691],
+  ['Flocons d’avoine', 32140, 'cas 10'],
   ['Pomme de terre, crue', 4008], ['Pomme de terre, cuite à l’eau', 4003],
   ['Patate douce, crue', 4101], ['Patate douce, cuite', 4102],
   ['Frites, cuites au four', 4030], ['Frites, cuites en friteuse', 4032],
-  ['Lentilles, crues', 20359], ['Lentilles, cuites', 20587],
-  ['Pois chiches, crus', 20516], ['Pois chiches, en boîte, égouttés', 20532],
-  ['Haricots rouges, en boîte, égouttés', 20524],
+  ['Lentilles, crues', 20359, 'cas 12'], ['Lentilles, cuites', 20587, 'cas 25'],
+  ['Pois chiches, crus', 20516], ['Pois chiches, en boîte, égouttés', 20532, 'cas 25'],
+  ['Haricots rouges, en boîte, égouttés', 20524, 'cas 25'],
   ['Tofu nature', 20904],
 
-  // ----- Pains et céréales -----
-  ['Pain blanc, baguette', 7001, 'tranchePain'], ['Pain complet', 7110, 'tranchePain'],
-  ['Pain de mie', 7200, 'trancheMie'], ['Pain de mie complet', 7111, 'trancheMie'],
-  ['Biscotte', 7300, 'biscotte'], ['Tortilla de blé', 7815, 'tortilla'],
-  ['Galette de riz soufflé', 7352, 'galetteRiz'],
+  // ----- Pains, céréales et pâtisserie -----
+  ['Pain blanc, baguette', 7001, 'tranche'], ['Pain complet', 7110, 'tranche'],
+  ['Pain de mie', 7200, 'tranche 25'], ['Pain de mie complet', 7111, 'tranche 25'],
+  ['Biscotte', 7300, 'biscotte'], ['Tortilla de blé', 7815, 'galette'],
+  ['Galette de riz soufflé', 7352, 'galette 8'],
   ['Croissant', 7615, 'croissant'], ['Pain au chocolat', 7730, 'painChoc'],
-  ['Muesli', 32004], ['Pétales de maïs (corn flakes)', 32005],
-  ['Farine de blé', 9435],
+  ['Muesli', 32004, 'cas 10'], ['Pétales de maïs (corn flakes)', 32005, 'cas 5'],
+  ['Farine de blé', 9435, 'cas 10, cac 3'], ['Chapelure', 7500, 'cas 8, cac 3'],
+  ['Levure chimique', 11046, 'cac 4, pincee 1'],
+  ['Cacao en poudre, non sucré', 18100, 'cas 6, cac 2'],
 
   // ----- Légumes (cru ou cuit) -----
+  ['Légumes mélangés, surgelés', 20101, 'petite, moyenne, grande'],
+  ['Macédoine de légumes, en boîte, égouttée', 20051, 'petite, moyenne, grande'],
+  ['Poêlée de légumes, surgelée', 20262, 'petite, moyenne, grande'],
   ['Brocoli, cru', 20057], ['Brocoli, cuit', 20351],
   ['Carotte, crue', 20009], ['Carotte, cuite', 20353],
   ['Courgette, crue', 20020], ['Courgette, cuite', 20021],
@@ -127,50 +138,57 @@ const LISTE_ALIMENTS = [
   ['Épinards, crus', 20059], ['Épinards, cuits', 20027],
   ['Haricots verts, crus', 20061], ['Haricots verts, cuits', 20030],
   ['Poivron rouge, cru', 20087], ['Poivron rouge, cuit', 20088],
-  ['Oignon, cru', 20034], ['Oignon, cuit', 20035],
+  ['Oignon, cru', 20034, 'cas 10'], ['Oignon, cuit', 20035],
   ['Champignon de Paris, cru', 20056], ['Champignon de Paris, cuit', 20102],
   ['Chou-fleur, cru', 20016], ['Chou-fleur, cuit', 20017],
   ['Aubergine, crue', 20053], ['Aubergine, cuite', 20002],
-  ['Petits pois, cuits', 20037], ['Maïs doux, en boîte, égoutté', 20066],
+  ['Petits pois, cuits', 20037, 'cas 20'], ['Maïs doux, en boîte, égoutté', 20066, 'cas 20'],
   ['Poireau, cru', 20039], ['Poireau, cuit', 20327],
   ['Betterave rouge, cuite', 20003],
 
   // ----- Fruits -----
-  ['Avocat', 13004, 'avocat'], ['Pomme', 13039, 'pomme'], ['Banane', 13005, 'banane'],
+  ['Avocat', 13004, 'avocat, demiAvocat'], ['Pomme', 13039, 'pomme'], ['Banane', 13005, 'banane'],
   ['Orange', 13034, 'orange'], ['Clémentine', 13024, 'clementine'], ['Kiwi', 13021, 'kiwi'],
   ['Poire', 13037, 'poire'], ['Pêche', 13043, 'peche'], ['Abricot', 13000, 'abricot'],
-  ['Fraises', 13014], ['Framboises', 13015], ['Myrtilles', 13028],
+  ['Fraises', 13014], ['Framboises', 13015], ['Myrtilles', 13028, 'cas 10'],
   ['Raisin', 13395], ['Ananas', 13002], ['Mangue', 13025],
   ['Melon', 13026], ['Pastèque', 13036], ['Citron', 13009, 'citron'],
-  ['Dattes séchées', 13011, 'datte'], ['Raisins secs', 13046], ['Abricots secs', 13001, 'abricot'],
-  ['Compote de pomme', 13212], ['Compote de pomme allégée en sucres', 13151],
+  ['Dattes séchées', 13011, 'datte'], ['Raisins secs', 13046, 'cas 10'], ['Abricots secs', 13001, 'abricot 8'],
+  ['Compote de pomme', 13212, 'pot 100, cas 20'], ['Compote de pomme allégée en sucres', 13151, 'pot 100, cas 20'],
 
   // ----- Fruits à coque et graines -----
-  ['Amandes', 15000], ['Noix', 15005], ['Noisettes', 15004],
-  ['Cacahuètes, grillées, salées', 15002], ['Noix de cajou', 15054], ['Pistaches', 15044],
-  ['Graines de chia', 15047], ['Beurre de cacahuète', 15202, 'cuillereSoupe15'],
+  ['Amandes', 15000, 'cas 10'], ['Noix', 15005, 'cas 8'], ['Noisettes', 15004, 'cas 10'],
+  ['Cacahuètes, grillées, salées', 15002, 'cas 10'], ['Noix de cajou', 15054, 'cas 10'], ['Pistaches', 15044, 'cas 10'],
+  ['Graines de chia', 15047, 'cas 12, cac 4'], ['Beurre de cacahuète', 15202, 'cas 15, cac 5'],
 
   // ----- Matières grasses -----
-  ['Huile d’olive', 17270, 'cuillereHuile'], ['Huile de colza', 17130, 'cuillereHuile'],
-  ['Huile de tournesol', 17440, 'cuillereHuile'],
-  ['Beurre doux', 16400, 'noisetteBeurre'], ['Margarine', 16590, 'noisetteBeurre'],
+  ['Huile d’olive', 17270, 'cas 13, cac 4'], ['Huile de colza', 17130, 'cas 13, cac 4'],
+  ['Huile de tournesol', 17440, 'cas 13, cac 4'],
+  ['Beurre doux', 16400, 'noisette, cac 5, cas 15'], ['Beurre demi-sel', 16402, 'noisette, cac 5, cas 15'],
+  ['Margarine', 16590, 'noisette, cac 5, cas 15'],
 
   // ----- Produits sucrés -----
-  ['Sucre blanc', 31016, 'sucre'], ['Miel', 31008, 'cuillereCafe7'],
-  ['Confiture de fraise', 31024, 'cuillereCafe7'],
-  ['Chocolat noir 70 %', 31074, 'carreChoc'], ['Chocolat au lait', 31004, 'carreChoc'],
-  ['Pâte à tartiner chocolat noisette', 31032, 'cuillereCafe7'],
-  ['Biscuit petit beurre', 24015, 'petitBeurre'],
-  ['Glace, en bac', 39515],
+  ['Sucre blanc', 31016, 'morceau, cac 5, cas 15, pincee 0.5'], ['Sucre roux', 31017, 'cac 5, cas 15, pincee 0.5'],
+  ['Miel', 31008, 'cac 7, cas 20'], ['Confiture de fraise', 31024, 'cac 7, cas 20'],
+  ['Chocolat noir 70 %', 31074, 'carre'], ['Chocolat au lait', 31004, 'carre'],
+  ['Pâte à tartiner chocolat noisette', 31032, 'cac 7, cas 20'],
+  ['Biscuit petit beurre', 24015, 'biscuit'],
+  ['Glace, en bac', 39515, 'cas 20'],
 
   // ----- Boissons -----
   ['Eau', 18066], ['Café, sans sucre', 18004], ['Thé, sans sucre', 18020],
   ['Jus d’orange, pur jus', 2070], ['Cola', 18018], ['Cola sans sucres', 18060],
   ['Bière', 5001], ['Vin rouge', 5214],
 
-  // ----- Sauces et condiments -----
-  ['Ketchup', 11008, 'cuillereSoupe15'], ['Mayonnaise', 11054, 'cuillereSoupe15'],
-  ['Moutarde', 11013, 'cuillereSoupe15'], ['Sauce soja', 11104, 'cuillereSoupe15'],
-  ['Vinaigrette', 11110, 'cuillereSoupe15'], ['Houmous', 25621, 'cuillereSoupe15'],
-  ['Olives vertes', 13033]
+  // ----- Sauces, condiments et assaisonnements -----
+  ['Ketchup', 11008, 'cas 15, cac 5'], ['Mayonnaise', 11054, 'cas 15, cac 5'],
+  ['Mayonnaise allégée', 11079, 'cas 15, cac 5'],
+  ['Moutarde', 11013, 'cac 5, cas 15'], ['Sauce soja', 11104, 'cas 15, cac 5'],
+  ['Vinaigrette', 11110, 'cas 15, cac 5'], ['Vinaigre', 11018, 'cas 15, cac 5'],
+  ['Sauce tomate (aux petits légumes)', 11207, 'cas 15'], ['Sauce bolognaise', 11114, 'cas 20'],
+  ['Sauce béchamel', 11101, 'cas 15'], ['Sauce pesto', 11179, 'cas 15, cac 5'],
+  ['Sauce barbecue', 11100, 'cas 15, cac 5'],
+  ['Lait de coco', 18041, 'cas 15'],
+  ['Houmous', 25621, 'cas 15'], ['Olives vertes', 13033, 'cas 10'],
+  ['Sel', 11058, 'pincee 0.5, cac 6'], ['Poivre noir', 11015, 'pincee 0.2, cac 2']
 ];

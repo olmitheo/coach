@@ -14,7 +14,8 @@ function etatVide() {
     pesees: [],        // [{ date: '2026-12-17', kg: 87.8 }]
     favoris: [],       // identifiants des aliments favoris
     recents: [],       // derniers aliments ajoutés : [{ alimentId, unite, nombre }]
-    plats: []          // plats enregistrés : [{ id, nom, lignes: [{ alimentId, mange, portion }] }]
+    plats: [],         // plats enregistrés : [{ id, nom, lignes: [{ alimentId, mange, portion }] }]
+    poidsUnites: {}    // poids d'unité modifiés : { 'c22000|oeuf': 60 }
   };
 }
 
@@ -54,12 +55,14 @@ function alimentCiqual(code, nom) {
 }
 
 // La liste courte proposée dans la recherche (js/aliments.js) : nom court + valeurs Ciqual
-const ALIMENTS_LISTE = LISTE_ALIMENTS.map(([nom, code, unite]) => {
+// Les unités s'écrivent 'cas 13, cac 4' : la clé de l'unité, puis son poids pour cet aliment
+const ALIMENTS_LISTE = LISTE_ALIMENTS.map(([nom, code, unites]) => {
   const a = alimentCiqual('c' + code, nom);
-  if (unite) {
-    const [un, plusieurs, g] = UNITES[unite];
-    a.unite = { un, plusieurs, g };
-  }
+  a.unites = (unites || '').split(',').map((x) => x.trim()).filter(Boolean).map((morceau) => {
+    const [cle, poids] = morceau.split(/\s+/);
+    const [un, plusieurs, g, affichage] = UNITES[cle];
+    return { cle, un, plusieurs, affichage, g: poids ? Number(poids) : g };
+  });
   return a;
 });
 
@@ -87,9 +90,18 @@ function trouverAliment(id) {
   return INDEX_ALIMENTS.get(id) || etat.aliments.find((a) => a.id === id);
 }
 
-// Les unités d'un aliment : [{ un, plusieurs, g }]. Vide = on le pèse en grammes.
+// Les unités d'un aliment : [{ cle, un, plusieurs, g, gDefaut }]. Vide = on le pèse en grammes.
+// Si l'utilisateur a modifié le poids d'une unité, c'est son poids qui compte.
 function portionsPour(aliment) {
-  return aliment.unite ? [aliment.unite] : [];
+  return (aliment.unites || []).map((u) => {
+    const perso = etat.poidsUnites[`${aliment.id}|${u.cle}`];
+    return { ...u, gDefaut: u.g, g: perso || u.g };
+  });
+}
+
+// « 1 œuf ≈ 50 g », « 1 pincée ≈ 0,5 g »
+function textePoidsUnite(u) {
+  return `${u.affichage || `1 ${u.un}`} ≈ ${fmt(u.g, u.g % 1 ? 1 : 0)} g`;
 }
 
 // « 2 œufs », « 1 banane », « 1,5 tranche »

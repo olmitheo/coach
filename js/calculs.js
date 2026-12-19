@@ -39,8 +39,20 @@ const SPORTS = {
 const LISTE_SPORTS = [
   'Course à pied', 'Trail', 'Marche ou randonnée', 'Vélo', 'Natation', 'Triathlon',
   'Musculation', 'CrossFit ou fitness', 'Football', 'Basket', 'Handball', 'Rugby', 'Volley',
-  'Tennis', 'Badminton ou padel', 'Sports de combat', 'Danse', 'Escalade', 'Ski', 'Autre'
+  'Tennis', 'Padel', 'Badminton', 'Sports de combat', 'Danse', 'Escalade', 'Ski', 'Autre'
 ];
+
+// Pour un sport « Autre », l'intensité ajuste l'apport du sport au niveau d'activité
+const INTENSITES = {
+  legere:  { nom: 'Légère', detail: 'Tu peux parler sans difficulté', coef: 0.7 },
+  moderee: { nom: 'Modérée', detail: 'Tu es essoufflé mais tu tiens la distance', coef: 1 },
+  intense: { nom: 'Intense', detail: 'Tu es vite à bout de souffle', coef: 1.3 }
+};
+
+// Le nom du sport pratiqué, tel que l'utilisateur l'a écrit pour « Autre »
+function nomDuSport(nom, autre) {
+  return nom === 'Autre' && autre ? autre : nom;
+}
 
 // ----- Le rythme, toujours dans les limites de sécurité -----
 // Pour une perte : kg par semaine (repère de sécurité : 0,5 à 0,9 kg, ou moins pour aller doucement).
@@ -75,6 +87,8 @@ function migrerProfil(p) {
   // Objectifs retirés : « Perte de gras » devient « Perte de poids », « Force » devient « Maintien »
   if (p.objectif === 'gras') p.objectif = 'perte';
   if (p.objectif === 'force') p.objectif = 'maintien';
+  if (p.sportNom === 'Badminton ou padel') p.sportNom = 'Padel';
+  if (p.epreuve && p.epreuve.sport === 'Badminton ou padel') p.epreuve.sport = 'Padel';
   if (!OBJECTIFS[p.objectif]) p.objectif = 'perte';
   return p;
 }
@@ -114,7 +128,10 @@ function calculerPlan(profil, poids) {
 
   // 2. Dépense de la journée : niveau d'activité = travail + sport pratiqué (au plus 1,9)
   const facteurTravail = TRAVAILS[profil.travail].facteur;
-  const ajoutSport = SPORTS[profil.sport].ajout;
+  // Sport « Autre » : l'intensité choisie multiplie l'ajout (légère × 0,7, modérée × 1, intense × 1,3)
+  const intensite = profil.sport !== '0' && profil.sportNom === 'Autre' ? INTENSITES[profil.intensite] : null;
+  const ajoutFrequence = SPORTS[profil.sport].ajout;
+  const ajoutSport = ajoutFrequence * (intensite ? intensite.coef : 1);
   const facteur = Math.min(1.9, facteurTravail + ajoutSport);
   const depense = base * facteur;
 
@@ -181,7 +198,7 @@ function calculerPlan(profil, poids) {
     variationParSemaine, perteParSemaine: Math.max(0, -variationParSemaine),
     semaines, dateFin, alertes,
     // Le détail, pour l'afficher étape par étape dans le profil
-    detail: { poids, facteurTravail, ajoutSport, facteur, deficitVoulu, plafond, deficitPlafonne,
+    detail: { poids, facteurTravail, ajoutSport, ajoutFrequence, intensite, facteur, deficitVoulu, plafond, deficitPlafonne,
       ecart, minimum, auMinimum, avantArrondi: Math.max(minimum, depense + ecart), reference, rythme }
   };
 }

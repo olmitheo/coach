@@ -74,7 +74,7 @@ const ecranRepas = {
       if (!champ) return;
       const ligne = trouverLigne(e.target.closest('[data-ligne]').dataset.ligne);
       const valeur = lireNombre(e.target.value);
-      ligne[champ] = valeur === null ? null : Math.max(0, Math.round(valeur));
+      ligne[champ] = valeur === null ? null : Math.max(0, Math.round(valeur * 10) / 10);
       delete ligne.portion;
       sauver();
       mettreAJourChiffres();
@@ -127,11 +127,11 @@ function trouverLigne(id) {
 function htmlLigneAliment(ligne) {
   const aliment = trouverAliment(ligne.alimentId);
   const nom = aliment ? echapper(aliment.nom) : 'Aliment supprimé';
-  const valeur = (v) => (v === null ? '' : v);
+  const valeur = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
   return `
     <div class="aliment" data-ligne="${ligne.id}">
       <div class="nom"><span>${nom}</span><span class="discret" data-info></span><span class="discret macros-ligne" data-macros></span></div>
-      <input class="saisie mange" data-champ="mange" inputmode="numeric" value="${valeur(ligne.mange)}" placeholder="${ligne.prevu ?? 'g'}" aria-label="${nom}, mangé en grammes">
+      <input class="saisie mange" data-champ="mange" inputmode="decimal" value="${valeur(ligne.mange)}" placeholder="${ligne.prevu ?? 'g'}" aria-label="${nom}, mangé en grammes">
       <button class="retirer" type="button" data-action="retirer" aria-label="Retirer ${nom}">${ICONE_CROIX}</button>
     </div>`;
 }
@@ -171,7 +171,10 @@ function htmlRaccourcis() {
 
 // Un aliment dans une liste de résultats
 function boutonAliment(a) {
-  const info = a.unite ? `${fmt(Math.round(a.kcal * a.unite.g / 100))} kcal / ${a.unite.un}` : `${fmt(a.kcal)} kcal / 100 g`;
+  // Pour les aliments à l'unité (œuf, banane…), les kcal d'une unité ; sinon pour 100 g
+  const u = portionsPour(a)[0];
+  const info = u && !['cas', 'cac', 'pincee'].includes(u.cle)
+    ? `${fmt(Math.round(a.kcal * u.g / 100))} kcal / ${u.un}` : `${fmt(a.kcal)} kcal / 100 g`;
   return `<button type="button" data-aliment="${a.id}"><span>${echapper(a.nom)}</span><span class="discret">${info}</span></button>`;
 }
 
@@ -330,33 +333,51 @@ function ouvrirFeuilleAjout(repasId, mode) {
     });
   }
 
-  // Étape 2 : la quantité. Un nombre pour les aliments à l'unité (3 œufs, 1 banane),
-  // des grammes pour le reste.
+  // Étape 2 : la quantité. Un nombre d'unités (3 œufs, 1 cuillère à soupe, 1 pincée…)
+  // ou des grammes. Le poids de chaque unité est affiché et modifiable.
   function etapeQuantite(aliment) {
     const unites = portionsPour(aliment);
-    const choixUnites = unites.map((u, i) => `<label><input type="radio" name="unite" value="${i}"${i === 0 ? ' checked' : ''}>Nombre de ${echapper(u.plusieurs)}</label>`)
-      .concat([`<label><input type="radio" name="unite" value="-1"${unites.length ? '' : ' checked'}>En grammes</label>`])
-      .join('');
+    const pastille = (u) => `<label><input type="radio" name="unite" value="${u.cle}">${echapper(textePoidsUnite(u))}</label>`;
+    const choixUnites = unites.map(pastille).concat(['<label><input type="radio" name="unite" value="g">Grammes</label>']).join('');
 
     remplirPanneau(echapper(aliment.nom), '',
       `<p class="discret">Pour 100 g : ${fmt(aliment.kcal)} kcal, ${fmt(aliment.p, 1)} g de protéines, ${fmt(aliment.g, 1)} g de glucides, ${fmt(aliment.l, 1)} g de lipides.</p>
        <button class="bouton-favori" type="button" id="favori" aria-pressed="false"></button>
        <div class="champ${unites.length ? '' : ' masque'}"><span>Unité</span><div class="pastilles" id="unites">${choixUnites}</div></div>
+       <div class="poids-unite masque" id="poids-unite">
+         <span id="texte-poids-unite"></span>
+         <button type="button" class="lien" id="modifier-poids">Modifier</button>
+       </div>
+       <div class="modifier-poids masque" id="zone-modifier-poids">
+         <label class="champ"><span id="libelle-poids-unite">Poids d’une unité</span>
+           <span class="avec-unite"><input class="saisie" id="nouveau-poids" inputmode="decimal"><span class="unite">g</span></span>
+         </label>
+         <div class="champ-ligne">
+           <button class="bouton secondaire" type="button" id="poids-defaut"></button>
+           <button class="bouton" type="button" id="enregistrer-poids">Enregistrer</button>
+         </div>
+       </div>
        <label class="champ">Quantité
-         <span class="avec-unite"><input class="saisie" id="quantite" inputmode="decimal" value="${unites.length ? 1 : 100}"><span class="unite" id="unite-quantite">g</span></span>
+         <span class="avec-unite"><input class="saisie" id="quantite" inputmode="decimal" value="100"><span class="unite" id="unite-quantite">g</span></span>
        </label>
        <p class="discret" id="apercu-quantite"></p>
-       ${unites.length ? `<p class="discret">Calcul avec un poids moyen de ${fmt(unites[0].g)} g par ${echapper(unites[0].un)} (partie mangée).</p>` : ''}
+       ${unites.length ? '<p class="discret">Poids moyens estimés, pour la partie mangée. Pèse si tu veux être précis.</p>' : ''}
        <button class="bouton" type="button" id="valider">Ajouter</button>`,
       etapeListe);
 
     const champ = document.getElementById('quantite');
+    const radio = (cle) => document.querySelector(`input[name="unite"][value="${cle}"]`);
+
+    // Unité de départ : la dernière utilisée pour cet aliment, sinon la première unité, sinon les grammes
     const dernier = etat.recents.find((r) => r.alimentId === aliment.id);
-    const radioDernier = dernier && document.querySelector(`input[name="unite"][value="${dernier.unite}"]`);
-    if (radioDernier && dernier.nombre) {
-      // Déjà mangé : on reprend la dernière quantité
-      radioDernier.checked = true;
+    let cleDerniere = dernier && dernier.unite;
+    if (typeof cleDerniere === 'number') cleDerniere = cleDerniere < 0 ? 'g' : (unites[cleDerniere] || {}).cle; // anciens récents
+    if (dernier && dernier.nombre && cleDerniere && radio(cleDerniere)) {
+      radio(cleDerniere).checked = true;
       champ.value = String(dernier.nombre).replace('.', ',');
+    } else {
+      radio(unites.length ? unites[0].cle : 'g').checked = true;
+      champ.value = unites.length ? '1' : '100';
     }
 
     // L'étoile des favoris
@@ -374,23 +395,29 @@ function ouvrirFeuilleAjout(repasId, mode) {
       sauver();
       dessinerFavori();
     });
-    const uniteChoisie = () => {
-      const i = Number(document.querySelector('input[name="unite"]:checked').value);
-      return i < 0 ? null : unites[i];
-    };
-    // Le poids en grammes, quelle que soit l'unité choisie
+
+    const cleChoisie = () => document.querySelector('input[name="unite"]:checked').value;
+    const uniteChoisie = () => unites.find((u) => u.cle === cleChoisie()) || null;
+    // Le poids en grammes, quelle que soit l'unité choisie (au dixième, pour une pincée)
     const grammes = () => {
       const n = lireNombre(champ.value) || 0;
       const u = uniteChoisie();
-      return u ? n * u.g : n;
+      return Math.round((u ? n * u.g : n) * 10) / 10;
     };
     const apercu = () => {
       const u = uniteChoisie();
       const n = lireNombre(champ.value) || 0;
       document.getElementById('unite-quantite').textContent = u ? (n > 1 ? u.plusieurs : u.un) : 'g';
-      const g = Math.round(grammes());
+      const g = grammes();
       document.getElementById('apercu-quantite').textContent =
-        `${u ? `${fmt(g)} g, soit ` : ''}${fmt(nutriments(aliment, g).kcal)} kcal`;
+        `${u ? `${fmt(g, g % 1 ? 1 : 0)} g, soit ` : ''}${fmt(nutriments(aliment, g).kcal)} kcal`;
+      // « 1 œuf ≈ 50 g · Modifier » sous les unités
+      document.getElementById('poids-unite').classList.toggle('masque', !u);
+      document.getElementById('zone-modifier-poids').classList.add('masque');
+      if (u) {
+        document.getElementById('texte-poids-unite').textContent =
+          `${textePoidsUnite(u)}${u.g !== u.gDefaut ? ' (ton poids)' : ''}`;
+      }
     };
     apercu();
     champ.addEventListener('input', apercu);
@@ -398,16 +425,43 @@ function ouvrirFeuilleAjout(repasId, mode) {
       champ.value = uniteChoisie() ? '1' : '100';
       apercu();
     });
+
+    // Modifier le poids d'une unité : gardé sur le téléphone, pour cet aliment
+    const zone = document.getElementById('zone-modifier-poids');
+    const nouveauPoids = document.getElementById('nouveau-poids');
+    document.getElementById('modifier-poids').addEventListener('click', () => {
+      const u = uniteChoisie();
+      document.getElementById('libelle-poids-unite').textContent = `Poids d’1 ${u.un}`;
+      document.getElementById('poids-defaut').textContent = `Remettre ${fmt(u.gDefaut, u.gDefaut % 1 ? 1 : 0)} g`;
+      nouveauPoids.value = String(u.g).replace('.', ',');
+      zone.classList.remove('masque');
+      nouveauPoids.focus();
+    });
+    const changerPoids = (g) => {
+      const u = uniteChoisie();
+      const cle = `${aliment.id}|${u.cle}`;
+      if (g === u.gDefaut) delete etat.poidsUnites[cle]; else etat.poidsUnites[cle] = g;
+      sauver();
+      u.g = g;
+      radio(u.cle).parentElement.lastChild.textContent = textePoidsUnite(u);
+      apercu();
+    };
+    document.getElementById('enregistrer-poids').addEventListener('click', () => {
+      const g = lireNombre(nouveauPoids.value);
+      if (!(g > 0 && g <= 2000)) { nouveauPoids.focus(); return; }
+      changerPoids(g);
+    });
+    document.getElementById('poids-defaut').addEventListener('click', () => changerPoids(uniteChoisie().gDefaut));
+
     document.getElementById('valider').addEventListener('click', () => {
-      const g = Math.round(grammes());
+      const g = grammes();
       if (!(g > 0)) { champ.focus(); return; }
       const u = uniteChoisie();
       const ligne = { id: nouvelId(), alimentId: aliment.id, mange: g, prevu: null };
       if (u) ligne.portion = texteUnite(lireNombre(champ.value), u); // ex. « 2 œufs », pour l'affichage
       jourEnregistre(jourRepas)[repasId].push(ligne);
       // On le retient dans les récents (les 12 derniers, sans doublon)
-      const unite = Number(document.querySelector('input[name="unite"]:checked').value);
-      etat.recents = [{ alimentId: aliment.id, unite, nombre: lireNombre(champ.value) }]
+      etat.recents = [{ alimentId: aliment.id, unite: cleChoisie(), nombre: lireNombre(champ.value) }]
         .concat(etat.recents.filter((r) => r.alimentId !== aliment.id)).slice(0, 12);
       sauver();
       fermer();

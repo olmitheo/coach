@@ -83,7 +83,10 @@ function htmlInstallation() {
     titre = `<h1>${evenement ? 'Ton événement' : 'Ton sport'}</h1><p class="discret">${evenement ? 'Pour préparer ta course ou ta compétition.' : 'Pour savoir ce que tu veux améliorer.'}</p>`;
     corps = `
       <label class="champ">Sport
-        <select class="saisie" name="epreuveSport">${htmlOptionsSports(e.sport)}</select>
+        <select class="saisie" name="epreuveSport" data-autre="bloc-autre-epreuve">${htmlOptionsSports(e.sport)}</select>
+      </label>
+      <label class="champ${e.sport === 'Autre' ? '' : ' masque'}" id="bloc-autre-epreuve">Quel sport ?
+        <input class="saisie" name="epreuveAutre" maxlength="40" value="${echapper(e.sportAutre || '')}" placeholder="ex. Aviron">
       </label>
       <label class="champ">Objectif précis
         <input class="saisie" name="but" maxlength="80" value="${echapper(e.but || '')}" placeholder="${evenement ? 'ex. Finir mon premier semi-marathon' : 'ex. Courir plus vite sur 10 km'}">
@@ -138,8 +141,14 @@ function htmlInstallation() {
       </fieldset>
       <div id="bloc-sport" class="bloc-sport${pratique === 'oui' ? '' : ' masque'}">
         <label class="champ">Lequel ?
-          <select class="saisie" name="sportNom">${htmlOptionsSports(b.sportNom)}</select>
+          <select class="saisie" name="sportNom" data-autre="bloc-autre">${htmlOptionsSports(b.sportNom)}</select>
         </label>
+        <div class="bloc-sport${b.sportNom === 'Autre' ? '' : ' masque'}" id="bloc-autre">
+          <label class="champ">Quel sport ?
+            <input class="saisie" name="sportAutre" maxlength="40" value="${echapper(b.sportAutre || '')}" placeholder="ex. Aviron">
+          </label>
+          <fieldset><legend>Quelle intensité ?</legend>${htmlChoix('intensite', INTENSITES, b.intensite)}</fieldset>
+        </div>
         <fieldset><legend>Combien de fois par semaine ?</legend>${htmlChoix('sport', frequences, b.sport)}</fieldset>
       </div>`;
   }
@@ -199,7 +208,7 @@ function htmlOptionsSports(choisi) {
 // Les lignes « Mes réponses » d'un événement ou d'une performance
 function htmlLignesEpreuve(e, ligne) {
   return [
-    ligne('Sport visé', echapper(e.sport)),
+    ligne('Sport visé', echapper(nomDuSport(e.sport, e.sportAutre))),
     ligne('Objectif précis', echapper(e.but)),
     e.distance != null ? ligne('Distance', `${fmt(e.distance, e.distance % 1 ? 1 : 0)} km`) : '',
     e.date ? ligne('Date', `${dateCourte(e.date)} ${e.date.slice(0, 4)}`) : '',
@@ -224,12 +233,14 @@ function lireEtape(form) {
   if (etape === 'epreuve') {
     const e = b.epreuve = {
       sport: d.get('epreuveSport') || '',
+      sportAutre: d.get('epreuveSport') === 'Autre' ? (d.get('epreuveAutre') || '').trim() : '',
       but: (d.get('but') || '').trim(),
       distance: lireNombre(d.get('distance')),
       date: d.get('dateEpreuve') || '',
       temps: (d.get('temps') || '').trim()
     };
     if (!e.sport) erreurs.push('Choisis ton sport.');
+    if (e.sport === 'Autre' && !e.sportAutre) erreurs.push('Écris le nom de ton sport.');
     if (!e.but) erreurs.push('Écris ton objectif précis.');
     if (e.distance !== null && !(e.distance > 0 && e.distance < 1000)) erreurs.push('La distance doit être en kilomètres, entre 0 et 1 000.');
     if (b.objectif === 'evenement' && !e.date) erreurs.push("Indique la date de l'événement.");
@@ -253,11 +264,19 @@ function lireEtape(form) {
     if (!b.travail) erreurs.push('Choisis ton type de travail.');
     if (pratique === 'non') {
       b.sport = '0';
-      delete b.sportNom;
+      delete b.sportNom; delete b.sportAutre; delete b.intensite;
     } else if (pratique === 'oui') {
       b.sportNom = d.get('sportNom') || '';
       b.sport = d.get('sport') || (b.sport === '0' ? null : b.sport);
       if (!b.sportNom) erreurs.push('Choisis ton sport dans la liste.');
+      if (b.sportNom === 'Autre') {
+        b.sportAutre = (d.get('sportAutre') || '').trim();
+        b.intensite = d.get('intensite');
+        if (!b.sportAutre) erreurs.push('Écris le nom de ton sport.');
+        if (!b.intensite) erreurs.push('Choisis l’intensité de ton sport.');
+      } else {
+        delete b.sportAutre; delete b.intensite;
+      }
       if (!b.sport || b.sport === '0') erreurs.push('Indique combien de fois par semaine tu en fais.');
     } else {
       erreurs.push('Dis si tu pratiques un sport.');
@@ -317,6 +336,11 @@ function brancherInstallation() {
       blocSport.classList.toggle('masque', radio.value !== 'oui');
     }));
   }
+
+  // Sport « Autre » : le champ libre (et l'intensité) n'apparaissent que pour ce choix
+  form.querySelectorAll('select[data-autre]').forEach((liste) => liste.addEventListener('change', () => {
+    document.getElementById(liste.dataset.autre).classList.toggle('masque', liste.value !== 'Autre');
+  }));
 
   // Écran du poids visé : aperçu du rythme et des alertes pendant qu'on tape
   const apercu = document.getElementById('apercu-rythme');
@@ -389,7 +413,7 @@ function htmlResume() {
         ${p.epreuve ? htmlLignesEpreuve(p.epreuve, ligne) : ''}
         ${ligne('Profil', `${p.sexe === 'homme' ? 'Homme' : 'Femme'}, ${p.age} ans, ${p.taille} cm`)}
         ${ligne('Travail', TRAVAILS[p.travail].nom)}
-        ${ligne('Sport pratiqué', p.sport === '0' ? 'Non' : `${p.sportNom ? echapper(p.sportNom) + ', ' : ''}${SPORTS[p.sport].nom}`)}
+        ${ligne('Sport pratiqué', p.sport === '0' ? 'Non' : `${p.sportNom ? echapper(nomDuSport(p.sportNom, p.sportAutre)) + ', ' : ''}${SPORTS[p.sport].nom}${p.sportNom === 'Autre' && INTENSITES[p.intensite] ? `, intensité ${INTENSITES[p.intensite].nom.toLowerCase()}` : ''}`)}
         ${objectifAvecPoids(p) ? ligne('Poids visé', `${fmt(p.poidsVise, 1)} kg, rythme ${RYTHMES[p.rythme].nom.toLowerCase()}`) : ''}
         ${ligne('Séances', jours.length ? `${jours.length} par semaine : ${jours.join(', ')}` : 'À choisir')}
       </div>
@@ -501,7 +525,9 @@ function htmlDetailCalcul(profil, plan) {
       ${etape('1. Métabolisme de base (formule de Mifflin-St Jeor)',
         `10 × ${fmt(d.poids, 1)} kg + 6,25 × ${profil.taille} cm − 5 × ${profil.age} ans ${profil.sexe === 'homme' ? '+ 5' : '− 161'}`, k(plan.base))}
       ${etape('2. Niveau d’activité : travail + sport (au plus 1,9)',
-        `${fmt(d.facteurTravail, 2)} (${TRAVAILS[profil.travail].nom.toLowerCase()}) + ${fmt(d.ajoutSport, 3)} (${profil.sport === '0' ? 'pas de sport' : SPORTS[profil.sport].nom})`, fmt(d.facteur, 3))}
+        `${fmt(d.facteurTravail, 2)} (${TRAVAILS[profil.travail].nom.toLowerCase()}) + ${d.intensite
+          ? `${fmt(d.ajoutFrequence, 3)} (${SPORTS[profil.sport].nom}) × ${fmt(d.intensite.coef, 1)} (intensité ${d.intensite.nom.toLowerCase()})`
+          : `${fmt(d.ajoutSport, 3)} (${profil.sport === '0' ? 'pas de sport' : SPORTS[profil.sport].nom})`}`, fmt(d.facteur, 3))}
       ${etape('3. Dépense de la journée', `${k(plan.base)} × ${fmt(d.facteur, 3)}`, k(plan.depense))}
       ${ajustement}
       ${etape(`5. Minimum sûr (${profil.sexe === 'homme' ? 'homme' : 'femme'})`, `jamais moins de ${k(d.minimum)}`)}

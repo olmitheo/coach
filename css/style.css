@@ -293,3 +293,9 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .etapes-calcul { display: grid; gap: 14px; padding-bottom: 8px; }
 .etape-calcul { display: grid; gap: 2px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .etape-calcul b { font-weight: 600; }
+
+/* Poids d'une unité, modifiable (écran de quantité) */
+.poids-unite { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--discret); min-height: 44px; }
+.lien { border: 0; background: transparent; padding: 0 0 0 8px; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--accent-texte); }
+.modifier-poids { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--ligne); border-radius: 12px; }
+.modifier-poids .bouton { width: 100%; }
