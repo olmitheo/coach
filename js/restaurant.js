@@ -1,6 +1,9 @@
 // ============================================================
-// restaurant.js : les plats de restaurant, en trois portions
+// restaurant.js : les anciens plats de restaurant (retirés de l'appli)
 // ============================================================
+// Ils ne sont plus proposés nulle part. Ce fichier sert seulement à afficher
+// les plats de restaurant déjà enregistrés dans tes repas avant leur suppression.
+//
 // Les valeurs pour 100 g viennent des plats de la table Ciqual (codes ci-dessous).
 // Seuls les poids des portions sont des estimations : un plat de restaurant varie beaucoup,
 // c'est pourquoi ces plats sont marqués « estimation » dans l'appli.
@@ -77,8 +80,7 @@ const ALIMENTS_RESTAURANT = (() => {
     const pour100 = (x) => Math.round(x / total.poids * 1000) / 10;
     return {
       id: plat.id, nom: plat.nom, estimation: true, source: 'restaurant',
-      kcal: Math.round(total.kcal / total.poids * 100), p: pour100(total.p), g: pour100(total.g), l: pour100(total.l),
-      portions: plat.portions.map(([un, plusieurs, g]) => ({ un, plusieurs, g }))
+      kcal: Math.round(total.kcal / total.poids * 100), p: pour100(total.p), g: pour100(total.g), l: pour100(total.l)
     };
   });
 })();

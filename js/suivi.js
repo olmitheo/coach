@@ -50,7 +50,7 @@ const ecranSuivi = {
         <section>
           <h2>Ajouter une pesée</h2>
           <form class="ajout-pesee" id="form-pesee" novalidate>
-            <label class="champ">Date<input class="saisie" type="date" name="date" value="${aujourdhui}" max="${aujourdhui}"></label>
+            <label class="champ champ-date">Date<input class="saisie" type="date" name="date" value="${aujourdhui}" max="${aujourdhui}"></label>
             <label class="champ">Poids<span class="avec-unite"><input class="saisie" name="kg" inputmode="decimal" placeholder="87,5"><span class="unite">kg</span></span></label>
             <button class="bouton" type="submit">Ajouter</button>
           </form>

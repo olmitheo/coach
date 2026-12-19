@@ -11,9 +11,12 @@ let profilVientDEtreCree = false;
 
 const ICONE_RETOUR = '<svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4L7 11l6.5 7"/></svg>';
 
-// Les écrans de l'installation. Le poids visé n'apparaît que pour les objectifs de poids.
+// Les écrans de l'installation. L'épreuve n'apparaît que pour « performance » et « événement »,
+// le poids visé que pour les objectifs de poids.
 function etapesInstallation(brouillon) {
-  const etapes = ['objectif', 'profil', 'activite'];
+  const etapes = ['objectif'];
+  if (OBJECTIFS[brouillon.objectif].epreuve) etapes.push('epreuve');
+  etapes.push('profil', 'activite');
   if (objectifAvecPoids(brouillon)) etapes.push('poids');
   etapes.push('seances', 'recap');
   return etapes;
@@ -74,6 +77,28 @@ function htmlInstallation() {
     corps = htmlChoix('objectif', OBJECTIFS, b.objectif);
   }
 
+  if (etape === 'epreuve') {
+    const e = b.epreuve || {};
+    const evenement = b.objectif === 'evenement';
+    titre = `<h1>${evenement ? 'Ton événement' : 'Ton sport'}</h1><p class="discret">${evenement ? 'Pour préparer ta course ou ta compétition.' : 'Pour savoir ce que tu veux améliorer.'}</p>`;
+    corps = `
+      <label class="champ">Sport
+        <select class="saisie" name="epreuveSport">${htmlOptionsSports(e.sport)}</select>
+      </label>
+      <label class="champ">Objectif précis
+        <input class="saisie" name="but" maxlength="80" value="${echapper(e.but || '')}" placeholder="${evenement ? 'ex. Finir mon premier semi-marathon' : 'ex. Courir plus vite sur 10 km'}">
+      </label>
+      <label class="champ"><span>Distance <span class="discret">(facultatif)</span></span>
+        <span class="avec-unite"><input class="saisie" name="distance" inputmode="decimal" value="${e.distance != null ? fmt(e.distance, e.distance % 1 ? 1 : 0) : ''}" placeholder="ex. 21,1"><span class="unite">km</span></span>
+      </label>
+      <label class="champ"><span>Date${evenement ? '' : ' <span class="discret">(facultatif)</span>'}</span>
+        <input class="saisie" type="date" name="dateEpreuve" value="${e.date || ''}" min="${cleDuJour()}">
+      </label>
+      <label class="champ"><span>Temps visé <span class="discret">(facultatif)</span></span>
+        <input class="saisie" name="temps" maxlength="20" value="${echapper(e.temps || '')}" placeholder="ex. 1 h 50">
+      </label>`;
+  }
+
   if (etape === 'profil') {
     const coche = (v) => (b.sexe === v ? 'checked' : '');
     titre = `<h1>Parle-nous de toi</h1><p class="discret">Ces données servent à calculer tes besoins en calories.</p>`;
@@ -100,9 +125,23 @@ function htmlInstallation() {
 
   if (etape === 'activite') {
     titre = `<h1>Ton activité</h1><p class="discret">Pour estimer ce que tu dépenses chaque jour.</p>`;
+    const pratique = b.sport ? (b.sport === '0' ? 'non' : 'oui') : null;
+    const frequences = Object.fromEntries(Object.entries(SPORTS).filter(([id]) => id !== '0'));
     corps = `
       <fieldset><legend>Ton travail ou tes études</legend>${htmlChoix('travail', TRAVAILS, b.travail)}</fieldset>
-      <fieldset><legend>Le sport que tu pratiques déjà</legend>${htmlChoix('sport', SPORTS, b.sport)}</fieldset>`;
+      <fieldset>
+        <legend>Pratiques-tu un sport ?</legend>
+        <div class="segments">
+          <label><input type="radio" name="pratique" value="oui" ${pratique === 'oui' ? 'checked' : ''}>Oui</label>
+          <label><input type="radio" name="pratique" value="non" ${pratique === 'non' ? 'checked' : ''}>Non</label>
+        </div>
+      </fieldset>
+      <div id="bloc-sport" class="bloc-sport${pratique === 'oui' ? '' : ' masque'}">
+        <label class="champ">Lequel ?
+          <select class="saisie" name="sportNom">${htmlOptionsSports(b.sportNom)}</select>
+        </label>
+        <fieldset><legend>Combien de fois par semaine ?</legend>${htmlChoix('sport', frequences, b.sport)}</fieldset>
+      </div>`;
   }
 
   if (etape === 'poids') {
@@ -110,7 +149,7 @@ function htmlInstallation() {
     const rythmes = Object.fromEntries(Object.entries(RYTHMES).map(([id, r]) => [id, {
       nom: r.nom,
       detail: `${r.detail} · ${perte
-        ? `environ ${fmt(r.perte * (b.objectif === 'gras' ? 0.6 : 1), 2)} kg par semaine`
+        ? `environ ${fmt(r.perte, 2)} kg par semaine`
         : `+${r.surplus} kcal par jour`}`
     }]));
     titre = `<h1>Où veux-tu arriver ?</h1><p class="discret">Poids actuel : ${fmt(poidsDuBrouillon(), 1)} kg</p>`;
@@ -151,6 +190,23 @@ function htmlInstallation() {
     </form>`;
 }
 
+// La liste déroulante des sports
+function htmlOptionsSports(choisi) {
+  return `<option value="">Choisis…</option>` + LISTE_SPORTS
+    .map((nom) => `<option ${nom === choisi ? 'selected' : ''}>${nom}</option>`).join('');
+}
+
+// Les lignes « Mes réponses » d'un événement ou d'une performance
+function htmlLignesEpreuve(e, ligne) {
+  return [
+    ligne('Sport visé', echapper(e.sport)),
+    ligne('Objectif précis', echapper(e.but)),
+    e.distance != null ? ligne('Distance', `${fmt(e.distance, e.distance % 1 ? 1 : 0)} km`) : '',
+    e.date ? ligne('Date', `${dateCourte(e.date)} ${e.date.slice(0, 4)}`) : '',
+    e.temps ? ligne('Temps visé', echapper(e.temps)) : ''
+  ].join('');
+}
+
 // Le poids pour les calculs pendant l'installation
 function poidsDuBrouillon() {
   return installation.nouveau ? installation.brouillon.poids : poidsActuel().kg;
@@ -165,6 +221,21 @@ function lireEtape(form) {
 
   if (etape === 'objectif') b.objectif = d.get('objectif') || b.objectif;
 
+  if (etape === 'epreuve') {
+    const e = b.epreuve = {
+      sport: d.get('epreuveSport') || '',
+      but: (d.get('but') || '').trim(),
+      distance: lireNombre(d.get('distance')),
+      date: d.get('dateEpreuve') || '',
+      temps: (d.get('temps') || '').trim()
+    };
+    if (!e.sport) erreurs.push('Choisis ton sport.');
+    if (!e.but) erreurs.push('Écris ton objectif précis.');
+    if (e.distance !== null && !(e.distance > 0 && e.distance < 1000)) erreurs.push('La distance doit être en kilomètres, entre 0 et 1 000.');
+    if (b.objectif === 'evenement' && !e.date) erreurs.push("Indique la date de l'événement.");
+    if (e.date && e.date < cleDuJour()) erreurs.push('La date doit être aujourd’hui ou plus tard.');
+  }
+
   if (etape === 'profil') {
     b.sexe = d.get('sexe');
     b.age = lireNombre(d.get('age'));
@@ -178,9 +249,19 @@ function lireEtape(form) {
 
   if (etape === 'activite') {
     b.travail = d.get('travail');
-    b.sport = d.get('sport');
+    const pratique = d.get('pratique');
     if (!b.travail) erreurs.push('Choisis ton type de travail.');
-    if (!b.sport) erreurs.push('Indique combien de fois tu fais du sport.');
+    if (pratique === 'non') {
+      b.sport = '0';
+      delete b.sportNom;
+    } else if (pratique === 'oui') {
+      b.sportNom = d.get('sportNom') || '';
+      b.sport = d.get('sport') || (b.sport === '0' ? null : b.sport);
+      if (!b.sportNom) erreurs.push('Choisis ton sport dans la liste.');
+      if (!b.sport || b.sport === '0') erreurs.push('Indique combien de fois par semaine tu en fais.');
+    } else {
+      erreurs.push('Dis si tu pratiques un sport.');
+    }
   }
 
   if (etape === 'poids') {
@@ -229,6 +310,14 @@ function brancherInstallation() {
     if (action === 'annuler') { installation = null; afficher(); window.scrollTo(0, 0); }
   });
 
+  // Écran de l'activité : « Lequel ? » et « Combien de fois ? » n'apparaissent que si on répond Oui
+  const blocSport = document.getElementById('bloc-sport');
+  if (blocSport) {
+    form.querySelectorAll('input[name="pratique"]').forEach((radio) => radio.addEventListener('change', () => {
+      blocSport.classList.toggle('masque', radio.value !== 'oui');
+    }));
+  }
+
   // Écran du poids visé : aperçu du rythme et des alertes pendant qu'on tape
   const apercu = document.getElementById('apercu-rythme');
   if (apercu) {
@@ -261,6 +350,7 @@ function brancherInstallation() {
 function terminerInstallation() {
   const { brouillon, nouveau } = installation;
   if (!objectifAvecPoids(brouillon)) delete brouillon.poidsVise;
+  if (!OBJECTIFS[brouillon.objectif].epreuve) delete brouillon.epreuve;
   etat.profil = brouillon;
   // Au premier lancement, le poids de départ devient la première pesée
   if (nouveau && etat.pesees.length === 0) etat.pesees.push({ date: cleDuJour(), kg: brouillon.poids });
@@ -296,9 +386,10 @@ function htmlResume() {
       <h2>Mes réponses</h2>
       <div class="liste">
         ${ligne('Objectif', OBJECTIFS[p.objectif].nom)}
+        ${p.epreuve ? htmlLignesEpreuve(p.epreuve, ligne) : ''}
         ${ligne('Profil', `${p.sexe === 'homme' ? 'Homme' : 'Femme'}, ${p.age} ans, ${p.taille} cm`)}
         ${ligne('Travail', TRAVAILS[p.travail].nom)}
-        ${ligne('Sport pratiqué', SPORTS[p.sport].nom)}
+        ${ligne('Sport pratiqué', p.sport === '0' ? 'Non' : `${p.sportNom ? echapper(p.sportNom) + ', ' : ''}${SPORTS[p.sport].nom}`)}
         ${objectifAvecPoids(p) ? ligne('Poids visé', `${fmt(p.poidsVise, 1)} kg, rythme ${RYTHMES[p.rythme].nom.toLowerCase()}`) : ''}
         ${ligne('Séances', jours.length ? `${jours.length} par semaine : ${jours.join(', ')}` : 'À choisir')}
       </div>
@@ -376,6 +467,53 @@ function htmlPlan(profil, poids, recap = false) {
       ${plan.dateFin ? ligne('Objectif atteint vers', dateCourte(plan.dateFin) + ' ' + plan.dateFin.slice(0, 4)) : ''}
     </div>
     ${plan.alertes.map((a) => `<p class="alerte">${echapper(a)}</p>`).join('')}
+    ${recap ? '' : htmlDetailCalcul(profil, plan)}
     ${recap ? '<p class="discret">Si tu as un problème de santé, parles-en à un médecin avant de commencer. Jamais de repas sauté pour compenser un écart.</p>' : ''}
     <p class="discret">Calculé avec ${fmt(poids.kg, 1)} kg (${poids.source}). Le plan se met à jour à chaque nouvelle pesée.</p>`;
+}
+
+// Le détail du calcul, étape par étape, avec les vrais chiffres
+function htmlDetailCalcul(profil, plan) {
+  const d = plan.detail;
+  const objectif = OBJECTIFS[profil.objectif];
+  const k = (x) => `${fmt(Math.round(x))} kcal`;
+  const etape = (titre, calcul, resultat) => `
+    <div class="etape-calcul"><div class="discret">${titre}</div><div>${calcul}${resultat ? ` = <b>${resultat}</b>` : ''}</div></div>`;
+
+  // L'écart selon l'objectif
+  let ajustement;
+  if (objectif.ajustement === 'deficit') {
+    ajustement = etape(`4. Déficit, rythme ${d.rythme.nom.toLowerCase()} (${fmt(d.rythme.perte, 2)} kg par semaine)`,
+      `${fmt(d.rythme.perte, 2)} kg × 7 700 kcal ÷ 7 jours`, `−${k(d.deficitVoulu)} par jour`)
+      + etape('Plafond de sécurité : 25 % de la dépense', `${k(plan.depense)} × 0,25`, k(d.plafond))
+      + `<p class="discret">${d.deficitPlafonne ? `Le déficit voulu dépasse le plafond : on garde ${k(d.plafond)}.` : 'Le déficit reste sous le plafond : on le garde.'}</p>`;
+  } else if (objectif.ajustement === 'surplus') {
+    ajustement = etape(`4. Surplus, rythme ${d.rythme.nom.toLowerCase()}`, `+${k(d.ecart)} par jour`);
+  } else {
+    ajustement = etape(`4. Ajustement pour « ${objectif.nom} »`, d.ecart ? `${d.ecart > 0 ? '+' : '−'}${k(Math.abs(d.ecart))} par jour` : 'aucun (on mange ce que l’on dépense)');
+  }
+  const signe = d.ecart < 0 ? '−' : '+';
+
+  return `
+    <details class="detail-calcul">
+      <summary>Détail du calcul</summary>
+      <div class="etapes-calcul">
+      ${etape('1. Métabolisme de base (formule de Mifflin-St Jeor)',
+        `10 × ${fmt(d.poids, 1)} kg + 6,25 × ${profil.taille} cm − 5 × ${profil.age} ans ${profil.sexe === 'homme' ? '+ 5' : '− 161'}`, k(plan.base))}
+      ${etape('2. Niveau d’activité : travail + sport (au plus 1,9)',
+        `${fmt(d.facteurTravail, 2)} (${TRAVAILS[profil.travail].nom.toLowerCase()}) + ${fmt(d.ajoutSport, 3)} (${profil.sport === '0' ? 'pas de sport' : SPORTS[profil.sport].nom})`, fmt(d.facteur, 3))}
+      ${etape('3. Dépense de la journée', `${k(plan.base)} × ${fmt(d.facteur, 3)}`, k(plan.depense))}
+      ${ajustement}
+      ${etape(`5. Minimum sûr (${profil.sexe === 'homme' ? 'homme' : 'femme'})`, `jamais moins de ${k(d.minimum)}`)}
+      ${etape('6. Objectif par jour',
+        d.auMinimum ? `${k(plan.depense)} ${signe} ${k(Math.abs(d.ecart))} est sous le minimum, donc ${k(d.minimum)}`
+          : `${k(plan.depense)}${d.ecart ? ` ${signe} ${k(Math.abs(d.ecart))}` : ''}, arrondi à 10`, k(plan.cible))}
+      ${etape('7. Protéines', `${fmt(objectif.proteines, 1)} g × ${fmt(d.reference, 1)} kg${d.reference < d.poids - 0.05 ? ' (poids de référence : celui d’un IMC de 25)' : ''}`, `${plan.proteines} g`)}
+      ${etape('8. Lipides', plan.lipides === Math.round(0.8 * d.reference)
+        ? `0,8 g × ${fmt(d.reference, 1)} kg`
+        : `0,8 g × ${fmt(d.reference, 1)} kg, baissé (jamais sous 0,6 g par kg) pour garder au moins 100 g de glucides`, `${plan.lipides} g`)}
+      ${etape('9. Glucides : le reste des calories', `(${fmt(plan.cible)} − ${plan.proteines} × 4 − ${plan.lipides} × 9) ÷ 4`, `${plan.glucides} g`)}
+      <p class="discret">1 g de protéines ou de glucides = 4 kcal, 1 g de lipides = 9 kcal. 1 kg de graisse ≈ 7 700 kcal.</p>
+      </div>
+    </details>`;
 }

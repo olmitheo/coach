@@ -159,6 +159,9 @@ section { display: flex; flex-direction: column; gap: 10px; }
   background: transparent; padding: 0 12px; font-size: 16px; color: var(--texte);
 }
 .saisie::placeholder { color: var(--discret); }
+/* Le champ date de l'iPhone a une largeur minimale qui le fait déborder : on la retire */
+input[type="date"].saisie { -webkit-appearance: none; appearance: none; min-width: 0; width: 100%; display: block; text-align: left; }
+input[type="date"].saisie::-webkit-date-and-time-value { text-align: left; margin: 0; }
 select.saisie { appearance: none; -webkit-appearance: none; background-image: linear-gradient(45deg, transparent 50%, var(--discret) 50%), linear-gradient(135deg, var(--discret) 50%, transparent 50%); background-position: calc(100% - 18px) 19px, calc(100% - 13px) 19px; background-size: 5px 5px; background-repeat: no-repeat; padding-right: 32px; }
 .avec-unite { position: relative; }
 .avec-unite .saisie { padding-right: 40px; }
@@ -233,7 +236,9 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .onglets-periode { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); border-bottom: 1px solid var(--ligne); }
 .onglets-periode button { height: 44px; border: 0; border-bottom: 2px solid transparent; background: transparent; color: var(--discret); font-size: 14px; padding: 0; }
 .onglets-periode button[aria-pressed="true"] { border-bottom-color: var(--texte); color: var(--texte); font-weight: 600; }
-.ajout-pesee { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) auto; gap: 8px; align-items: end; }
+/* Date sur toute la largeur, puis poids + bouton sur la ligne du dessous */
+.ajout-pesee { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 12px 8px; align-items: end; }
+.ajout-pesee .champ-date { grid-column: 1 / -1; }
 .ajout-pesee .bouton { width: auto; height: 44px; }
 
 /* ===== Barre de navigation du bas ===== */
@@ -263,21 +268,28 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .total-repas { display: flex; justify-content: space-between; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding-top: 10px; font-size: 13px; color: var(--discret); }
 .total-repas b { font-weight: 600; color: var(--texte); }
 
-/* Petite étiquette « estimation » pour les plats de restaurant */
-.etiquette { display: inline-block; font-size: 11px; font-weight: 600; line-height: 1; padding: 3px 6px; border-radius: 4px; border: 1px solid var(--bord); color: var(--discret); vertical-align: 1px; white-space: nowrap; }
 
 /* Raccourcis en haut de la recherche */
 .ligne-plat { display: flex; align-items: center; border-bottom: 1px solid var(--ligne); }
 .resultats .ligne-plat button[data-plat] { flex: 1; border-bottom: 0; }
 .ligne-plat .retirer { width: 44px; height: 52px; border: 0; background: transparent; color: var(--discret); display: flex; align-items: center; justify-content: center; padding: 0; flex: none; }
-details.restaurant summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; min-height: 44px; align-items: center; }
-details.restaurant summary::-webkit-details-marker { display: none; }
-details.restaurant summary::after { content: "+"; font-size: 20px; font-weight: 400; }
-details.restaurant[open] summary::after { content: "−"; }
 .bouton-favori { align-self: flex-start; border: 0; background: transparent; padding: 6px 0; min-height: 44px; font-size: 15px; color: var(--accent-texte); }
 
 /* Jours d'entraînement : sept pastilles rondes sur une ligne */
 .pastilles.jours { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
 .pastilles.jours label { justify-content: center; padding: 0; aspect-ratio: 1; min-height: 0; border-radius: 50%; font-weight: 600; }
 /* Texte lu par VoiceOver mais caché à l'écran */
+/* masque : bloc retiré de l'écran (cache : texte lu seulement par VoiceOver) */
+.masque { display: none !important; }
+.bloc-sport { display: grid; gap: 20px; }
 .cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+/* Détail du calcul, dans le profil */
+.detail-calcul { border-top: 1px solid var(--ligne); }
+.detail-calcul summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 48px; font-weight: 600; }
+.detail-calcul summary::-webkit-details-marker { display: none; }
+.detail-calcul summary::after { content: "+"; font-size: 20px; font-weight: 400; }
+.detail-calcul[open] summary::after { content: "−"; }
+.etapes-calcul { display: grid; gap: 14px; padding-bottom: 8px; }
+.etape-calcul { display: grid; gap: 2px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.etape-calcul b { font-weight: 600; }

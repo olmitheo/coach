@@ -142,13 +142,14 @@ function texteInfo(ligne) {
   if (!aliment) return '';
   // Ancienne ligne prévue mais pas encore mangée (avant que la colonne « Prévu » soit cachée)
   if (ligne.mange === null) return ligne.prevu ? `Prévu ${fmt(ligne.prevu)} g : tape ce que tu as mangé` : '';
-  return `${ligne.portion ? `${echapper(ligne.portion)} · ` : ''}${fmt(Math.round(nutriments(aliment, ligne.mange).kcal))} kcal${aliment.estimation ? ' · <span class="etiquette">estimation</span>' : ''}`;
+  return `${ligne.portion ? `${echapper(ligne.portion)} · ` : ''}${fmt(Math.round(nutriments(aliment, ligne.mange).kcal))} kcal`;
 }
 
-// Le haut de la recherche, avant de taper : plats enregistrés, favoris, récents, restaurant
+// Le haut de la recherche, avant de taper : plats enregistrés, favoris, récents
 function htmlRaccourcis() {
   const liste = (aliments) => `<div class="resultats">${aliments.map((a) => boutonAliment(a)).join('')}</div>`;
-  const existe = (id) => trouverAliment(id);
+  // Seulement les aliments encore proposés (pas les anciens plats de restaurant)
+  const existe = (id) => { const a = trouverAliment(id); return a && a.source !== 'restaurant'; };
   let html = '';
 
   if (etat.plats.length) {
@@ -164,15 +165,14 @@ function htmlRaccourcis() {
   if (favoris.length) html += `<div class="rubrique">Favoris</div>${liste(favoris)}`;
   const recents = etat.recents.map((r) => r.alimentId).filter((id) => existe(id) && !etat.favoris.includes(id)).map(trouverAliment);
   if (recents.length) html += `<div class="rubrique">Récents</div>${liste(recents)}`;
-  if (!html) html = '<p class="discret" style="padding: 12px 0">Tape au moins deux lettres pour chercher parmi les 3 400 aliments de la table Ciqual. Tes aliments récents et favoris apparaîtront ici.</p>';
-
-  html += `<details class="restaurant"><summary class="rubrique">Plats de restaurant</summary>${liste(ALIMENTS_RESTAURANT)}</details>`;
+  if (!html) html = `<p class="discret" style="padding: 12px 0">Tape au moins deux lettres pour chercher parmi ${ALIMENTS_LISTE.length} aliments courants (valeurs de la table Ciqual). Tes aliments récents et favoris apparaîtront ici.</p>`;
   return html;
 }
 
 // Un aliment dans une liste de résultats
 function boutonAliment(a) {
-  return `<button type="button" data-aliment="${a.id}"><span>${echapper(a.nom)}${a.estimation ? ' <span class="etiquette">estimation</span>' : ''}</span><span class="discret">${fmt(a.kcal)} kcal / 100 g</span></button>`;
+  const info = a.unite ? `${fmt(Math.round(a.kcal * a.unite.g / 100))} kcal / ${a.unite.un}` : `${fmt(a.kcal)} kcal / 100 g`;
+  return `<button type="button" data-aliment="${a.id}"><span>${echapper(a.nom)}</span><span class="discret">${info}</span></button>`;
 }
 
 // « P 12,8 · G 0,1 · L 9,8 g » : protéines, glucides, lipides
@@ -249,10 +249,10 @@ function ouvrirFeuilleAjout(repasId, mode) {
   }
 
   // Étape 1 : la liste des aliments, avec la recherche en haut.
-  // Sans recherche, on montre les raccourcis : plats enregistrés, favoris, récents, restaurant.
+  // Sans recherche, on montre les raccourcis : plats enregistrés, favoris, récents.
   function etapeListe() {
     remplirPanneau(titreAjout,
-      `<input class="saisie" type="search" id="recherche" autocomplete="off" enterkeyhint="search" placeholder="Rechercher : riz, poulet, pizza…" aria-label="Rechercher un aliment">`,
+      `<input class="saisie" type="search" id="recherche" autocomplete="off" enterkeyhint="search" placeholder="Rechercher : riz, poulet, œuf…" aria-label="Rechercher un aliment">`,
       `<div id="resultats"></div>
        <button class="bouton secondaire" type="button" id="creer-aliment">Créer un aliment</button>`);
 
@@ -330,38 +330,33 @@ function ouvrirFeuilleAjout(repasId, mode) {
     });
   }
 
-  // Étape 2 : la quantité, en grammes ou en unités (1 œuf, 1 tranche…)
+  // Étape 2 : la quantité. Un nombre pour les aliments à l'unité (3 œufs, 1 banane),
+  // des grammes pour le reste.
   function etapeQuantite(aliment) {
     const unites = portionsPour(aliment);
-    const choixUnites = [`<label><input type="radio" name="unite" value="-1" checked>Grammes</label>`]
-      .concat(unites.map((u, i) => `<label><input type="radio" name="unite" value="${i}">${echapper(u.un)} · ${fmt(u.g)} g</label>`))
+    const choixUnites = unites.map((u, i) => `<label><input type="radio" name="unite" value="${i}"${i === 0 ? ' checked' : ''}>Nombre de ${echapper(u.plusieurs)}</label>`)
+      .concat([`<label><input type="radio" name="unite" value="-1"${unites.length ? '' : ' checked'}>En grammes</label>`])
       .join('');
 
     remplirPanneau(echapper(aliment.nom), '',
       `<p class="discret">Pour 100 g : ${fmt(aliment.kcal)} kcal, ${fmt(aliment.p, 1)} g de protéines, ${fmt(aliment.g, 1)} g de glucides, ${fmt(aliment.l, 1)} g de lipides.</p>
        <button class="bouton-favori" type="button" id="favori" aria-pressed="false"></button>
-       <div class="champ"><span>Unité</span><div class="pastilles" id="unites">${choixUnites}</div></div>
+       <div class="champ${unites.length ? '' : ' masque'}"><span>Unité</span><div class="pastilles" id="unites">${choixUnites}</div></div>
        <label class="champ">Quantité
-         <span class="avec-unite"><input class="saisie" id="quantite" inputmode="decimal" value="100"><span class="unite" id="unite-quantite">g</span></span>
+         <span class="avec-unite"><input class="saisie" id="quantite" inputmode="decimal" value="${unites.length ? 1 : 100}"><span class="unite" id="unite-quantite">g</span></span>
        </label>
        <p class="discret" id="apercu-quantite"></p>
-       <p class="discret">${aliment.estimation
-         ? 'Estimation : les valeurs pour 100 g viennent de la table Ciqual, mais le poids d’un plat de restaurant varie beaucoup.'
-         : 'Poids moyens par unité, pour la partie mangée. Pèse si tu veux être précis.'}</p>
+       ${unites.length ? `<p class="discret">Calcul avec un poids moyen de ${fmt(unites[0].g)} g par ${echapper(unites[0].un)} (partie mangée).</p>` : ''}
        <button class="bouton" type="button" id="valider">Ajouter</button>`,
       etapeListe);
 
     const champ = document.getElementById('quantite');
-    const radios = document.querySelectorAll('input[name="unite"]');
     const dernier = etat.recents.find((r) => r.alimentId === aliment.id);
-    if (dernier && radios[dernier.unite + 1]) {
+    const radioDernier = dernier && document.querySelector(`input[name="unite"][value="${dernier.unite}"]`);
+    if (radioDernier && dernier.nombre) {
       // Déjà mangé : on reprend la dernière quantité
-      radios[dernier.unite + 1].checked = true;
+      radioDernier.checked = true;
       champ.value = String(dernier.nombre).replace('.', ',');
-    } else if (aliment.estimation) {
-      // Plat de restaurant : on part de la portion moyenne
-      radios[2].checked = true;
-      champ.value = '1';
     }
 
     // L'étoile des favoris

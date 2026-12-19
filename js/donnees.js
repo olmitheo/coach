@@ -42,57 +42,59 @@ const REPAS = [
 ];
 
 // ----- Aliments -----
-// La liste principale vient de la table Ciqual 2025 (fichier js/ciqual.js).
-// Valeurs pour 100 g : kcal, protéines (p), glucides (g), lipides (l).
+// Toutes les valeurs viennent de la table Ciqual 2025 (fichier js/ciqual.js), pour 100 g :
+// kcal, protéines (p), glucides (g), lipides (l). La liste proposée est dans js/aliments.js.
 
-// Les 32 aliments de la première version : ils ne sont plus proposés dans la recherche,
-// mais on les garde pour que les repas déjà enregistrés s'affichent toujours.
-const ALIMENTS_ANCIENS = [
-  ['a01', 'Blanc de poulet, cuit', 150, 30, 0, 3],
-  ['a02', 'Steak haché 5 %, cru', 125, 21, 0, 5],
-  ['a03', 'Saumon, cru', 200, 20, 0, 13],
-  ['a04', 'Thon au naturel, égoutté', 115, 26, 0, 1],
-  ['a05', 'Œuf entier', 140, 12.5, 0.5, 10],
-  ['a06', 'Jambon blanc', 115, 20, 1, 3.5],
-  ['a07', 'Riz blanc, cuit', 130, 2.7, 28, 0.3],
-  ['a08', 'Riz blanc, cru', 350, 7, 78, 0.6],
-  ['a09', 'Pâtes, cuites', 150, 5, 30, 0.9],
-  ['a10', 'Pâtes, crues', 355, 12.5, 71, 1.5],
-  ['a11', 'Pomme de terre, cuite', 80, 2, 17, 0.1],
-  ['a12', 'Pain complet', 245, 9, 43, 3],
-  ['a13', 'Baguette', 270, 9, 56, 1.3],
-  ['a14', "Flocons d'avoine", 370, 13, 60, 7],
-  ['a15', 'Lentilles, cuites', 115, 9, 17, 0.5],
-  ['a16', 'Haricots verts, cuits', 30, 2, 4, 0.2],
-  ['a17', 'Brocoli, cuit', 35, 2.4, 4, 0.4],
-  ['a18', 'Courgette, cuite', 20, 1.3, 2.5, 0.3],
-  ['a19', 'Tomate', 18, 0.9, 3, 0.2],
-  ['a20', 'Salade verte', 15, 1.3, 1.5, 0.2],
-  ['a21', 'Pomme', 53, 0.3, 12, 0.2],
-  ['a22', 'Banane', 90, 1.1, 20, 0.3],
-  ['a23', 'Yaourt nature', 55, 4, 5, 2],
-  ['a24', 'Fromage blanc 0 %', 45, 7.5, 3.8, 0.2],
-  ['a25', 'Skyr', 60, 10, 4, 0.2],
-  ['a26', 'Lait demi-écrémé', 46, 3.3, 4.8, 1.6],
-  ['a27', 'Emmental', 380, 28, 0, 30],
-  ['a28', "Huile d'olive", 900, 0, 0, 100],
-  ['a29', 'Beurre', 745, 0.7, 0.7, 82],
-  ['a30', 'Amandes', 600, 21, 8, 52],
-  ['a31', 'Chocolat noir 70 %', 570, 8, 33, 42],
-  ['a32', 'Avocat', 160, 2, 1.5, 15]
-].map(([id, nom, kcal, p, g, l]) => ({ id, nom, kcal, p, g, l }));
+// La table complète (3 438 aliments), indexée par code : c'est la seule source des valeurs.
+const CIQUAL_PAR_CODE = new Map(CIQUAL.map((a) => [a[0], a]));
 
-const ALIMENTS_CIQUAL = CIQUAL.map(([id, nom, kcal, p, g, l]) => ({ id, nom, kcal, p, g, l, source: 'ciqual' }));
-
-// Ceux que l'on peut chercher : ceux créés par l'utilisateur, les plats de restaurant, puis Ciqual
-function tousLesAliments() {
-  return etat.aliments.concat(ALIMENTS_RESTAURANT, ALIMENTS_CIQUAL);
+function alimentCiqual(code, nom) {
+  const [id, nomCiqual, kcal, p, g, l] = CIQUAL_PAR_CODE.get(code);
+  return { id, nom: nom || nomCiqual, nomCiqual, kcal, p, g, l, source: 'ciqual' };
 }
 
-// Retrouver un aliment par son identifiant (un index rend la recherche instantanée)
-const INDEX_ALIMENTS = new Map(ALIMENTS_CIQUAL.concat(ALIMENTS_RESTAURANT, ALIMENTS_ANCIENS).map((a) => [a.id, a]));
+// La liste courte proposée dans la recherche (js/aliments.js) : nom court + valeurs Ciqual
+const ALIMENTS_LISTE = LISTE_ALIMENTS.map(([nom, code, unite]) => {
+  const a = alimentCiqual('c' + code, nom);
+  if (unite) {
+    const [un, plusieurs, g] = UNITES[unite];
+    a.unite = { un, plusieurs, g };
+  }
+  return a;
+});
+
+// Les 32 aliments de la première version renvoient vers leur équivalent Ciqual,
+// pour que les repas déjà enregistrés s'affichent avec les valeurs officielles.
+const ANCIENS_VERS_CIQUAL = {
+  a01: 36018, a02: 6250, a03: 26036, a04: 26039, a05: 22000, a06: 28900, a07: 9104, a08: 9100,
+  a09: 9811, a10: 9810, a11: 4003, a12: 7110, a13: 7001, a14: 32140, a15: 20587, a16: 20030,
+  a17: 20351, a18: 20021, a19: 20276, a20: 25604, a21: 13039, a22: 13005, a23: 19593, a24: 19644,
+  a25: 19724, a26: 19041, a27: 12115, a28: 17270, a29: 16400, a30: 15000, a31: 31074, a32: 13004
+};
+
+// Ceux que l'on peut chercher : ceux créés par l'utilisateur, puis la liste courte
+function tousLesAliments() {
+  return etat.aliments.concat(ALIMENTS_LISTE);
+}
+
+// Retrouver un aliment par son identifiant (un index rend la recherche instantanée).
+// Toute la table Ciqual y est, pour les repas enregistrés avant la liste courte.
+const INDEX_ALIMENTS = new Map();
+CIQUAL.forEach((a) => INDEX_ALIMENTS.set(a[0], alimentCiqual(a[0])));
+ALIMENTS_LISTE.concat(ALIMENTS_RESTAURANT).forEach((a) => INDEX_ALIMENTS.set(a.id, a));
+Object.entries(ANCIENS_VERS_CIQUAL).forEach(([id, code]) => INDEX_ALIMENTS.set(id, INDEX_ALIMENTS.get('c' + code)));
 function trouverAliment(id) {
   return INDEX_ALIMENTS.get(id) || etat.aliments.find((a) => a.id === id);
+}
+
+// Les unités d'un aliment : [{ un, plusieurs, g }]. Vide = on le pèse en grammes.
+function portionsPour(aliment) {
+  return aliment.unite ? [aliment.unite] : [];
+}
+
+// « 2 œufs », « 1 banane », « 1,5 tranche »
+function texteUnite(nombre, unite) {
+  return `${fmt(nombre, nombre % 1 ? 1 : 0)} ${nombre > 1 ? unite.plusieurs : unite.un}`;
 }
 
 // « Pâtes », « pates » et « Œuf », « oeuf » doivent se trouver pareil
@@ -102,19 +104,21 @@ function sansAccents(texte) {
 }
 
 // Recherche : tous les mots tapés doivent être dans le nom.
-// Les noms qui commencent par le premier mot passent devant, puis le « cru », puis les plus courts.
+// Les noms qui commencent par le premier mot passent devant, puis les plus courts.
 function chercherAliments(texte, limite = 60) {
-  const mots = sansAccents(texte).split(/[\s,]+/).filter(Boolean);
+  const mots = sansAccents(texte).split(/[^a-z0-9%]+/).filter(Boolean);
   if (!mots.length) return [];
   const trouves = [];
   for (const a of tousLesAliments()) {
-    const nom = a.nomSimple || (a.nomSimple = sansAccents(a.nom));
-    if (!mots.every((m) => nom.includes(m))) continue;
+    // Chaque mot tapé doit être le début d'un mot du nom : « riz » ne trouve pas « chorizo ».
+    // On cherche aussi dans le nom Ciqual complet : « filet » trouve « Poulet, blanc ».
+    const nom = a.nomSimple || (a.nomSimple = ' ' + sansAccents(a.nom).replace(/[^a-z0-9%]+/g, ' '));
+    const complet = a.nomComplet || (a.nomComplet = nom + ' ' + sansAccents(a.nomCiqual || '').replace(/[^a-z0-9%]+/g, ' '));
+    if (!mots.every((m) => complet.includes(' ' + m))) continue;
     let score = 0;
-    if (nom.startsWith(mots[0])) score -= 100;
-    if (/\bcrue?s?\b/.test(nom)) score -= 20;
+    if (nom.startsWith(' ' + mots[0])) score -= 100;
+    if (!mots.every((m) => nom.includes(' ' + m))) score += 30; // trouvé seulement dans le nom Ciqual
     if (!a.source) score -= 50; // ses propres aliments d'abord
-    if (a.estimation) score -= 10; // puis les plats de restaurant
     score += nom.length / 10;
     trouves.push({ a, score });
   }

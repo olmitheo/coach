@@ -7,16 +7,15 @@
 //   'deficit' / 'surplus' : selon le rythme choisi ; un nombre : écart fixe en kcal par jour
 // proteines : grammes par kg de poids de référence
 // poids : true si l'objectif a un poids visé (et donc un rythme)
+// epreuve : true si l'on pose des questions en plus (sport, but, distance, date, temps visé)
 const OBJECTIFS = {
   perte:       { nom: 'Perte de poids', detail: 'Déficit modéré', ajustement: 'deficit', proteines: 1.8, poids: true },
-  gras:        { nom: 'Perte de gras', detail: 'Léger déficit, protéines hautes', ajustement: 'deficit-leger', proteines: 2.2, poids: true },
   masse:       { nom: 'Prise de masse', detail: 'Léger surplus, protéines hautes', ajustement: 'surplus', proteines: 2.0, poids: true },
   maintien:    { nom: 'Maintien', detail: 'Rester à ton poids', ajustement: 0, proteines: 1.6 },
   recompo:     { nom: 'Recomposition', detail: 'Perdre du gras et prendre du muscle, à poids presque stable', ajustement: -200, proteines: 2.2 },
-  force:       { nom: 'Force', detail: 'Soulever plus lourd', ajustement: 150, proteines: 2.0 },
   endurance:   { nom: 'Endurance', detail: 'Courir, rouler ou nager plus longtemps', ajustement: 0, proteines: 1.6 },
-  performance: { nom: 'Performance dans un sport', detail: 'Foot, tennis, combat : vitesse et explosivité', ajustement: 0, proteines: 1.8 },
-  evenement:   { nom: 'Préparer un événement', detail: 'Une course, un triathlon, avec une date', ajustement: 0, proteines: 1.6 },
+  performance: { nom: 'Performance dans un sport', detail: 'Foot, tennis, combat : vitesse et explosivité', ajustement: 0, proteines: 1.8, epreuve: true },
+  evenement:   { nom: 'Préparer un événement', detail: 'Une course, un triathlon, avec une date', ajustement: 0, proteines: 1.6, epreuve: true },
   forme:       { nom: 'Remise en forme', detail: 'Reprendre après un long arrêt', ajustement: 0, proteines: 1.6 },
   bienetre:    { nom: 'Bien-être', detail: 'Énergie, sommeil, stress, sans objectif de poids', ajustement: 0, proteines: 1.4 }
 };
@@ -27,12 +26,21 @@ const TRAVAILS = {
   debout:   { nom: 'Debout', detail: 'Vente, enseignement, beaucoup de marche', facteur: 1.3 },
   physique: { nom: 'Physique', detail: 'Chantier, manutention, port de charges', facteur: 1.45 }
 };
+// Combien de fois par semaine, et ce que cela ajoute au niveau d'activité
+// ('0' = pas de sport)
 const SPORTS = {
   '0':   { nom: 'Pas de sport', ajout: 0 },
   '1-2': { nom: '1 à 2 fois par semaine', ajout: 0.175 },
   '3-4': { nom: '3 à 4 fois par semaine', ajout: 0.35 },
-  '5+':  { nom: '5 fois ou plus', ajout: 0.525 }
+  '5+':  { nom: '5 fois ou plus par semaine', ajout: 0.525 }
 };
+
+// La liste des sports proposés (pratique actuelle, ou sport de l'événement)
+const LISTE_SPORTS = [
+  'Course à pied', 'Trail', 'Marche ou randonnée', 'Vélo', 'Natation', 'Triathlon',
+  'Musculation', 'CrossFit ou fitness', 'Football', 'Basket', 'Handball', 'Rugby', 'Volley',
+  'Tennis', 'Badminton ou padel', 'Sports de combat', 'Danse', 'Escalade', 'Ski', 'Autre'
+];
 
 // ----- Le rythme, toujours dans les limites de sécurité -----
 // Pour une perte : kg par semaine (repère de sécurité : 0,5 à 0,9 kg, ou moins pour aller doucement).
@@ -64,6 +72,9 @@ function migrerProfil(p) {
   }
   if (!p.rythme) p.rythme = 'normal';
   if (!p.jours) p.jours = [];
+  // Objectifs retirés : « Perte de gras » devient « Perte de poids », « Force » devient « Maintien »
+  if (p.objectif === 'gras') p.objectif = 'perte';
+  if (p.objectif === 'force') p.objectif = 'maintien';
   if (!OBJECTIFS[p.objectif]) p.objectif = 'perte';
   return p;
 }
@@ -101,8 +112,10 @@ function calculerPlan(profil, poids) {
   // 1. Métabolisme de base (formule de Mifflin-St Jeor) : ce que le corps brûle au repos
   const base = 10 * poids + 6.25 * profil.taille - 5 * profil.age + (profil.sexe === 'homme' ? 5 : -161);
 
-  // 2. Dépense de la journée : le travail, plus le sport déjà pratiqué
-  const facteur = Math.min(1.9, TRAVAILS[profil.travail].facteur + SPORTS[profil.sport].ajout);
+  // 2. Dépense de la journée : niveau d'activité = travail + sport pratiqué (au plus 1,9)
+  const facteurTravail = TRAVAILS[profil.travail].facteur;
+  const ajoutSport = SPORTS[profil.sport].ajout;
+  const facteur = Math.min(1.9, facteurTravail + ajoutSport);
   const depense = base * facteur;
 
   // 3. Calories visées selon l'objectif et le rythme
@@ -110,17 +123,19 @@ function calculerPlan(profil, poids) {
   const minimum = MINIMUM_KCAL[profil.sexe];
   let ecart = 0;
   let deficitPlafonne = false;
-  if (objectif.ajustement === 'deficit' || objectif.ajustement === 'deficit-leger') {
-    const kgSemaine = rythme.perte * (objectif.ajustement === 'deficit-leger' ? 0.6 : 1);
-    const voulu = (kgSemaine * KCAL_PAR_KG) / 7;
-    const deficit = Math.min(voulu, depense * 0.25);
-    deficitPlafonne = deficit < voulu - 1;
+  let deficitVoulu = 0;
+  const plafond = depense * 0.25;
+  if (objectif.ajustement === 'deficit') {
+    deficitVoulu = (rythme.perte * KCAL_PAR_KG) / 7;
+    const deficit = Math.min(deficitVoulu, plafond);
+    deficitPlafonne = deficit < deficitVoulu - 1;
     ecart = -deficit;
   } else if (objectif.ajustement === 'surplus') {
     ecart = rythme.surplus;
   } else {
     ecart = objectif.ajustement;
   }
+  const auMinimum = depense + ecart < minimum;
   const cible = Math.round(Math.max(minimum, depense + ecart) / 10) * 10;
   const variationParSemaine = ((cible - depense) * 7) / KCAL_PAR_KG; // négatif = perte
 
@@ -164,7 +179,10 @@ function calculerPlan(profil, poids) {
     depense: Math.round(depense),
     cible, proteines, glucides, lipides,
     variationParSemaine, perteParSemaine: Math.max(0, -variationParSemaine),
-    semaines, dateFin, alertes
+    semaines, dateFin, alertes,
+    // Le détail, pour l'afficher étape par étape dans le profil
+    detail: { poids, facteurTravail, ajoutSport, facteur, deficitVoulu, plafond, deficitPlafonne,
+      ecart, minimum, auMinimum, avantArrondi: Math.max(minimum, depense + ecart), reference, rythme }
   };
 }
 
