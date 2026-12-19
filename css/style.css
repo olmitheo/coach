@@ -299,3 +299,6 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .lien { border: 0; background: transparent; padding: 0 0 0 8px; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--accent-texte); }
 .modifier-poids { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--ligne); border-radius: 12px; }
 .modifier-poids .bouton { width: 100%; }
+.rubrique-calcul { font-size: 14px; font-weight: 600; padding-top: 4px; }
+.proposition { border: 1px solid var(--accent); }
+.proposition .bouton { width: 100%; }

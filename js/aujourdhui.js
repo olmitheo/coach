@@ -32,6 +32,8 @@ const ecranAujourdhui = {
         ${boutonProfil()}
       </header>
 
+      ${htmlProposition()}
+
       <section class="carte">
         <div class="titre-ligne">
           <h2 class="grand">Alimentation</h2>
@@ -55,8 +57,45 @@ const ecranAujourdhui = {
       </section>
 
       ${htmlBlocPoids()}`;
+  },
+  brancher() {
+    // Proposition de nouvel objectif : rien ne change sans l'accord de l'utilisateur
+    const accepter = document.getElementById('accepter-ajustement');
+    if (!accepter) return;
+    const proposition = propositionAjustement();
+    accepter.addEventListener('click', () => {
+      etat.profil.depenseAjustee = { kcal: proposition.nouvelleDepense, date: cleDuJour() };
+      etat.derniereProposition = cleDuJour();
+      sauver();
+      afficher();
+    });
+    document.getElementById('plus-tard-ajustement').addEventListener('click', () => {
+      etat.derniereProposition = cleDuJour(); // on reproposera dans une semaine
+      sauver();
+      afficher();
+    });
   }
 };
+
+// La carte « Nouvel objectif proposé », une fois par semaine au plus
+function htmlProposition() {
+  const pr = propositionAjustement();
+  if (!pr) return '';
+  const variation = Math.abs(pr.variation) < 0.05 ? 'ton poids moyen est resté stable'
+    : `ton poids moyen a ${pr.variation < 0 ? 'baissé' : 'augmenté'} de ${fmt(Math.abs(pr.variation), 1)} kg`;
+  return `
+    <section class="carte proposition">
+      <h2>Nouvel objectif proposé</h2>
+      <p class="texte">Sur les 14 derniers jours, tu as mangé en moyenne ${fmt(Math.round(pr.kcalMoyennes))} kcal par jour (${pr.joursNotes} jours notés) et ${variation}.</p>
+      <p class="texte">Ta dépense réelle semble être d’environ ${fmt(Math.round(pr.depense / 10) * 10)} kcal par jour.${pr.limite ? ` Pour avancer prudemment, on la change de ${fmt(CHANGEMENT_MAXIMUM)} kcal au plus cette semaine.` : ''}</p>
+      <div class="gros-chiffre">${fmt(pr.nouvelleCible)} <small>kcal par jour</small></div>
+      <div class="discret">au lieu de ${fmt(pr.ancienneCible)} kcal</div>
+      <div class="champ-ligne">
+        <button class="bouton secondaire" type="button" id="plus-tard-ajustement">Plus tard</button>
+        <button class="bouton" type="button" id="accepter-ajustement">Accepter</button>
+      </div>
+    </section>`;
+}
 
 // Bloc « Poids » : moyenne 7 jours et chemin vers le poids visé
 function htmlBlocPoids() {

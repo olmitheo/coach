@@ -150,7 +150,11 @@ function htmlInstallation() {
           <fieldset><legend>Quelle intensité ?</legend>${htmlChoix('intensite', INTENSITES, b.intensite)}</fieldset>
         </div>
         <fieldset><legend>Combien de fois par semaine ?</legend>${htmlChoix('sport', frequences, b.sport)}</fieldset>
-      </div>`;
+      </div>
+      <label class="champ"><span>Ta dépense moyenne par jour <span class="discret">(facultatif)</span></span>
+        <span class="avec-unite"><input class="saisie" name="depenseBracelet" inputmode="numeric" value="${b.depenseBracelet ?? ''}" placeholder="ex. 2 400"><span class="unite">kcal</span></span>
+      </label>
+      <p class="discret">Si tu as un bracelet ou une montre (Whoop, par exemple), indique la dépense totale moyenne d’une journée, pas seulement l’activité. Elle remplacera la formule. Laisse vide sinon.</p>`;
   }
 
   if (etape === 'poids') {
@@ -158,7 +162,7 @@ function htmlInstallation() {
     const rythmes = Object.fromEntries(Object.entries(RYTHMES).map(([id, r]) => [id, {
       nom: r.nom,
       detail: `${r.detail} · ${perte
-        ? `environ ${fmt(r.perte, 2)} kg par semaine`
+        ? `−${r.deficit} kcal par jour, environ ${fmt((r.deficit * 7) / KCAL_PAR_KG, 2)} kg par semaine`
         : `+${r.surplus} kcal par jour`}`
     }]));
     titre = `<h1>Où veux-tu arriver ?</h1><p class="discret">Poids actuel : ${fmt(poidsDuBrouillon(), 1)} kg</p>`;
@@ -260,6 +264,13 @@ function lireEtape(form) {
 
   if (etape === 'activite') {
     b.travail = d.get('travail');
+    const bracelet = lireNombre(String(d.get('depenseBracelet') || '').replace(/\s/g, ''));
+    if (bracelet !== null && !(bracelet >= 1200 && bracelet <= 6000)) erreurs.push('La dépense moyenne doit être entre 1 200 et 6 000 kcal, ou laisse le champ vide.');
+    else {
+      // Une nouvelle dépense de bracelet remplace un ajustement accepté auparavant
+      if ((bracelet || null) !== (b.depenseBracelet || null)) delete b.depenseAjustee;
+      if (bracelet) b.depenseBracelet = Math.round(bracelet); else delete b.depenseBracelet;
+    }
     const pratique = d.get('pratique');
     if (!b.travail) erreurs.push('Choisis ton type de travail.');
     if (pratique === 'non') {
@@ -414,11 +425,19 @@ function htmlResume() {
         ${ligne('Profil', `${p.sexe === 'homme' ? 'Homme' : 'Femme'}, ${p.age} ans, ${p.taille} cm`)}
         ${ligne('Travail', TRAVAILS[p.travail].nom)}
         ${ligne('Sport pratiqué', p.sport === '0' ? 'Non' : `${p.sportNom ? echapper(nomDuSport(p.sportNom, p.sportAutre)) + ', ' : ''}${SPORTS[p.sport].nom}${p.sportNom === 'Autre' && INTENSITES[p.intensite] ? `, intensité ${INTENSITES[p.intensite].nom.toLowerCase()}` : ''}`)}
+        ${ligne('Dépense (bracelet)', p.depenseBracelet ? `${fmt(p.depenseBracelet)} kcal par jour` : 'Non indiquée')}
         ${objectifAvecPoids(p) ? ligne('Poids visé', `${fmt(p.poidsVise, 1)} kg, rythme ${RYTHMES[p.rythme].nom.toLowerCase()}`) : ''}
         ${ligne('Séances', jours.length ? `${jours.length} par semaine : ${jours.join(', ')}` : 'À choisir')}
       </div>
       <button class="bouton secondaire" type="button" id="modifier-reponses">Modifier mes réponses</button>
     </section>
+
+    ${p.depenseAjustee ? `
+    <section>
+      <h2>Ajustement</h2>
+      <p class="texte">Depuis le ${dateCourte(p.depenseAjustee.date)}, ta dépense est fixée à ${fmt(p.depenseAjustee.kcal)} kcal par jour, d’après tes repas notés et l’évolution de ton poids.</p>
+      <button class="bouton secondaire" type="button" id="annuler-ajustement">Revenir ${p.depenseBracelet ? 'à mon bracelet' : 'à la formule'}</button>
+    </section>` : ''}
 
     <section>
       <h2>Apparence</h2>
@@ -438,6 +457,13 @@ function brancherResume() {
     commencerInstallation();
     afficher();
     window.scrollTo(0, 0);
+  });
+
+  const annuler = document.getElementById('annuler-ajustement');
+  if (annuler) annuler.addEventListener('click', () => {
+    delete etat.profil.depenseAjustee;
+    sauver();
+    afficher();
   });
 
   document.querySelectorAll('input[name="theme"]').forEach((radio) => {
@@ -486,7 +512,7 @@ function htmlPlan(profil, poids, recap = false) {
     </div>
     <div class="liste">
       ${ligne('Métabolisme de base', `${fmt(plan.base)} kcal`)}
-      ${ligne('Dépense estimée', `${fmt(plan.depense)} kcal`)}
+      ${ligne(plan.source === 'bracelet' ? 'Dépense (bracelet)' : plan.source === 'ajustement' ? 'Dépense ajustée' : 'Dépense estimée', `${fmt(plan.depense)} kcal`)}
       ${ligne('Rythme estimé', rythme)}
       ${plan.dateFin ? ligne('Objectif atteint vers', dateCourte(plan.dateFin) + ' ' + plan.dateFin.slice(0, 4)) : ''}
     </div>
@@ -504,41 +530,57 @@ function htmlDetailCalcul(profil, plan) {
   const etape = (titre, calcul, resultat) => `
     <div class="etape-calcul"><div class="discret">${titre}</div><div>${calcul}${resultat ? ` = <b>${resultat}</b>` : ''}</div></div>`;
 
-  // L'écart selon l'objectif
-  let ajustement;
-  if (objectif.ajustement === 'deficit') {
-    ajustement = etape(`4. Déficit, rythme ${d.rythme.nom.toLowerCase()} (${fmt(d.rythme.perte, 2)} kg par semaine)`,
-      `${fmt(d.rythme.perte, 2)} kg × 7 700 kcal ÷ 7 jours`, `−${k(d.deficitVoulu)} par jour`)
-      + etape('Plafond de sécurité : 25 % de la dépense', `${k(plan.depense)} × 0,25`, k(d.plafond))
-      + `<p class="discret">${d.deficitPlafonne ? `Le déficit voulu dépasse le plafond : on garde ${k(d.plafond)}.` : 'Le déficit reste sous le plafond : on le garde.'}</p>`;
-  } else if (objectif.ajustement === 'surplus') {
-    ajustement = etape(`4. Surplus, rythme ${d.rythme.nom.toLowerCase()}`, `+${k(d.ecart)} par jour`);
+  // 1. La dépense : la formule, le bracelet ou l'ajustement accepté
+  const formule = `
+      ${etape('Métabolisme de base (formule de Mifflin-St Jeor)',
+        `10 × ${fmt(d.poids, 1)} kg + 6,25 × ${profil.taille} cm − 5 × ${profil.age} ans ${profil.sexe === 'homme' ? '+ 5' : '− 161'}`, k(plan.base))}
+      ${etape('Niveau d’activité : travail + sport (au plus 1,9)',
+        `${fmt(d.facteurTravail, 2)} (${TRAVAILS[profil.travail].nom.toLowerCase()}) + ${d.intensite
+          ? `${fmt(d.ajoutFrequence, 3)} (${SPORTS[profil.sport].nom}) × ${fmt(d.intensite.coef, 1)} (intensité ${d.intensite.nom.toLowerCase()})`
+          : `${fmt(d.ajoutSport, 3)} (${profil.sport === '0' ? 'pas de sport' : SPORTS[profil.sport].nom})`}`, fmt(d.facteur, 3))}
+      ${etape('Dépense selon la formule', `${k(plan.base)} × ${fmt(d.facteur, 3)}`, k(plan.depenseFormule))}`;
+  let depense;
+  if (plan.source === 'formule') {
+    depense = `<div class="rubrique-calcul">1. Dépense de la journée : formule</div>${formule}`;
+  } else if (plan.source === 'bracelet') {
+    depense = `<div class="rubrique-calcul">1. Dépense de la journée : ton bracelet</div>
+      ${etape('Dépense moyenne indiquée', 'utilisée à la place de la formule', k(plan.depense))}
+      <p class="discret">Pour comparer, la formule donnerait ${k(plan.depenseFormule)}.</p>`;
   } else {
-    ajustement = etape(`4. Ajustement pour « ${objectif.nom} »`, d.ecart ? `${d.ecart > 0 ? '+' : '−'}${k(Math.abs(d.ecart))} par jour` : 'aucun (on mange ce que l’on dépense)');
+    depense = `<div class="rubrique-calcul">1. Dépense de la journée : ajustée selon tes résultats</div>
+      ${etape(`Ajustement accepté le ${dateCourte(profil.depenseAjustee.date)}`, 'calculé à partir de tes repas notés et de ton poids moyen', k(plan.depense))}
+      <p class="discret">Pour comparer, ${profil.depenseBracelet ? `ton bracelet indique ${k(profil.depenseBracelet)}` : `la formule donnerait ${k(plan.depenseFormule)}`}.</p>`;
   }
+
+  // 2. Le déficit (ou surplus) choisi
+  let ecart;
+  if (objectif.ajustement === 'deficit') ecart = etape(`2. Déficit, rythme ${d.rythme.nom.toLowerCase()}`, `−${k(-d.ecart)} par jour`);
+  else if (objectif.ajustement === 'surplus') ecart = etape(`2. Surplus, rythme ${d.rythme.nom.toLowerCase()}`, `+${k(d.ecart)} par jour`);
+  else ecart = etape(`2. Ajustement pour « ${objectif.nom} »`, d.ecart ? `${d.ecart > 0 ? '+' : '−'}${k(Math.abs(d.ecart))} par jour` : 'aucun (on mange ce que l’on dépense)');
   const signe = d.ecart < 0 ? '−' : '+';
+
+  // 4. La variation de poids estimée par semaine
+  const variation = plan.variationParSemaine;
+  const texteVariation = Math.abs(variation) < 0.05 ? 'poids stable'
+    : `${variation < 0 ? 'perte' : 'prise'} d’environ ${fmt(Math.abs(variation), 2)} kg par semaine`;
 
   return `
     <details class="detail-calcul">
       <summary>Détail du calcul</summary>
       <div class="etapes-calcul">
-      ${etape('1. Métabolisme de base (formule de Mifflin-St Jeor)',
-        `10 × ${fmt(d.poids, 1)} kg + 6,25 × ${profil.taille} cm − 5 × ${profil.age} ans ${profil.sexe === 'homme' ? '+ 5' : '− 161'}`, k(plan.base))}
-      ${etape('2. Niveau d’activité : travail + sport (au plus 1,9)',
-        `${fmt(d.facteurTravail, 2)} (${TRAVAILS[profil.travail].nom.toLowerCase()}) + ${d.intensite
-          ? `${fmt(d.ajoutFrequence, 3)} (${SPORTS[profil.sport].nom}) × ${fmt(d.intensite.coef, 1)} (intensité ${d.intensite.nom.toLowerCase()})`
-          : `${fmt(d.ajoutSport, 3)} (${profil.sport === '0' ? 'pas de sport' : SPORTS[profil.sport].nom})`}`, fmt(d.facteur, 3))}
-      ${etape('3. Dépense de la journée', `${k(plan.base)} × ${fmt(d.facteur, 3)}`, k(plan.depense))}
-      ${ajustement}
-      ${etape(`5. Minimum sûr (${profil.sexe === 'homme' ? 'homme' : 'femme'})`, `jamais moins de ${k(d.minimum)}`)}
-      ${etape('6. Objectif par jour',
-        d.auMinimum ? `${k(plan.depense)} ${signe} ${k(Math.abs(d.ecart))} est sous le minimum, donc ${k(d.minimum)}`
+      ${depense}
+      ${ecart}
+      ${etape('3. Objectif par jour',
+        d.auMinimum ? `${k(plan.depense)} ${signe} ${k(Math.abs(d.ecart))} serait sous le minimum sûr (${k(d.minimum)} pour ${profil.sexe === 'homme' ? 'un homme' : 'une femme'}), donc`
           : `${k(plan.depense)}${d.ecart ? ` ${signe} ${k(Math.abs(d.ecart))}` : ''}, arrondi à 10`, k(plan.cible))}
-      ${etape('7. Protéines', `${fmt(objectif.proteines, 1)} g × ${fmt(d.reference, 1)} kg${d.reference < d.poids - 0.05 ? ' (poids de référence : celui d’un IMC de 25)' : ''}`, `${plan.proteines} g`)}
-      ${etape('8. Lipides', plan.lipides === Math.round(0.8 * d.reference)
+      ${d.auMinimum ? '' : `<p class="discret">Minimum sûr : jamais moins de ${k(d.minimum)} pour ${profil.sexe === 'homme' ? 'un homme' : 'une femme'}.</p>`}
+      ${etape('4. Variation de poids estimée', `(${fmt(plan.cible)} − ${fmt(plan.depense)}) × 7 jours ÷ 7 700 kcal`, texteVariation)}
+      <div class="rubrique-calcul">5. Répartition</div>
+      ${etape('Protéines', `${fmt(objectif.proteines, 1)} g × ${fmt(d.reference, 1)} kg${d.reference < d.poids - 0.05 ? ' (poids de référence : celui d’un IMC de 25)' : ''}`, `${plan.proteines} g`)}
+      ${etape('Lipides', plan.lipides === Math.round(0.8 * d.reference)
         ? `0,8 g × ${fmt(d.reference, 1)} kg`
         : `0,8 g × ${fmt(d.reference, 1)} kg, baissé (jamais sous 0,6 g par kg) pour garder au moins 100 g de glucides`, `${plan.lipides} g`)}
-      ${etape('9. Glucides : le reste des calories', `(${fmt(plan.cible)} − ${plan.proteines} × 4 − ${plan.lipides} × 9) ÷ 4`, `${plan.glucides} g`)}
+      ${etape('Glucides : le reste des calories', `(${fmt(plan.cible)} − ${plan.proteines} × 4 − ${plan.lipides} × 9) ÷ 4`, `${plan.glucides} g`)}
       <p class="discret">1 g de protéines ou de glucides = 4 kcal, 1 g de lipides = 9 kcal. 1 kg de graisse ≈ 7 700 kcal.</p>
       </div>
     </details>`;

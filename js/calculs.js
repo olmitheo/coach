@@ -54,13 +54,20 @@ function nomDuSport(nom, autre) {
   return nom === 'Autre' && autre ? autre : nom;
 }
 
-// ----- Le rythme, toujours dans les limites de sécurité -----
-// Pour une perte : kg par semaine (repère de sécurité : 0,5 à 0,9 kg, ou moins pour aller doucement).
-// Pour une prise de masse : surplus en kcal par jour.
+// ----- Le rythme -----
+// Pour une perte : déficit en kcal par jour. Pour une prise de masse : surplus en kcal par jour.
+// Dans tous les cas, l'objectif ne descend jamais sous le minimum (voir MINIMUM_KCAL).
 const RYTHMES = {
-  tranquille: { nom: 'Tranquille', detail: 'Sans pression', perte: 0.35, surplus: 150 },
-  normal:     { nom: 'Normal', detail: 'Le bon équilibre', perte: 0.5, surplus: 250 },
-  rapide:     { nom: 'Rapide', detail: 'Plus exigeant, toujours sans danger', perte: 0.8, surplus: 400 }
+  tranquille: { nom: 'Tranquille', detail: 'Sans pression', deficit: 250, surplus: 150 },
+  normal:     { nom: 'Normal', detail: 'Le bon équilibre', deficit: 500, surplus: 250 },
+  rapide:     { nom: 'Rapide', detail: 'Plus exigeant', deficit: 750, surplus: 400 }
+};
+
+// Les sources possibles de la dépense de la journée
+const SOURCES_DEPENSE = {
+  formule: 'Formule (Mifflin-St Jeor × niveau d’activité)',
+  bracelet: 'Ton bracelet',
+  ajustement: 'Ajustement selon tes résultats'
 };
 
 const JOURS = [
@@ -133,20 +140,19 @@ function calculerPlan(profil, poids) {
   const ajoutFrequence = SPORTS[profil.sport].ajout;
   const ajoutSport = ajoutFrequence * (intensite ? intensite.coef : 1);
   const facteur = Math.min(1.9, facteurTravail + ajoutSport);
-  const depense = base * facteur;
+  const depenseFormule = base * facteur;
 
-  // 3. Calories visées selon l'objectif et le rythme
-  //    Un déficit ne dépasse jamais 25 % de la dépense, et on ne descend jamais sous le minimum.
+  // La dépense utilisée : l'ajustement accepté, sinon le bracelet, sinon la formule
+  let source = 'formule';
+  let depense = depenseFormule;
+  if (profil.depenseBracelet) { source = 'bracelet'; depense = profil.depenseBracelet; }
+  if (profil.depenseAjustee) { source = 'ajustement'; depense = profil.depenseAjustee.kcal; }
+
+  // 3. Calories visées selon l'objectif et le rythme (déficit fixe, jamais sous le minimum)
   const minimum = MINIMUM_KCAL[profil.sexe];
   let ecart = 0;
-  let deficitPlafonne = false;
-  let deficitVoulu = 0;
-  const plafond = depense * 0.25;
   if (objectif.ajustement === 'deficit') {
-    deficitVoulu = (rythme.perte * KCAL_PAR_KG) / 7;
-    const deficit = Math.min(deficitVoulu, plafond);
-    deficitPlafonne = deficit < deficitVoulu - 1;
-    ecart = -deficit;
+    ecart = -rythme.deficit;
   } else if (objectif.ajustement === 'surplus') {
     ecart = rythme.surplus;
   } else {
@@ -188,17 +194,23 @@ function calculerPlan(profil, poids) {
     if (imcVise < 18.5) alertes.push(`Le poids visé correspond à un IMC de ${fmt(imcVise, 1)}, sous le seuil de 18,5. Un poids visé plus haut est plus sûr.`);
     if (veutPerdre && (-ecartPoids > poids * 0.15 || imcActuel >= 35)) alertes.push("Pour une perte de cette ampleur, demande d'abord l'avis d'un médecin.");
   }
-  if (deficitPlafonne && cible > minimum) alertes.push('Le rythme est limité pour rester sans danger : le déficit ne dépasse jamais un quart de ta dépense.');
-  if (cible === minimum && ecart < 0) alertes.push(`Ton objectif est fixé au minimum de ${fmt(minimum)} kcal. La perte sera plus lente, c'est normal.`);
+  if (auMinimum) {
+    const voulu = Math.round((depense + ecart) / 10) * 10;
+    alertes.push(objectif.ajustement === 'deficit'
+      ? `Avec le rythme ${rythme.nom.toLowerCase()}, ton objectif serait de ${fmt(voulu)} kcal : il est remonté au minimum sûr de ${fmt(minimum)} kcal. La perte sera plus lente.`
+      : `Ton objectif serait de ${fmt(voulu)} kcal : il est remonté au minimum sûr de ${fmt(minimum)} kcal.`);
+  }
 
   return {
     base: Math.round(base),
     depense: Math.round(depense),
+    depenseFormule: Math.round(depenseFormule),
+    source,
     cible, proteines, glucides, lipides,
     variationParSemaine, perteParSemaine: Math.max(0, -variationParSemaine),
     semaines, dateFin, alertes,
     // Le détail, pour l'afficher étape par étape dans le profil
-    detail: { poids, facteurTravail, ajoutSport, ajoutFrequence, intensite, facteur, deficitVoulu, plafond, deficitPlafonne,
+    detail: { poids, facteurTravail, ajoutSport, ajoutFrequence, intensite, facteur,
       ecart, minimum, auMinimum, avantArrondi: Math.max(minimum, depense + ecart), reference, rythme }
   };
 }
@@ -206,6 +218,53 @@ function calculerPlan(profil, poids) {
 // Le plan avec le poids du moment
 function planDuJour() {
   return calculerPlan(etat.profil, poidsActuel().kg);
+}
+
+// ----- Ajustement chaque semaine -----
+// Sur les 14 derniers jours : ce que tu as mangé en moyenne, et comment ton poids moyen a bougé.
+// Si tu as perdu, tu dépenses plus que ce que tu as mangé : 1 kg ≈ 7 700 kcal.
+//   dépense réelle = kcal moyennes par jour − (variation du poids moyen × 7 700 ÷ 14)
+// Il faut des pesées au début et à la fin, et des repas notés au moins 10 jours sur 14.
+const JOURS_AJUSTEMENT = 14;
+const JOURS_NOTES_MINIMUM = 10;
+const CHANGEMENT_MAXIMUM = 300; // jamais plus de ±300 kcal d'un coup
+
+function estimerDepenseReelle(cle = cleDuJour()) {
+  const debut = ajouterJours(cle, -JOURS_AJUSTEMENT);
+  const poidsDebut = poidsMoyen7j(debut);
+  const poidsFin = poidsMoyen7j(cle);
+  if (poidsDebut === null || poidsFin === null) return null;
+
+  // Les 14 jours complets avant aujourd'hui ; les jours sans repas noté ne comptent pas
+  let total = 0;
+  let joursNotes = 0;
+  for (let i = 1; i <= JOURS_AJUSTEMENT; i++) {
+    const kcal = totalJour(ajouterJours(cle, -i), 'mange').kcal;
+    if (kcal > 0) { total += kcal; joursNotes++; }
+  }
+  if (joursNotes < JOURS_NOTES_MINIMUM) return null;
+
+  const kcalMoyennes = total / joursNotes;
+  const variation = poidsFin - poidsDebut; // négatif = perte
+  const depense = kcalMoyennes - (variation * KCAL_PAR_KG) / JOURS_AJUSTEMENT;
+  return { depense, kcalMoyennes, variation, joursNotes, poidsDebut, poidsFin };
+}
+
+// Une proposition de nouvel objectif, ou null s'il n'y a rien à proposer cette semaine
+function propositionAjustement() {
+  const p = etat.profil;
+  const derniere = etat.derniereProposition;
+  if (derniere && ecartEnJours(derniere, cleDuJour()) < 7) return null; // au plus une fois par semaine
+  const estimation = estimerDepenseReelle();
+  if (!estimation) return null;
+
+  const plan = planDuJour();
+  const changement = Math.max(-CHANGEMENT_MAXIMUM, Math.min(CHANGEMENT_MAXIMUM, estimation.depense - plan.depense));
+  const nouvelleDepense = Math.round((plan.depense + changement) / 10) * 10;
+  const nouveauPlan = calculerPlan({ ...p, depenseAjustee: { kcal: nouvelleDepense } }, poidsActuel().kg);
+  if (Math.abs(nouveauPlan.cible - plan.cible) < 50) return null; // l'objectif actuel est déjà juste
+  return { ...estimation, nouvelleDepense, limite: Math.abs(changement) < Math.abs(estimation.depense - plan.depense),
+    ancienneCible: plan.cible, nouvelleCible: nouveauPlan.cible };
 }
 
 // ----- Repas -----

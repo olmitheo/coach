@@ -15,7 +15,8 @@ function etatVide() {
     favoris: [],       // identifiants des aliments favoris
     recents: [],       // derniers aliments ajoutés : [{ alimentId, unite, nombre }]
     plats: [],         // plats enregistrés : [{ id, nom, lignes: [{ alimentId, mange, portion }] }]
-    poidsUnites: {}    // poids d'unité modifiés : { 'c22000|oeuf': 60 }
+    poidsUnites: {},   // poids d'unité modifiés : { 'c22000|oeuf': 60 }
+    derniereProposition: null // date de la dernière proposition d'ajustement (une par semaine)
   };
 }
 
