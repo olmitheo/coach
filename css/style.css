@@ -408,3 +408,11 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .groupe-exclus .cases { border-top: 0; padding-left: 4px; }
 .groupe-exclus .case:last-child { border-bottom: 0; }
 .seance-du-jour .titre-ligne > span { white-space: nowrap; }
+
+/* Références (profil sport) et charges */
+.references { display: grid; gap: 10px; }
+.references h3, .apercu-references h3 { margin: 8px 0 0; font-size: 15px; }
+.ligne-reference { display: grid; grid-template-columns: 1fr 96px auto 56px; align-items: center; gap: 6px; font-size: 14px; }
+.ligne-reference .saisie { width: 100%; min-width: 0; }
+.apercu-references ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
+.gauche-lien { padding-left: 0; justify-self: start; min-height: 32px; }

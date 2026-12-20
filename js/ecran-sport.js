@@ -9,8 +9,8 @@ const COURTS = { muscu: 'Muscu', cardio: 'Cardio', padel: 'Padel', leger: 'Lége
 
 function libelleCourt(s) {
   if (!s) return '';
-  if (s.type === 'muscu') return s.focus === 'haut' ? 'Haut' : 'Bas';
-  if (s.type === 'cardio') return { fractionne: 'Fract.', agilite: 'Appuis', longue: 'Longue', footing: 'Footing' }[s.sorte] || 'Cardio';
+  if (s.type === 'muscu') return `${s.focus === 'haut' ? 'Haut' : 'Bas'}${s.variante ? ` ${s.variante}` : ''}`;
+  if (s.type === 'cardio') return { fractionne: 'Fract.', agilite: 'Appuis', longue: 'Long', footing: 'Footing' }[s.sorte] || 'Cardio';
   return COURTS[s.type] || '';
 }
 
@@ -32,20 +32,24 @@ function htmlExercices(s) {
     pris.add(v.id);
     const niveau = niveauPourExercice(e.id);
     const charge = chargeConseillee(e.id, e.reps, v);
-    const prescription = e.series ? `${e.series} × ${e.reps}${e.repos ? ` · repos ${e.repos >= 120 ? `${e.repos / 60} min` : `${e.repos} s`}` : ''}` : (e.duree ? `${e.duree} min` : '');
+    const parHaltere = charge && /halt[eè]re/i.test(v.nom) ? ' par haltère' : '';
+    const prescription = e.series
+      ? `${e.series} × ${e.reps}${charge ? ` à ${fmt(charge, charge % 1 ? 1 : 0)} kg${parHaltere}` : ''}${e.repos ? ` · repos ${e.repos >= 120 ? `${e.repos / 60} min` : `${e.repos} s`}` : ''}`
+      : (e.duree ? `${e.duree} min` : '');
     const raison = v.raison === 'bloque' ? 'exercice bloqué' : 'selon ton matériel';
     return `
       <details class="exercice">
         <summary>
           <span class="nom">${echapper(v.nom)}${v.remplace ? `<span class="discret"> · remplace ${echapper(v.remplace)} (${raison})</span>` : ''}</span>
-          <span class="discret">${prescription}${charge ? ` · ≈ ${fmt(charge, charge % 1 ? 1 : 0)} kg` : ''}</span>
+          <span class="discret">${prescription}</span>
           ${v.consigne ? `<span class="consigne">${echapper(v.consigne)}</span>` : ''}
         </summary>
         <div class="exercice-detail">
           <div class="discret">${echapper(v.muscles)}</div>
           <p>${echapper(texteExecution(v, niveau))}</p>
           ${e.series && EXERCICES[e.id].cat !== 'gainage' && EXERCICES[e.id].cat !== 'mobilite' && !charge && v.lieu === 'salle'
-            ? '<p class="discret">Charge : choisis-la pour qu’il te reste 2 répétitions en réserve à la fin de chaque série.</p>' : ''}
+            ? '<p class="discret">Charge : choisis-la pour qu’il te reste 2 répétitions en réserve à la fin de chaque série. Note-la après la séance : l’appli la retiendra.</p>'
+            : charge ? '<p class="discret">Charge calculée pour garder 2 répétitions en réserve à la fin de chaque série.</p>' : ''}
         </div>
       </details>`;
   }).join('');
@@ -77,7 +81,25 @@ function htmlExplicationTest(s) {
   } else {
     muscu = '<p>Sans matériel, on mesure des répétitions : pour chaque exercice, fais-en le maximum en 1 minute, proprement, avec 2 min de repos entre chaque. Pour la planche, tiens le plus longtemps possible.</p>';
   }
-  return `${footing}<div class="etape-test"><h3>${s.footing ? '2. ' : ''}Muscu</h3>${muscu}</div>`;
+  const manque = [s.footing ? 'tes allures de course' : null, s.exercices.length ? 'tes charges de muscu' : null].filter(Boolean).join(' et ');
+  const intro = `<p class="discret">Cette séance mesure ${manque}, qui manquent dans tes références. Tu peux aussi les entrer directement dans Profil › Modifier mon sport.</p>`;
+  return `${intro}${footing}${s.exercices.length ? `<div class="etape-test"><h3>${s.footing ? '2. ' : ''}Muscu</h3>${muscu}</div>` : ''}`;
+}
+
+// L'allure de la séance, calculée à partir des références (« Footing à 5:45 / km »)
+function htmlAllure(s, ref) {
+  const type = s.allureType || (s.type === 'cardio' ? { fractionne: 'fractionne', footing: 'facile', longue: 'facile' }[s.sorte] : null)
+    || (s.type === 'leger' ? 'tres-doux' : null);
+  if (!type) return '';
+  const a = ref.allures;
+  if (!a) {
+    if (type === 'tres-doux') return '';
+    return `${s.allureTexte ? `<p class="texte">${s.allureTexte}</p>` : ''}<p class="discret">Tes allures seront calculées après la séance test, ou tout de suite si tu entres tes références dans le profil.</p>`;
+  }
+  if (type === 'tres-doux') return `<p class="texte">Footing très doux : <b>vers ${texteAllure(a.facile + 30)}</b>, ou de la marche rapide.</p>`;
+  if (type === 'facile') return `<p class="texte">Footing à <b>${texteAllure(a.facile)}</b> : allure facile, tu peux parler en phrases complètes.</p>`;
+  if (type === 'seuil') return `<p class="texte">Phases rapides à <b>${texteAllure(a.seuil)}</b> (allure seuil), récupération en trottinant.</p>`;
+  return `<p class="texte">Phases rapides à <b>${texteAllure(a.fractionne)}</b>, récupération lente. Échauffement et retour au calme vers ${texteAllure(a.facile)}.</p>`;
 }
 
 function htmlPrevu(s, date) {
@@ -88,11 +110,9 @@ function htmlPrevu(s, date) {
       <h2 class="grand">${echapper(s.titre)}</h2>
       ${s.duree ? `<span class="discret">${s.duree} min</span>` : ''}
     </div>
-    ${s.intensite && s.type !== 'repos' ? `<div><span class="etiquette ${s.intensite}">${{ intense: 'Intense', leger: 'Légère', repos: '' }[s.intensite] || ''}</span></div>` : ''}
+    ${s.intensite && s.type !== 'repos' ? `<div><span class="etiquette ${s.intensite}">${{ intense: 'Intense', modere: 'Modérée', leger: 'Légère', test: 'Test', repos: '' }[s.intensite] || ''}</span></div>` : ''}
     ${s.description ? `<p class="texte">${echapper(s.description)}</p>` : ''}
-    ${s.allure ? `<p class="texte">${s.allureTexte && s.allureTexte.endsWith('rapides') ? `${s.allureTexte} : ` : 'Allure : '}<b>vers ${s.allure}</b>${s.allureTexte && !s.allureTexte.endsWith('rapides') ? `. ${s.allureTexte}` : ''}</p>`
-      : s.allureTexte ? `<p class="texte">${s.allureTexte}</p>` : ''}
-    ${s.type === 'cardio' && !ref.allure && s.sorte !== 'agilite' ? '<p class="discret">Tes allures seront calculées après la séance test.</p>' : ''}
+    ${htmlAllure(s, ref)}
     ${s.type === 'test' ? htmlExplicationTest(s) : ''}
     ${htmlExercices(s)}`;
 }
@@ -120,6 +140,8 @@ function htmlReels(date) {
         <span class="${r.statut === 'pas-faite' ? 'discret' : 'fort'}">${echapper(texteReel(r))}</span>
         <button class="lien" type="button" data-action="annuler-reel">Annuler</button>
       </div>
+      ${r.charges ? `<div class="discret">${Object.entries(r.charges).map(([id, c]) => `${echapper((EXERCICES[id] || {}).nom || id)} ${fmt(c.kg, c.kg % 1 ? 1 : 0)} kg × ${c.reps}`).join(' · ')}</div>` : ''}
+      ${seanceRealisee(r) && r.type === 'muscu' ? `<button class="lien gauche-lien" type="button" data-action="charges">${r.charges ? 'Modifier mes charges' : 'Noter mes charges'}</button>` : ''}
       ${seanceRealisee(r) ? `
       <div class="ressenti" role="group" aria-label="Ressenti">
         <span class="discret">Ressenti</span>
@@ -246,6 +268,7 @@ const ecranSport = {
       if (b.dataset.ressenti) {
         const r = etat.seances.find((x) => x.id === reelId);
         r.ressenti = r.ressenti === b.dataset.ressenti ? null : b.dataset.ressenti;
+        if (r.ressenti === 'facile' && r.type === 'muscu') progresserCharges(r); // c'était facile : on monte un peu
         sauver();
         afficher();
         return;
@@ -260,6 +283,8 @@ const ecranSport = {
           return ouvrirFormulaireReel(d, 'autre', prevu);
         case 'ajouter':
           return ouvrirFormulaireReel(d <= auj ? d : auj, 'ajoutee', null);
+        case 'charges':
+          return ouvrirCharges(etat.seances.find((x) => x.id === reelId));
         case 'annuler-reel':
           if (!confirm('Annuler ce qui a été noté pour cette séance ?')) return;
           etat.seances = etat.seances.filter((x) => x.id !== reelId);
@@ -290,7 +315,9 @@ const ecranSport = {
 // Enregistre le réel, puis réorganise le reste de la semaine
 function noterSeance(donnees) {
   etat.seances = etat.seances || [];
-  etat.seances.push({ id: nouvelId(), ...donnees });
+  const seance = { id: nouvelId(), ...donnees };
+  etat.seances.push(seance);
+  majReferencesDepuis(seance); // les références se mettent à jour toutes seules
   reorganiser(lundiDe(donnees.date));
   sauver();
   document.getElementById('feuille').close();
@@ -376,6 +403,64 @@ function ouvrirFormulaireReel(date, statut, prevu) {
   });
 }
 
+// ----- Le panneau « Noter mes charges » (séance de muscu) -----
+// Les charges notées deviennent tes références : les séances suivantes en tiennent compte.
+function ouvrirCharges(reel) {
+  const feuille = document.getElementById('feuille');
+  const plan = etat.plansSport && etat.plansSport[lundiDe(reel.date)];
+  const prevu = plan && plan.jours[reel.date];
+  const source = prevu && prevu.type === 'muscu' ? prevu.exercices : EXERCICES_REFERENCE.map((id) => ({ id, reps: '8' }));
+  const lignes = source.map((e) => ({ e, v: exercicePourAffichage(e.id) }))
+    .filter(({ e, v }) => v && v.lieu === 'salle' && v.id === e.id && ['haut', 'bas'].includes(EXERCICES[e.id].cat));
+  if (!lignes.length) { alert('Pas de charge à noter : les exercices de cette séance se font au poids du corps.'); return; }
+  const deja = reel.charges || {};
+  feuille.innerHTML = `
+    <div class="feuille-haut">
+      <div class="titre-ligne" style="align-items: center">
+        <h2 class="grand" id="feuille-titre">Tes charges</h2>
+        <button class="icone droite" type="button" data-fermer aria-label="Fermer">${ICONE_CROIX}</button>
+      </div>
+      <p class="discret">La charge de tes séries et le nombre de répétitions faites. Les charges calculées sont déjà remplies : corrige-les si tu as fait autrement.</p>
+    </div>
+    <form class="feuille-corps formulaire-reel" id="form-charges" novalidate>
+      ${lignes.map(({ e, v }) => {
+        const calc = chargeConseillee(e.id, e.reps, v);
+        const kg = deja[e.id] ? deja[e.id].kg : calc;
+        const reps = deja[e.id] ? deja[e.id].reps : parseInt(e.reps, 10);
+        return `<div class="ligne-reference">
+          <span>${echapper(v.nom)}</span>
+          <span class="avec-unite"><input class="saisie" name="kg-${e.id}" inputmode="decimal" value="${kg ? String(kg).replace('.', ',') : ''}" aria-label="${echapper(v.nom)} : charge"><span class="unite">kg</span></span>
+          <span aria-hidden="true">×</span>
+          <input class="saisie" name="reps-${e.id}" inputmode="numeric" value="${reps || ''}" aria-label="${echapper(v.nom)} : répétitions">
+        </div>`;
+      }).join('')}
+      <div class="erreurs" id="erreur-charges" role="alert"></div>
+      <button class="bouton" type="submit">Enregistrer</button>
+    </form>`;
+  feuille.showModal();
+  feuille.querySelector('[data-fermer]').addEventListener('click', () => feuille.close());
+  document.getElementById('form-charges').addEventListener('submit', (ev) => {
+    ev.preventDefault();
+    const form = ev.target;
+    const charges = {};
+    for (const { e } of lignes) {
+      const kg = lireNombre(form[`kg-${e.id}`].value);
+      const reps = lireNombre(form[`reps-${e.id}`].value);
+      if (!form[`kg-${e.id}`].value.trim()) continue; // pas de charge notée pour cet exercice
+      if (!kg || kg <= 0 || kg > 400 || !reps || reps < 1 || reps > 30) {
+        document.getElementById('erreur-charges').textContent = 'Pour chaque exercice rempli, indique la charge (kg) et les répétitions (1 à 30).';
+        return;
+      }
+      charges[e.id] = { kg, reps: Math.round(reps) };
+    }
+    reel.charges = Object.keys(charges).length ? charges : undefined;
+    majReferencesDepuis(reel);
+    sauver();
+    feuille.close();
+    afficher();
+  });
+}
+
 // ----- Le panneau des résultats de la séance test -----
 function ouvrirResultatsTest(prevu, date) {
   const feuille = document.getElementById('feuille');
@@ -429,7 +514,7 @@ function ouvrirResultatsTest(prevu, date) {
       else resultats.reps[e.id] = Math.round(valeur);
     }
     noterSeance({
-      date, statut: 'fait', type: 'test', duree: prevu.duree, planId: prevu.id, resultats,
+      date, statut: 'fait', type: 'test', variante: prevu.variante, duree: prevu.duree, planId: prevu.id, resultats,
       ...(form.ressenti.value ? { ressenti: form.ressenti.value } : {})
     });
   });
@@ -484,6 +569,7 @@ const ecranReglagesSport = {
           <h2>Niveau en course</h2>
           ${htmlChoix('niveauCourse', NIVEAUX_SPORT, r.niveauCourse)}
         </section>
+        ${htmlReferences(r)}
         <section>
           <h2>Exercices que tu ne veux pas ou ne peux pas faire</h2>
           <p class="discret">Ils ne te seront jamais proposés : l’appli les remplace par un exercice proche.</p>
@@ -496,6 +582,14 @@ const ecranReglagesSport = {
 
   brancher() {
     const form = document.getElementById('form-sport');
+    // « Tu connais déjà tes références ? » : on montre les champs, et l'aperçu des calculs
+    const majReferences = () => {
+      document.getElementById('bloc-references').classList.toggle('masque', form.connait.value !== 'oui');
+      document.getElementById('apercu-references').innerHTML = htmlApercuReferences(lireReferences(form).valeurs, form.niveauMuscu.value);
+    };
+    form.addEventListener('input', majReferences);
+    form.addEventListener('change', majReferences);
+    majReferences();
     form.addEventListener('change', (e) => {
       if (e.target.name !== 'exclus') return;
       const groupe = e.target.closest('details');
@@ -507,6 +601,8 @@ const ecranReglagesSport = {
       const d = new FormData(form);
       const lieux = d.getAll('lieux');
       if (!lieux.length) { document.getElementById('erreur-sport').textContent = 'Choisis au moins un lieu.'; return; }
+      const lues = lireReferences(form);
+      if (form.connait.value === 'oui' && lues.erreur) { document.getElementById('erreur-sport').textContent = lues.erreur; return; }
       const ancien = etat.profil.sportReglages;
       etat.profil.sportReglages = {
         ...(ancien || {}),
@@ -515,8 +611,10 @@ const ecranReglagesSport = {
         niveauMuscu: d.get('niveauMuscu'),
         niveauCourse: d.get('niveauCourse'),
         exclus: d.getAll('exclus'),
-        debut: (ancien && ancien.debut) || cleDuJour()
+        debut: (ancien && ancien.debut) || cleDuJour(),
+        connait: form.connait.value === 'oui'
       };
+      if (form.connait.value === 'oui') enregistrerReferences(etat.profil.sportReglages, lues.valeurs);
       // Nombre de séances, niveaux, matériel : la suite de la semaine est reconstruite
       reorganiser();
       sauver();
@@ -524,6 +622,124 @@ const ecranReglagesSport = {
     });
   }
 };
+
+
+// ----- « Tu connais déjà tes références ? » -----
+function htmlReferences(r) {
+  const refs = r.references || { course: {}, muscu: {} };
+  const c = refs.course || {};
+  const m = refs.muscu || {};
+  const connait = r.connait !== undefined ? r.connait : !!(c.facile || c.temps5 || c.temps10 || EXERCICES_REFERENCE.some((id) => m[id] && m[id].kg));
+  const valeur = (v) => (v ? String(v).replace('.', ',') : '');
+  const estimees = r.references !== undefined || etat.profil.sportReglages ? referenceSport().e1rm : {};
+  return `
+    <section>
+      <h2>Tu connais déjà tes références ?</h2>
+      <div class="segments">
+        <label><input type="radio" name="connait" value="oui" ${connait ? 'checked' : ''}>Oui</label>
+        <label><input type="radio" name="connait" value="non" ${connait ? '' : 'checked'}>Non</label>
+      </div>
+      <p class="discret">Si tu ne les connais pas, ou s’il en manque, l’appli prévoit une séance test, seulement pour ce qui manque. Elles se mettent ensuite à jour toutes seules avec ce que tu notes dans tes séances.</p>
+      <div id="bloc-references" class="references">
+        <h3>Course</h3>
+        <label class="champ">Allure en footing facile
+          <span class="avec-unite"><input class="saisie" name="ref-facile" inputmode="text" placeholder="5:45" value="${c.facile ? texteAllure(c.facile).replace(' / km', '') : ''}"><span class="unite">/ km</span></span>
+        </label>
+        <p class="discret">Si tu as un temps récent en course (facultatif) :</p>
+        <div class="champ-ligne">
+          <label class="champ"><span>Temps sur 5 km</span>
+            <input class="saisie" name="ref-temps5" inputmode="text" placeholder="25:30" value="${texteDuree(c.temps5)}"></label>
+          <label class="champ"><span>Temps sur 10 km</span>
+            <input class="saisie" name="ref-temps10" inputmode="text" placeholder="52:40" value="${texteDuree(c.temps10)}"></label>
+        </div>
+        <h3>Muscu</h3>
+        <p class="discret">La charge et le nombre de répétitions que tu fais, par exemple 70 kg × 8. Remplis seulement ceux que tu connais.</p>
+        ${EXERCICES_REFERENCE.map((id) => {
+          const nom = EXERCICES[id].nom + (/halt[eè]re/i.test(EXERCICES[id].nom) ? ' (un haltère)' : '');
+          // Sinon, la valeur estimée (séance test, progression) ramenée à 8 répétitions
+          const rm = estimees[id];
+          const e = m[id] && m[id].kg ? m[id] : rm ? { kg: Math.round(rm / (1 + 8 / 30) / 2.5) * 2.5, reps: 8 } : null;
+          return `<div class="ligne-reference">
+            <span>${echapper(nom)}</span>
+            <span class="avec-unite"><input class="saisie" name="ref-kg-${id}" inputmode="decimal" value="${e ? valeur(e.kg) : ''}" aria-label="${echapper(nom)} : charge"><span class="unite">kg</span></span>
+            <span aria-hidden="true">×</span>
+            <input class="saisie" name="ref-reps-${id}" inputmode="numeric" value="${e ? e.reps : ''}" aria-label="${echapper(nom)} : répétitions">
+          </div>`;
+        }).join('')}
+        <div class="apercu-references" id="apercu-references" aria-live="polite"></div>
+      </div>
+    </section>`;
+}
+
+// Lit le formulaire des références ; renvoie les valeurs et la première erreur trouvée
+function lireReferences(form) {
+  const valeurs = { course: {}, muscu: {} };
+  let erreur = null;
+  const facile = form['ref-facile'].value.trim();
+  if (facile) {
+    const a = lireAllure(facile);
+    if (!a || a < 150 || a > 720) erreur = erreur || 'L’allure facile s’écrit en minutes et secondes par km, par exemple 5:45.';
+    else valeurs.course.facile = a;
+  }
+  [['temps5', 5, 720, 3600], ['temps10', 10, 1500, 7200]].forEach(([cle, km, min, max]) => {
+    const t = form[`ref-${cle}`].value.trim();
+    if (!t) return;
+    const sec = lireDuree(t);
+    if (!sec || sec < min || sec > max) erreur = erreur || `Le temps sur ${km} km s’écrit en minutes et secondes, par exemple ${km === 5 ? '25:30' : '52:40 ou 1:02:40'}.`;
+    else valeurs.course[cle] = sec;
+  });
+  EXERCICES_REFERENCE.forEach((id) => {
+    const kgTexte = form[`ref-kg-${id}`].value.trim();
+    const repsTexte = form[`ref-reps-${id}`].value.trim();
+    if (!kgTexte && !repsTexte) return;
+    const kg = lireNombre(kgTexte), reps = lireNombre(repsTexte);
+    if (!kg || kg <= 0 || kg > 400 || !reps || reps < 1 || reps > 30) erreur = erreur || `${EXERCICES[id].nom} : indique la charge en kg et le nombre de répétitions (1 à 30).`;
+    else valeurs.muscu[id] = { kg, reps: Math.round(reps) };
+  });
+  return { valeurs, erreur };
+}
+
+// Ce que l'appli calcule avec ces références (aperçu en direct)
+function htmlApercuReferences(v, niveauMuscu) {
+  const c = v.course;
+  const p5 = c.temps5 ? c.temps5 / 5 : c.temps10 ? c.temps10 / 10 / 1.0425 : c.facile ? c.facile / 1.25 : null;
+  const lignes = [];
+  if (p5) {
+    const a = alluresDepuis5km(p5, c.facile);
+    lignes.push(`Allures : facile <b>${texteAllure(a.facile)}</b> · seuil <b>${texteAllure(a.seuil)}</b> · fractionné <b>${texteAllure(a.fractionne)}</b>`);
+  }
+  const reps = VOLUME_MUSCU[niveauMuscu || 'pratique'];
+  Object.entries(v.muscu).forEach(([id, m]) => {
+    const rm = unRM(m.kg, m.reps);
+    const cible = parseInt(reps.reps, 10);
+    const kg = rm / (1 + (cible + 2) / 30);
+    const pas = kg < 20 ? 1 : 2.5;
+    const arrondi = Math.max(pas, Math.round(kg / pas) * pas);
+    lignes.push(`${echapper(EXERCICES[id].nom)} : <b>${reps.series} × ${reps.reps} à ${fmt(arrondi, arrondi % 1 ? 1 : 0)} kg</b>`);
+  });
+  return lignes.length ? `<h3>Ce que l’appli en déduit</h3><ul>${lignes.map((l) => `<li>${l}</li>`).join('')}</ul>` : '';
+}
+
+// Enregistre les références du profil ; la date sert à savoir si une séance test est encore utile
+function enregistrerReferences(r, v) {
+  const refs = r.references || (r.references = { course: {}, muscu: {} });
+  const auj = cleDuJour();
+  const avant = JSON.stringify({ c: refs.course, m: EXERCICES_REFERENCE.map((id) => refs.muscu[id] && refs.muscu[id].kg ? [refs.muscu[id].kg, refs.muscu[id].reps] : null) });
+  const course = { ...v.course };
+  if (course.temps5) course.date5 = refs.course && refs.course.temps5 === course.temps5 ? refs.course.date5 : auj;
+  if (course.temps10) course.date10 = refs.course && refs.course.temps10 === course.temps10 ? refs.course.date10 : auj;
+  refs.course = course;
+  refs.muscu = refs.muscu || {};
+  EXERCICES_REFERENCE.forEach((id) => {
+    const nouveau = v.muscu[id];
+    const ancien = refs.muscu[id];
+    if (!nouveau) { if (ancien && ancien.kg) delete refs.muscu[id]; return; }
+    if (ancien && ancien.kg === nouveau.kg && ancien.reps === nouveau.reps) return; // pas changé
+    refs.muscu[id] = { kg: nouveau.kg, reps: nouveau.reps, rir: 0, date: auj, source: 'profil' };
+  });
+  const apres = JSON.stringify({ c: refs.course, m: EXERCICES_REFERENCE.map((id) => refs.muscu[id] && refs.muscu[id].kg ? [refs.muscu[id].kg, refs.muscu[id].reps] : null) });
+  if (avant !== apres) r.referencesDate = auj;
+}
 
 // Le bloc « Sport » du Profil
 function htmlResumeSport() {
@@ -546,6 +762,12 @@ function htmlResumeSport() {
         ${ligne('Niveau muscu', NIVEAUX_SPORT[r.niveauMuscu].nom)}
         ${ligne('Niveau course', NIVEAUX_SPORT[r.niveauCourse].nom)}
         ${ligne('Exercices bloqués', r.exclus.length || 'Aucun')}
+        ${(() => {
+          const ref = referenceSport();
+          const a = ref.allures;
+          return ligne('Allures', a ? `facile ${texteAllure(a.facile)}, seuil ${texteAllure(a.seuil).replace(' / km', '')}, fract. ${texteAllure(a.fractionne).replace(' / km', '')}` : 'Après la séance test')
+            + ligne('Charges connues', Object.keys(ref.e1rm).length ? `${Object.keys(ref.e1rm).length} exercice${Object.keys(ref.e1rm).length > 1 ? 's' : ''}` : 'Après la séance test');
+        })()}
       </div>
       <a class="bouton secondaire" href="#sport-reglages">Modifier mon sport</a>
     </section>`;

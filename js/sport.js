@@ -56,42 +56,163 @@ function lireAllure(texte) {
   return m ? Number(m[1]) * 60 + Number(m[2]) : null;
 }
 
-// Les résultats du dernier test : allure de référence, charges et répétitions de départ
-function referenceSport() {
-  const tests = (etat.seances || []).filter((s) => s.resultats && seanceRealisee(s)).sort((a, b) => a.date.localeCompare(b.date));
-  const ref = { allure: null, charges: {}, reps: {}, testFait: tests.length > 0, chargesTrouvees: false };
-  tests.forEach((t) => {
-    const r = t.resultats;
-    if (r.distance) ref.allure = allureDe(20, r.distance);
-    Object.entries(r.charges || {}).forEach(([id, kg]) => { if (kg) { ref.charges[id] = kg; ref.chargesTrouvees = true; } });
-    Object.entries(r.reps || {}).forEach(([id, n]) => { if (n) ref.reps[id] = n; });
-  });
-  return ref;
+// « 25:30 » ou « 1:02:30 » → secondes
+function lireDuree(texte) {
+  const m = String(texte || '').trim().match(/^(?:(\d{1,2})\s*[:h]\s*)?(\d{1,2})\s*[:'’]\s*(\d{1,2})$/);
+  return m ? Number(m[1] || 0) * 3600 + Number(m[2]) * 60 + Number(m[3]) : null;
+}
+function texteDuree(sec) {
+  if (!sec) return '';
+  const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = Math.round(sec % 60);
+  const deux = (n) => String(n).padStart(2, '0');
+  return h ? `${h}:${deux(m)}:${deux(s)}` : `${m}:${deux(s)}`;
 }
 
-// ----- La charge d'une séance (pour ne pas solliciter les mêmes muscles deux jours de suite) -----
+// ============================================================
+// Les références : allures de course et charges de muscu
+// ============================================================
+// Elles viennent du profil (« Tu connais déjà tes références ? »), de la séance test,
+// et se mettent à jour toutes seules avec ce qui est noté dans les séances.
+// C'est toujours la donnée la plus récente qui compte.
+
+// Les exercices principaux qu'on peut renseigner dans le profil
+const EXERCICES_REFERENCE = ['developpe-couche', 'squat-barre', 'rowing-haltere', 'tirage-vertical', 'developpe-militaire', 'sdt-roumain'];
+// Ceux que la séance test mesure en salle
+const TEST_MUSCU = {
+  debutant: ['chest-press', 'presse', 'rowing-machine', 'leg-curl'],
+  autre: ['developpe-couche', 'squat-barre', 'rowing-haltere', 'sdt-roumain']
+};
+
+// Force estimée sur une répétition (formule d'Epley) ; rir = répétitions gardées en réserve
+function unRM(kg, reps, rir = 0) { return kg * (1 + (reps + rir) / 30); }
+// Les trois allures à partir de l'allure sur 5 km (secondes par km)
+function alluresDepuis5km(p5, facile) {
+  return { facile: facile || p5 * 1.25, seuil: p5 * 1.05, fractionne: p5 * 0.98 };
+}
+
+function referencesSport() {
+  const r = reglagesSport();
+  if (r && !r.references) r.references = { course: {}, muscu: {} };
+  return r ? r.references : { course: {}, muscu: {} };
+}
+
+function referenceSport() {
+  const refs = referencesSport();
+  const c = refs.course || {};
+  const tests = (etat.seances || []).filter((s) => s.type === 'test' && s.resultats && seanceRealisee(s))
+    .sort((a, b) => a.date.localeCompare(b.date));
+
+  // Course : l'allure sur 5 km la plus récente (temps sur 5 km, sur 10 km, ou séance test)
+  const candidats = [];
+  // Le temps sur 5 km d'abord ; sinon le 10 km (couru environ 4 % plus lentement)
+  if (c.temps5) candidats.push({ date: c.date5 || '', p5: c.temps5 / 5 });
+  else if (c.temps10) candidats.push({ date: c.date10 || '', p5: c.temps10 / 10 / 1.0425 });
+  tests.forEach((t) => { if (t.resultats.distance) candidats.push({ date: t.date, p5: allureDe(20, t.resultats.distance) / 1.05 }); });
+  candidats.sort((a, b) => a.date.localeCompare(b.date));
+  let p5 = candidats.length ? candidats[candidats.length - 1].p5 : null;
+  if (!p5 && c.facile) p5 = c.facile / 1.25; // seulement l'allure facile : on en déduit le reste
+  const allures = p5 ? alluresDepuis5km(p5, c.facile) : null;
+
+  // Muscu : la force estimée la plus récente pour chaque exercice
+  const e1rm = {}, dates = {};
+  const prendre = (id, valeur, date) => { if (!(id in dates) || date >= dates[id]) { e1rm[id] = valeur; dates[id] = date; } };
+  // Au test, la charge est soulevée 8 fois avec 2 répétitions en réserve
+  tests.forEach((t) => Object.entries(t.resultats.charges || {}).forEach(([id, kg]) => { if (kg) prendre(id, unRM(kg, 8, 2), t.date); }));
+  Object.entries(refs.muscu || {}).forEach(([id, m]) => {
+    if (m && m.rm) prendre(id, m.rm, m.date || '');
+    else if (m && m.kg && m.reps) prendre(id, unRM(m.kg, m.reps, m.rir || 0), m.date || '');
+  });
+
+  return {
+    allures, e1rm,
+    testFait: tests.length > 0,
+    dernierTest: tests.length ? tests[tests.length - 1].date : null,
+    apprentissageFait: tests.some((t) => t.variante === 'apprentissage' || t.resultats.chargesApprentissage),
+    chargesTrouvees: Object.keys(e1rm).length > 0
+  };
+}
+
+// Ce que la séance test doit mesurer (null : pas de séance test)
+function besoinTest(semaine) {
+  const r = reglagesSport();
+  const ref = referenceSport();
+  const salle = lieuxDisponibles().includes('salle');
+  const course = !ref.allures;
+  const debutant = r.niveauMuscu === 'debutant';
+  let besoin = null;
+  if (debutant && !ref.chargesTrouvees) {
+    // Débutant : d'abord apprendre les mouvements avec des charges légères, les vraies charges en semaine 3
+    if (!ref.testFait) besoin = { variante: 'apprentissage', footing: course, exercices: salle ? TEST_MUSCU.debutant : [] };
+    else if (ref.apprentissageFait && semaine >= 2 && salle) besoin = { variante: 'charges', footing: false, exercices: TEST_MUSCU.debutant };
+  } else {
+    const liste = salle ? TEST_MUSCU[debutant ? 'debutant' : 'autre'] : [];
+    const muscu = liste.filter((id) => !ref.e1rm[id]);
+    // Une séance test déjà faite depuis la dernière modification des références : on ne la redemande pas
+    const dejaFaite = ref.dernierTest && ref.dernierTest >= (r.referencesDate || '');
+    if ((course || muscu.length) && !dejaFaite) besoin = { variante: 'complet', footing: course, exercices: muscu };
+  }
+  return besoin && (besoin.footing || besoin.exercices.length) ? besoin : null;
+}
+
+// Mise à jour automatique avec ce qui est noté dans les séances
+function majReferencesDepuis(seance) {
+  const r = reglagesSport();
+  if (!r || !seanceRealisee(seance)) return;
+  const refs = referencesSport();
+  refs.course = refs.course || {};
+  refs.muscu = refs.muscu || {};
+  // Un footing noté avec son allure : l'allure facile s'ajuste doucement
+  // (on ignore une allure très différente : course rapide, marche…)
+  if (seance.type === 'footing' && seance.allure && (seance.duree || 0) >= 20) {
+    const ancienne = refs.course.facile || ((referenceSport().allures || {}).facile);
+    if (!ancienne) refs.course.facile = Math.round(seance.allure);
+    else if (Math.abs(seance.allure - ancienne) / ancienne < 0.15) refs.course.facile = Math.round(ancienne * 0.7 + seance.allure * 0.3);
+  }
+  // Des charges notées : elles deviennent la référence (séries faites avec 2 répétitions en réserve)
+  Object.entries(seance.charges || {}).forEach(([id, ch]) => {
+    if (ch && ch.kg && ch.reps) refs.muscu[id] = { kg: ch.kg, reps: ch.reps, rir: 2, date: seance.date, source: 'seance' };
+  });
+}
+
+// Séance de muscu notée « facile » : les charges de ses exercices montent de 2,5 %
+function progresserCharges(seance) {
+  const plan = etat.plansSport && etat.plansSport[lundiDe(seance.date)];
+  const prevu = plan && plan.jours[seance.date];
+  if (!prevu || prevu.type !== 'muscu' || seance.progression) return;
+  const ref = referenceSport();
+  const refs = referencesSport();
+  (prevu.exercices || []).forEach((e) => {
+    if (ref.e1rm[e.id]) refs.muscu[e.id] = { rm: ref.e1rm[e.id] * 1.025, date: seance.date, source: 'progression' };
+  });
+  seance.progression = true;
+}
+
+// ----- La charge d'une séance (pour respecter les 48 h entre deux séances dures du même groupe) -----
+// jambesDur / hautDur : séance intense pour ce groupe ; course : on a couru (jambes à ménager le lendemain)
 function chargeSeance(s) {
-  const vide = { jambes: false, haut: false, intense: false, padel: false };
-  if (!s || s.type === 'repos') return vide;
-  if (s.statut === 'pas-faite') return vide;
+  const c = { jambesDur: false, hautDur: false, course: false };
+  if (!s || s.type === 'repos' || s.statut === 'pas-faite') return c;
   const t = s.type;
-  if (t === 'padel') return { jambes: true, haut: false, intense: true, padel: true };
-  if (t === 'test') return { jambes: true, haut: true, intense: true, padel: false };
+  if (t === 'padel') c.jambesDur = true;
   if (t === 'muscu') {
     const zone = s.focus || s.zone || 'complet';
-    return { jambes: zone !== 'haut', haut: zone !== 'bas', intense: true, padel: false };
+    if (zone !== 'haut') c.jambesDur = true;
+    if (zone !== 'bas') c.hautDur = true;
   }
-  if (t === 'cardio' || t === 'fractionne' || t === 'agilite') return { jambes: true, haut: false, intense: true, padel: false };
-  if (t === 'footing') return { jambes: true, haut: false, intense: (s.duree || 0) >= 30, padel: false };
-  if (t === 'velo') return { jambes: true, haut: false, intense: (s.duree || 0) >= 40, padel: false };
-  if (t === 'autre') return { jambes: false, haut: false, intense: (s.duree || 0) >= 45, padel: false };
-  return vide; // leger, recup, mobilite
+  if (t === 'cardio') {
+    c.course = true;
+    if (s.sorte === 'fractionne' || s.sorte === 'agilite') c.jambesDur = true;
+  }
+  if (t === 'fractionne') { c.course = true; c.jambesDur = true; }
+  if (t === 'footing' || t === 'velo') c.course = true;
+  return c; // test, léger, récupération, mobilité, autre : rien qui bloque le lendemain
 }
+function estDure(c) { return c.jambesDur || c.hautDur; }
 function chargeJour(date) {
-  const reel = seancesDuJour(date).filter(seanceRealisee);
-  if (seancesDuJour(date).length) {
-    return reel.map(chargeSeance).reduce((a, c) => ({
-      jambes: a.jambes || c.jambes, haut: a.haut || c.haut, intense: a.intense || c.intense, padel: a.padel || c.padel
+  const notees = seancesDuJour(date);
+  if (notees.length) {
+    return notees.filter(seanceRealisee).map(chargeSeance).reduce((a, c) => ({
+      jambesDur: a.jambesDur || c.jambesDur, hautDur: a.hautDur || c.hautDur, course: a.course || c.course
     }), chargeSeance(null));
   }
   // Rien de noté : on suppose que le prévu a été fait (prudent pour la fatigue)
@@ -101,52 +222,72 @@ function chargeJour(date) {
 
 // ----- Construire les séances -----
 const VOLUME_MUSCU = {
-  debutant: { series: 2, reps: '12', repos: 90, gainage: '30 s', duree: 40 },
-  pratique: { series: 3, reps: '8 à 10', repos: 120, gainage: '45 s', duree: 55 },
-  habitue: { series: 4, reps: '6 à 8', repos: 150, gainage: '60 s', duree: 70 }
+  debutant: { series: 2, reps: '12', repos: 90, gainage: '30 s', duree: 45 },
+  pratique: { series: 3, reps: '8–10', repos: 120, gainage: '45 s', duree: 60 },
+  habitue: { series: 4, reps: '6–8', repos: 150, gainage: '60 s', duree: 75 }
 };
+// Deux versions par zone (A et B), avec des exercices différents
 const MODELES_MUSCU = {
   haut: {
-    debutant: ['chest-press', 'tirage-vertical', 'rowing-machine', 'elevations-laterales', 'planche'],
-    pratique: ['developpe-couche', 'rowing-haltere', 'developpe-militaire', 'tirage-vertical', 'face-pull', 'curl'],
-    habitue: ['developpe-couche', 'tractions', 'developpe-incline', 'rowing-haltere', 'dips', 'face-pull']
+    A: {
+      debutant: ['chest-press', 'tirage-vertical', 'elevations-laterales', 'extension-triceps'],
+      pratique: ['developpe-couche', 'tirage-vertical', 'elevations-laterales', 'extension-triceps'],
+      habitue: ['developpe-couche', 'tractions', 'elevations-laterales', 'dips']
+    },
+    B: {
+      debutant: ['rowing-machine', 'developpe-militaire', 'face-pull', 'curl'],
+      pratique: ['rowing-haltere', 'developpe-incline', 'developpe-militaire', 'face-pull', 'curl'],
+      habitue: ['rowing-haltere', 'developpe-incline', 'developpe-militaire', 'face-pull', 'curl']
+    }
   },
   bas: {
-    debutant: ['presse', 'leg-curl', 'montees-banc', 'mollets', 'dead-bug'],
-    pratique: ['squat-barre', 'sdt-roumain', 'fentes-marchees', 'leg-curl', 'mollets', 'planche-laterale'],
-    habitue: ['squat-barre', 'sdt-roumain', 'squat-bulgare', 'hip-thrust', 'fentes-laterales', 'pallof']
+    A: {
+      debutant: ['presse', 'leg-curl', 'mollets'],
+      pratique: ['squat-barre', 'leg-curl', 'fentes-marchees', 'mollets'],
+      habitue: ['squat-barre', 'squat-bulgare', 'leg-curl', 'mollets']
+    },
+    B: {
+      debutant: ['goblet-squat', 'montees-banc', 'fentes-laterales'],
+      pratique: ['sdt-roumain', 'squat-bulgare', 'hip-thrust', 'fentes-laterales'],
+      habitue: ['sdt-roumain', 'hip-thrust', 'fentes-marchees', 'fentes-laterales']
+    }
   }
+};
+// Deux exercices de gainage en fin de chaque séance de muscu (ils changent d'une séance à l'autre)
+const GAINAGE = {
+  debutant: [['planche', 'dead-bug'], ['planche-laterale', 'mountain-climbers']],
+  pratique: [['planche', 'dead-bug'], ['planche-laterale', 'pallof'], ['mountain-climbers', 'planche']],
+  habitue: [['pallof', 'releves-jambes'], ['planche-laterale', 'mountain-climbers'], ['dead-bug', 'planche']]
 };
 const MOBILITE = ['livre-ouvert', 'hanche-9090', 'chat-vache', 'mobilite-epaule', 'etirement-psoas', 'etirement-ischios', 'etirement-mollets', 'etirement-pectoraux'];
 
-function seanceMuscu(focus, r, numero) {
+function seanceMuscu(focus, variante, r, numero) {
   const niveau = r.niveauMuscu;
   const v = VOLUME_MUSCU[niveau];
-  let ids = MODELES_MUSCU[focus][niveau].slice();
-  // Objectif padel / performance : appuis latéraux et gainage en rotation
-  if (etat.profil.objectif === 'performance' && focus === 'bas' && !ids.includes('fentes-laterales')) ids[ids.length - 1] = 'fentes-laterales';
+  const ids = MODELES_MUSCU[focus][variante][niveau];
+  const gainage = GAINAGE[niveau][numero % GAINAGE[niveau].length];
   return {
-    type: 'muscu', focus, intensite: 'intense', duree: v.duree,
-    titre: `Muscu ${focus === 'haut' ? 'haut du corps' : 'bas du corps et gainage'}`,
-    exercices: ids.map((id) => ({ id, series: v.series, reps: EXERCICES[id].cat === 'gainage' ? v.gainage : v.reps, repos: v.repos }))
+    type: 'muscu', focus, variante, intensite: 'intense', duree: v.duree,
+    titre: `Muscu ${focus === 'haut' ? 'haut du corps' : 'bas du corps'} ${variante} + gainage`,
+    exercices: ids.map((id) => ({ id, series: v.series, reps: v.reps, repos: v.repos }))
+      .concat(gainage.map((id) => ({ id, series: 2, reps: v.gainage, repos: 45 })))
   };
 }
 
-function seanceCardio(sorte, r, semaine, ref) {
+function seanceCardio(sorte, r, semaine) {
   const niveau = r.niveauCourse;
   const progression = Math.min(20, 5 * Math.floor(semaine / 2)); // +5 min toutes les 2 semaines, 20 au plus
-  const allure = (ecart) => (ref.allure ? texteAllure(ref.allure + ecart) : null);
   if (sorte === 'fractionne') {
     const modeles = {
-      debutant: { bloc: '6 × (1 min rapide, 1 min 30 en marchant)', duree: 30, ecart: -10 },
-      pratique: { bloc: '8 × (1 min rapide, 1 min en trottinant)', duree: 35, ecart: -25 },
-      habitue: { bloc: '6 × (3 min rapide, 1 min 30 en trottinant)', duree: 45, ecart: -15 }
+      debutant: { bloc: '6 × (1 min rapide, 1 min 30 en marchant)', duree: 30, allure: 'fractionne' },
+      pratique: { bloc: '8 × (1 min rapide, 1 min en trottinant)', duree: 35, allure: 'fractionne' },
+      habitue: { bloc: '5 × (4 min à l’allure seuil, 1 min 30 en trottinant)', duree: 45, allure: 'seuil' }
     };
     const m = modeles[niveau];
     return {
-      type: 'cardio', sorte, intensite: 'intense', duree: m.duree, titre: 'Fractionné',
+      type: 'cardio', sorte, intensite: 'intense', duree: m.duree, titre: 'Fractionné', allureType: m.allure,
       description: `10 min d’échauffement en trottinant, puis ${m.bloc}, puis 5 min au calme.`,
-      allure: allure(m.ecart), allureTexte: ref.allure ? 'Phases rapides' : 'Phases rapides : essoufflé, mais capable de tenir toutes les répétitions.',
+      allureTexte: 'Phases rapides : essoufflé, mais capable de tenir toutes les répétitions.',
       exercices: [{ id: 'fractionne', duree: m.duree }]
     };
   }
@@ -161,12 +302,11 @@ function seanceCardio(sorte, r, semaine, ref) {
   const longue = sorte === 'longue';
   const duree = longue ? Math.round(base * 1.4) : base;
   return {
-    type: 'cardio', sorte: 'footing', intensite: 'intense', duree,
-    titre: longue ? 'Sortie longue' : 'Footing',
+    type: 'cardio', sorte, intensite: 'modere', duree, allureType: 'facile',
+    titre: longue ? 'Footing long facile' : 'Footing facile',
     description: niveau === 'debutant'
       ? `${duree} min en alternant 3 min de course et 1 min de marche, à allure facile.`
       : `${duree} min à allure facile, régulière.`,
-    allure: allure({ debutant: 75, pratique: 60, habitue: 50 }[niveau]),
     allureTexte: 'Allure facile : tu peux parler en phrases complètes.',
     exercices: [{ id: 'footing', duree }]
   };
@@ -187,30 +327,122 @@ function seanceLegere(recup, numero, r) {
   };
 }
 
-function seanceTest(r, variante) {
-  const debutant = r.niveauMuscu === 'debutant';
-  const salle = lieuxDisponibles().includes('salle');
-  let muscu;
-  if (debutant) muscu = ['chest-press', 'presse', 'rowing-machine', 'leg-curl'];
-  else muscu = salle ? ['developpe-couche', 'squat-barre', 'rowing-haltere', 'sdt-roumain'] : ['pompes', 'squat-barre', 'rowing-table', 'planche'];
-  const chargesSeulement = variante === 'charges';
+function seanceTest(r, besoin) {
+  const { footing, exercices } = besoin;
+  const apprentissage = besoin.variante === 'apprentissage';
   return {
-    type: 'test', variante: variante || (debutant ? 'apprentissage' : 'complet'), intensite: 'intense', duree: chargesSeulement ? 50 : 70,
-    titre: chargesSeulement ? 'Séance test : tes charges' : 'Séance test',
-    footing: !chargesSeulement,
-    exercices: muscu.map((id) => ({ id, series: debutant && !chargesSeulement ? 2 : 1, reps: debutant && !chargesSeulement ? '10' : (EXERCICES[id].cat === 'gainage' ? 'max' : '8') }))
+    type: 'test', variante: besoin.variante, intensite: 'test',
+    duree: (footing ? 35 : 0) + (exercices.length ? 10 + 10 * exercices.length : 0),
+    titre: footing && exercices.length ? 'Séance test' : footing ? 'Séance test : footing' : 'Séance test : tes charges',
+    footing,
+    exercices: exercices.map((id) => ({ id, series: apprentissage ? 2 : 1, reps: apprentissage ? '10' : '8' }))
   };
 }
 
-// Préférences des séances intenses selon l'objectif (les premières sont prioritaires)
-const PREFERENCES_SPORT = {
-  perte: ['muscu', 'footing', 'muscu', 'fractionne', 'muscu', 'footing'],
-  masse: ['muscu', 'muscu', 'footing', 'muscu', 'muscu', 'fractionne'],
-  endurance: ['fractionne', 'muscu', 'longue', 'footing', 'muscu', 'footing'],
-  evenement: ['fractionne', 'muscu', 'longue', 'footing', 'muscu', 'footing'],
-  performance: ['muscu', 'agilite', 'muscu', 'fractionne', 'muscu', 'footing'],
-  autre: ['muscu', 'footing', 'muscu', 'fractionne', 'muscu', 'footing']
+// ----- Les éléments de la semaine et leurs règles -----
+// bas, haut : muscu ; dur : fractionné (ou vitesse et appuis) ; facile : footing facile ;
+// leger : séance légère ; test : séance test
+const CHARGE_ELEMENT = {
+  test: { jambesDur: false, hautDur: false, course: false },
+  bas: { jambesDur: true, hautDur: false, course: false },
+  haut: { jambesDur: false, hautDur: true, course: false },
+  dur: { jambesDur: true, hautDur: false, course: true },
+  facile: { jambesDur: false, hautDur: false, course: true },
+  leger: { jambesDur: false, hautDur: false, course: false },
+  repos: { jambesDur: false, hautDur: false, course: false },
+  padel: { jambesDur: true, hautDur: false, course: false },
+  recup: { jambesDur: false, hautDur: false, course: false }
 };
+
+// Ordre d'importance des séances selon l'objectif (les premières sont gardées en priorité)
+const PRIORITES_SPORT = {
+  perte: ['bas', 'haut', 'dur', 'haut', 'bas', 'facile'],
+  masse: ['bas', 'haut', 'haut', 'bas', 'facile', 'dur'],
+  endurance: ['dur', 'bas', 'facile', 'haut', 'haut', 'bas'],
+  evenement: ['dur', 'bas', 'facile', 'haut', 'haut', 'bas'],
+  performance: ['bas', 'haut', 'dur', 'haut', 'bas', 'facile'],
+  autre: ['bas', 'haut', 'dur', 'haut', 'bas', 'facile']
+};
+
+// Ce qu'une séance déjà faite (ou prévue avant aujourd'hui) représente dans la semaine
+function elementsDe(s) {
+  if (!s || s.type === 'repos' || s.statut === 'pas-faite') return [];
+  const t = s.type;
+  if (t === 'test') return ['test'];
+  if (t === 'padel') return ['padel'];
+  if (t === 'muscu') {
+    const zone = s.focus || s.zone || 'complet';
+    return zone === 'complet' ? ['bas', 'haut'] : [zone];
+  }
+  if (t === 'cardio') return [s.sorte === 'fractionne' || s.sorte === 'agilite' ? 'dur' : 'facile'];
+  if (t === 'fractionne') return ['dur'];
+  if (t === 'footing' || t === 'velo') return ['facile'];
+  if (t === 'leger' || t === 'recup' || t === 'mobilite') return ['leger'];
+  return ['autre'];
+}
+
+// Place les éléments sur les jours libres : on essaie toutes les possibilités et on garde la meilleure.
+// Règles strictes : jamais deux séances dures du même groupe à moins de 48 h ; pas de jambes dures
+// la veille d'un tournoi ; pas de séance de jambes juste après une course ; test sur des jambes fraîches.
+// Score (plus petit = mieux) : deux jours durs d'affilée (+3), trois d'affilée (+10), repos ailleurs que le dimanche (+4),
+// test pas en premier.
+function placerElements(jours, fixes, elements, avant) {
+  const libres = jours.filter((d) => !fixes[d]);
+  const aPlacer = elements.concat(Array(Math.max(0, libres.length - elements.length)).fill('repos'));
+  let meilleur = null, meilleurScore = Infinity;
+  const choix = {};
+
+  const chargeDe = (d, i) => (i < 0 ? avant : CHARGE_ELEMENT[fixes[d] || choix[d]]);
+  const autorise = (el, i) => {
+    const d = jours[i];
+    const p = chargeDe(jours[i - 1], i - 1);
+    const c = CHARGE_ELEMENT[el];
+    const veille = i + 1 < jours.length ? fixes[jours[i + 1]] === 'padel' : estTournoi(ajouterJours(d, 1));
+    if (c.jambesDur && (p.jambesDur || veille)) return false;
+    if (c.hautDur && p.hautDur) return false;
+    if (el === 'bas' && p.course) return false;
+    if (el === 'test' && estDure(p)) return false;
+    return true;
+  };
+  const score = () => {
+    let s = 0;
+    const durs = jours.map((d, i) => estDure(chargeDe(d, i)));
+    const avantDur = estDure(avant);
+    durs.forEach((dur, i) => {
+      const prec = i ? durs[i - 1] : avantDur;
+      const prec2 = i > 1 ? durs[i - 2] : (i === 1 ? avantDur : false);
+      if (dur && prec) s += 3;
+      if (dur && prec && prec2) s += 10;
+    });
+    libres.forEach((d, k) => {
+      if (choix[d] === 'repos' && d !== jours[jours.length - 1]) s += 4; // le repos de préférence le dimanche
+      if (choix[d] === 'test') s += 50 * k;
+    });
+    return s;
+  };
+  const essayer = (i, restants) => {
+    if (i === jours.length) {
+      const s = score();
+      if (s < meilleurScore) { meilleurScore = s; meilleur = { ...choix }; }
+      return;
+    }
+    const d = jours[i];
+    if (fixes[d]) return essayer(i + 1, restants);
+    const vus = new Set();
+    restants.forEach((el, k) => {
+      if (vus.has(el)) return; // même élément déjà essayé à ce jour
+      vus.add(el);
+      if (!autorise(el, i)) return;
+      choix[d] = el;
+      essayer(i + 1, restants.filter((_, j) => j !== k));
+      delete choix[d];
+    });
+  };
+  essayer(0, aPlacer);
+  return meilleur;
+}
+
+const VERSION_PLAN = 3; // à augmenter quand la façon de construire la semaine change
 
 // Construit (ou reconstruit) la semaine à partir du jour « depuis ».
 // Les jours d'avant ne changent pas : on tient compte de ce qui y a vraiment été fait.
@@ -219,91 +451,92 @@ function planifierSemaine(lundi, depuis = lundi) {
   if (!r) return;
   etat.plansSport = etat.plansSport || {};
   const plan = etat.plansSport[lundi] || (etat.plansSport[lundi] = { jours: {} });
-  const jours = joursDeLaSemaine(lundi);
+  const semaineJours = joursDeLaSemaine(lundi);
   const debut = depuis < lundi ? lundi : depuis;
   const semaine = semaineDepuisDebut(lundi);
-  const ref = referenceSport();
   const n = Math.max(1, Math.min(7, r.seances));
-  const legeres = n >= 6 ? 2 : n >= 4 ? 1 : 0;
-  const intenses = n - legeres;
+  const objectif = PRIORITES_SPORT[etat.profil.objectif] ? etat.profil.objectif : 'autre';
 
-  // Ce qui est déjà fait cette semaine, avant « debut »
-  let faites = 0, intensesFaites = 0;
-  const prefs = (PREFERENCES_SPORT[etat.profil.objectif] || PREFERENCES_SPORT.autre).slice();
-  const retirerPref = (sorte) => { const i = prefs.indexOf(sorte); if (i >= 0) prefs.splice(i, 1); };
-  let focusFaits = { haut: 0, bas: 0 };
-  jours.filter((d) => d < debut).forEach((d) => {
-    const reel = seancesDuJour(d).filter(seanceRealisee);
-    const source = seancesDuJour(d).length ? reel : (plan.jours[d] && plan.jours[d].type !== 'repos' ? [plan.jours[d]] : []);
-    if (!source.length) return;
-    faites += 1;
-    const c = source.map(chargeSeance);
-    if (c.some((x) => x.intense)) intensesFaites += 1;
-    source.forEach((s) => {
-      if (s.type === 'muscu') { retirerPref('muscu'); focusFaits[s.focus || s.zone || 'haut'] = (focusFaits[s.focus || s.zone || 'haut'] || 0) + 1; }
-      if (s.type === 'cardio') retirerPref(s.sorte);
-      if (['footing', 'fractionne'].includes(s.type)) retirerPref(s.type);
-    });
+  // 1. Ce qui est déjà fait cette semaine (avant « debut ») : le réel s'il est noté, sinon le prévu
+  const faits = { test: 0, bas: 0, haut: 0, dur: 0, facile: 0, leger: 0, padel: 0, autre: 0 };
+  let seancesFaites = 0;
+  semaineJours.filter((d) => d < debut).forEach((d) => {
+    const notees = seancesDuJour(d);
+    const source = notees.length ? notees.filter(seanceRealisee) : [plan.jours[d]];
+    const els = source.flatMap(elementsDe);
+    if (els.length) seancesFaites += 1;
+    els.forEach((e) => { faits[e] += 1; });
   });
 
-  // Séance test : la première semaine (puis jusqu'à ce qu'elle soit faite) ;
-  // pour un débutant en muscu, les vraies charges se cherchent en semaine 3.
-  const testPrevuAvant = jours.some((d) => d < debut && plan.jours[d] && plan.jours[d].type === 'test');
-  let testAPlacer = !ref.testFait && !testPrevuAvant ? 'test' : null;
-  if (!testAPlacer && r.niveauMuscu === 'debutant' && semaine >= 2 && !ref.chargesTrouvees && !testPrevuAvant) testAPlacer = 'charges';
+  // 2. Les jours fixés : tournois, et récupération le lendemain d'un tournoi
+  const jours = semaineJours.filter((d) => d >= debut);
+  const fixes = {};
+  jours.forEach((d) => {
+    if (estTournoi(d)) fixes[d] = 'padel';
+    else if (estTournoi(ajouterJours(d, -1))) fixes[d] = 'recup';
+  });
+  const nbFixes = Object.keys(fixes).length;
+  const libres = jours.length - nbFixes;
+  const tournoisSemaine = semaineJours.filter(estTournoi).length;
+  const recupsSemaine = Object.values(fixes).filter((f) => f === 'recup').length + faits.leger;
 
-  let prev = chargeJour(ajouterJours(debut, -1));
-  let prev2 = chargeJour(ajouterJours(debut, -2));
-  let restantesIntenses = Math.max(0, intenses - intensesFaites);
-  let restantes = Math.max(0, n - faites);
+  // 3. Les séances à placer
+  let aPlacer = Math.max(0, Math.min(libres, n - seancesFaites - nbFixes));
+  const elements = [];
+  // Séance test : en premier, tant qu'elle n'est pas faite ; pour un débutant en muscu,
+  // les vraies charges se cherchent à partir de la semaine 3.
+  // (seulement pour ce qui manque dans les références)
+  const besoin = faits.test ? null : besoinTest(semaine);
+  if (besoin && aPlacer > 0) elements.push('test');
+  // Une séance légère pour alterner (6 séances ou plus), sauf si un lendemain de tournoi en tient lieu
+  const legeres = Math.max(0, (n >= 6 ? 1 : 0) - recupsSemaine);
+  const priorites = PRIORITES_SPORT[objectif].slice();
+  const retirer = (el, combien) => {
+    for (let k = 0; k < combien; k += 1) { const i = priorites.indexOf(el); if (i >= 0) priorites.splice(i, 1); }
+  };
+  retirer('bas', faits.bas); retirer('haut', faits.haut); retirer('dur', faits.dur); retirer('facile', faits.facile);
+  // Deux séances de jambes seulement avec assez de séances et sans tournoi
+  // (avec un tournoi, la 2e devient un footing facile pour mieux alterner)
+  const basMax = n >= 5 && tournoisSemaine === 0 ? 2 : 1;
+  let enTrop = Math.max(0, faits.bas + priorites.filter((e) => e === 'bas').length - basMax);
+  while (enTrop > 0) { priorites.splice(priorites.lastIndexOf('bas'), 1); enTrop -= 1; } // on retire la 2e, pas la 1re
+  // Avec un tournoi, le padel tient lieu de séance de cardio intense : pas de fractionné en plus
+  if (tournoisSemaine >= 1) retirer('dur', 9);
+  while (elements.length < aPlacer - legeres && priorites.length) elements.push(priorites.shift());
+  while (elements.length < aPlacer) elements.push('leger');
+
+  // 4. Le placement ; si les règles l'empêchent, on allège une séance (en gardant le bas du corps et le test)
+  const avant = chargeJour(ajouterJours(debut, -1));
+  let choix = placerElements(jours, fixes, elements, avant);
+  while (!choix) {
+    const ordre = ['facile', 'dur', 'haut', 'bas', 'test'];
+    const cible = ordre.find((el) => elements.lastIndexOf(el) >= 0 && !(el === 'bas' && elements.filter((e) => e === 'bas').length === 1 && ordre.slice(0, 3).some((x) => elements.includes(x))));
+    if (!cible) { elements.pop(); } else elements[elements.lastIndexOf(cible)] = 'leger';
+    choix = placerElements(jours, fixes, elements, avant);
+  }
+
+  // 5. Les séances, dans l'ordre de la semaine (haut A puis haut B, bas A puis bas B)
+  const compte = { haut: faits.haut, bas: faits.bas, muscu: faits.haut + faits.bas };
   let numero = semaine * 7;
-
-  jours.filter((d) => d >= debut).forEach((d, i, liste) => {
+  jours.forEach((d) => {
     numero += 1;
-    const tournoisAVenir = liste.slice(i).filter(estTournoi).length;
-    const veille = estTournoi(ajouterJours(d, 1));
-    const lendemain = estTournoi(ajouterJours(d, -1)) || prev.padel;
-    const joursRestants = liste.length - i;
+    const el = fixes[d] || choix[d];
     let s;
-
-    if (estTournoi(d)) {
-      s = { type: 'padel', intensite: 'intense', titre: 'Tournoi de padel', description: 'Compte comme une séance intense. Échauffe-toi 10 min avant le premier match et bois régulièrement.' };
-    } else if (lendemain) {
-      s = seanceLegere(true, numero, r); // lendemain de tournoi : récupération
-    } else {
-      const intensesHorsTournoi = restantesIntenses - tournoisAVenir;
-      // Deux jours intenses d'affilée qui ont tous les deux sollicité les jambes : on souffle
-      const fatigue = prev.intense && prev2.intense && prev.jambes && prev2.jambes;
-      const doit = intensesHorsTournoi >= joursRestants - tournoisAVenir;
-      if (intensesHorsTournoi > 0 && (!fatigue || doit)) {
-        // Séance test en priorité, si les jambes sont fraîches et que ce n'est pas la veille d'un tournoi
-        if (testAPlacer && !prev.jambes && !veille && !(testAPlacer === 'test' && prev.haut)) {
-          s = seanceTest(r, testAPlacer === 'charges' ? 'charges' : null);
-          testAPlacer = null;
-        } else {
-          for (const sorte of prefs) {
-            if (sorte === 'muscu') {
-              const focus = ['bas', 'haut'].sort((a, b) => (focusFaits[a] || 0) - (focusFaits[b] || 0))
-                .find((f) => (f === 'bas' ? !prev.jambes && !veille : !prev.haut));
-              if (focus) { s = seanceMuscu(focus, r, numero); focusFaits[focus] = (focusFaits[focus] || 0) + 1; }
-            } else if (!prev.jambes && !veille) {
-              s = seanceCardio(sorte, r, semaine, ref);
-            }
-            if (s) { retirerPref(sorte); break; }
-          }
-        }
-      }
-      if (!s) s = restantes > 0 ? seanceLegere(false, numero, r) : { type: 'repos', intensite: 'repos', titre: 'Repos', description: 'Journée sans séance.' };
-    }
-
-    if (s.type !== 'repos') restantes -= 1;
-    if (chargeSeance(s).intense) restantesIntenses -= 1;
+    if (el === 'padel') s = { type: 'padel', intensite: 'intense', titre: 'Tournoi de padel', description: 'Compte comme une séance intense. Échauffe-toi 10 min avant le premier match et bois régulièrement.' };
+    else if (el === 'recup') s = seanceLegere(true, numero, r);
+    else if (el === 'leger') s = seanceLegere(false, numero, r);
+    else if (el === 'test') s = seanceTest(r, besoin);
+    else if (el === 'bas' || el === 'haut') {
+      s = seanceMuscu(el, compte[el] % 2 === 0 ? 'A' : 'B', r, compte.muscu + semaine);
+      compte[el] += 1; compte.muscu += 1;
+    } else if (el === 'dur') s = seanceCardio(objectif === 'performance' ? 'agilite' : 'fractionne', r, semaine);
+    else if (el === 'facile') s = seanceCardio(['endurance', 'evenement', 'perte'].includes(objectif) ? 'longue' : 'footing', r, semaine);
+    else s = { type: 'repos', intensite: 'repos', titre: 'Repos', description: 'Journée sans séance.' };
     s.id = `plan-${d}`;
     plan.jours[d] = s;
-    prev2 = prev;
-    prev = chargeSeance(s);
   });
   plan.genere = cleDuJour();
+  plan.version = VERSION_PLAN;
 }
 
 // Après un changement (réel noté, tournoi, réglages) : on réorganise le reste de la semaine.
@@ -327,18 +560,22 @@ function planDeLaSemaine(lundi) {
     if (ajouterJours(lundi, 6) < auj) return { jours: {} }; // semaine passée sans plan
     planifierSemaine(lundi, lundi > auj ? lundi : auj);
     sauver();
+  } else if (etat.plansSport[lundi].version !== VERSION_PLAN && ajouterJours(lundi, 6) >= auj) {
+    reorganiser(lundi); // semaine construite par une ancienne version de l'appli : on refait la suite
+    sauver();
   }
   return etat.plansSport[lundi];
 }
 
-// ----- Charge conseillée à partir du test -----
+// ----- Charge de travail : pour faire les répétitions prévues en gardant 2 en réserve -----
 function chargeConseillee(idBase, reps, version) {
   if (!version || version.lieu !== 'salle' || version.id !== idBase) return null;
-  const ref = referenceSport();
-  const kg = ref.charges[idBase];
-  if (!kg) return null;
-  const coef = reps === '12' ? 0.9 : reps === '6 à 8' ? 1.05 : reps === '8' ? 1 : 0.95;
-  return Math.max(2.5, Math.round((kg * coef) / 2.5) * 2.5);
+  const rm = referenceSport().e1rm[idBase];
+  const cible = parseInt(reps, 10);
+  if (!rm || !cible) return null;
+  const kg = rm / (1 + (cible + 2) / 30);
+  const pas = kg < 20 ? 1 : 2.5; // petits haltères de 1 en 1, barres de 2,5 en 2,5
+  return Math.max(pas, Math.round(kg / pas) * pas);
 }
 
 // ----- Passer au niveau supérieur -----
