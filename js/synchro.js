@@ -57,7 +57,8 @@ function versLignes(e, uid) {
   ajouter('profils', '', {
     donnees: {
       profil: e.profil, theme: e.theme, poidsUnites: e.poidsUnites,
-      recents: e.recents, derniereProposition: e.derniereProposition
+      recents: e.recents, derniereProposition: e.derniereProposition,
+      flamme: e.flamme, bilanVu: e.bilanVu
     }
   });
   Object.keys(e.journal).forEach((jour) => {
@@ -79,7 +80,7 @@ function versLignes(e, uid) {
 function depuisLignes(t) {
   const e = etatVide();
   const d = (t.profils[0] && t.profils[0].donnees) || {};
-  ['profil', 'theme', 'poidsUnites', 'recents', 'derniereProposition'].forEach((cle) => {
+  ['profil', 'theme', 'poidsUnites', 'recents', 'derniereProposition', 'flamme', 'bilanVu'].forEach((cle) => {
     if (d[cle] !== undefined && d[cle] !== null) e[cle] = d[cle];
   });
   const nombre = (v) => (v === null || v === undefined ? null : Number(v));
@@ -212,8 +213,11 @@ function adopter(nouvelEtat) {
   appliquerTheme();
   majIndicateur();
   // On redessine seulement si quelque chose a changé, et jamais pendant une saisie
+  // La flamme du jour compte aussi sur ce téléphone (les données du compte peuvent dater d'hier)
+  const flammeChangee = majFlamme();
+  if (flammeChangee) sauver();
   const enSaisie = document.getElementById('feuille').open || document.activeElement?.matches('input, select, textarea');
-  if (JSON.stringify(lignes) !== avant && !enSaisie) afficher();
+  if ((JSON.stringify(lignes) !== avant || flammeChangee) && !enSaisie) afficher();
 }
 
 // ----- Après la connexion : à qui sont les données du téléphone ? -----

@@ -20,6 +20,7 @@ const ECRANS = {
   sport: ecranSport,
   suivi: ecranSuivi,
   profil: ecranProfil,
+  bilan: ecranBilan,
   connexion: ecranConnexion,
   recuperation: ecranRecuperation
 };
@@ -85,9 +86,18 @@ if (location.hash.includes('error_description')) {
 if (etat.profil) {
   etat.profil = migrerProfil(etat.profil);
   appliquerTheme();
+  majFlamme(); // +1 si c'est la première ouverture du jour
   sauver();
 } else {
   appliquerTheme();
 }
 afficher();
+// L'appli peut rester ouverte en arrière-plan : au retour, on compte la flamme du nouveau jour
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState !== 'visible' || !majFlamme()) return;
+  sauver();
+  const enSaisie = document.getElementById('feuille').open || document.activeElement?.matches('input, select, textarea');
+  if (!enSaisie) afficher();
+});
+
 demarrerSynchro(); // sauvegarde en ligne : vérifie la connexion, envoie ce qui attend, récupère le compte

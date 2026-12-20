@@ -29,9 +29,11 @@ const ecranAujourdhui = {
     return `
       <header class="entete">
         <div><h1>Aujourd'hui</h1><div class="discret">${dateLongue(cle)}</div></div>
-        ${boutonProfil()}
+        <div class="entete-droite">${htmlBadgeFlamme()}${boutonProfil()}</div>
       </header>
 
+      ${htmlMessageFlamme()}
+      ${htmlAccesBilan(true)}
       ${htmlProposition()}
 
       <section class="carte">

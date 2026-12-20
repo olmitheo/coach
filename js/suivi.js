@@ -33,6 +33,9 @@ const ecranSuivi = {
       <div id="ecran-suivi" style="display: contents">
         <header class="entete"><h1>Suivi</h1>${boutonProfil()}</header>
 
+        ${htmlCompteARebours()}
+        ${htmlAccesBilan(false)}
+
         <section>
           <div class="onglets-periode">
             ${periode(28, '4 semaines')}${periode(91, '3 mois')}${periode(365, '1 an')}
@@ -46,6 +49,8 @@ const ecranSuivi = {
           </div>
           ${htmlGraphique(debut, aujourdhui)}
         </section>
+
+        ${htmlFlamme()}
 
         <section>
           <h2>Ajouter une pesée</h2>
@@ -129,9 +134,10 @@ function htmlGraphique(debut, fin) {
   const valeurs = pesees.map((p) => p.kg).concat(moyennes.filter((m) => m.kg !== null).map((m) => m.kg));
   let min = Math.min(...valeurs);
   let max = Math.max(...valeurs);
-  const vise = etat.profil.poidsVise;
-  const montrerVise = vise >= min - 2 && vise <= max;
-  if (montrerVise) min = Math.min(min, vise);
+  // La ligne de l'objectif est toujours visible : le graphique s'agrandit pour la montrer
+  const vise = objectifAvecPoids(etat.profil) ? etat.profil.poidsVise : null;
+  const montrerVise = Boolean(vise);
+  if (montrerVise) { min = Math.min(min, vise); max = Math.max(max, vise); }
   const marge = Math.max(0.3, (max - min) * 0.1);
   min -= marge; max += marge;
 
@@ -174,5 +180,6 @@ function htmlGraphique(debut, fin) {
     <div class="discret" style="display: flex; gap: 16px">
       <span><span aria-hidden="true">●</span> Pesées</span>
       <span><span aria-hidden="true">━</span> Moyenne 7 jours</span>
+      ${montrerVise ? '<span class="legende-objectif"><span aria-hidden="true">┅</span> Objectif</span>' : ''}
     </div>`;
 }

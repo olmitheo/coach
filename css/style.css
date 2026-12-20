@@ -330,3 +330,24 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .liens-compte .texte { display: flex; align-items: center; flex-wrap: wrap; }
 .liens-compte > .lien { padding-left: 0; }
 .sans-compte { display: grid; gap: 8px; padding-top: 16px; border-top: 1px solid var(--ligne); }
+
+/* Suivi V2 : compte à rebours, bilan, flamme */
+.entete-droite { display: flex; align-items: center; gap: 4px; }
+.badge-flamme { display: inline-flex; align-items: center; gap: 4px; min-height: 44px; padding: 0 8px; color: var(--accent-texte); font-weight: 600; font-size: 15px; text-decoration: none; }
+.message-flamme { display: flex; gap: 10px; align-items: flex-start; }
+.message-flamme svg { flex: none; color: var(--accent-texte); margin-top: 1px; }
+.flamme-titre { display: flex; align-items: center; gap: 6px; }
+.flamme-titre svg { color: var(--accent-texte); width: 22px; height: 22px; }
+.jokers { display: inline-flex; gap: 6px; }
+.joker { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--accent-texte); }
+.joker.plein { background: var(--accent-texte); }
+.acces-bilan { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--texte); text-decoration: none; }
+.acces-bilan > span { display: grid; gap: 2px; }
+.acces-bilan.pret { border: 1px solid var(--accent); }
+.message-coach p { font-size: 16px; line-height: 1.45; }
+.legende-objectif { color: var(--accent-texte); }
+.navigation-jour button:disabled { opacity: 0.3; }
+.fort { font-weight: 600; color: var(--texte); }
+.choix-semaine { display: flex; align-items: center; justify-content: space-between; gap: 4px; border-top: 1px solid var(--ligne); border-bottom: 1px solid var(--ligne); font-size: 14px; text-align: center; }
+.choix-semaine .lien { padding: 0; font-size: 14px; }
+.choix-semaine .lien:disabled { opacity: 0.3; }

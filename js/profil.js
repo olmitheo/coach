@@ -393,9 +393,15 @@ function terminerInstallation() {
   const { brouillon, nouveau } = installation;
   if (!objectifAvecPoids(brouillon)) delete brouillon.poidsVise;
   if (!OBJECTIFS[brouillon.objectif].epreuve) delete brouillon.epreuve;
+  // Le départ du compte à rebours : au premier lancement, ou quand l'objectif ou le poids visé change
+  const ancien = etat.profil;
+  if (nouveau || !ancien || ancien.objectif !== brouillon.objectif || ancien.poidsVise !== brouillon.poidsVise) {
+    brouillon.debut = { date: cleDuJour(), kg: nouveau ? brouillon.poids : Math.round(poidsActuel().kg * 10) / 10 };
+  }
   etat.profil = brouillon;
   // Au premier lancement, le poids de départ devient la première pesée
   if (nouveau && etat.pesees.length === 0) etat.pesees.push({ date: cleDuJour(), kg: brouillon.poids });
+  majFlamme(); // premier jour de flamme
   sauver();
   installation = null;
   if (nouveau) {

@@ -17,7 +17,9 @@ function etatVide() {
     recents: [],       // derniers aliments ajoutés : [{ alimentId, unite, nombre }]
     plats: [],         // plats enregistrés : [{ id, nom, lignes: [{ alimentId, mange, portion }] }]
     poidsUnites: {},   // poids d'unité modifiés : { 'c22000|oeuf': 60 }
-    derniereProposition: null // date de la dernière proposition d'ajustement (une par semaine)
+    derniereProposition: null, // date de la dernière proposition d'ajustement (une par semaine)
+    flamme: null,      // { serie, record, jokers, dernier: date, message } : les jours d'affilée
+    bilanVu: null      // le dimanche où le bilan a été ouvert (la carte disparaît d'Aujourd'hui)
   };
 }
 
