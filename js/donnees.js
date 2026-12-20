@@ -2,6 +2,7 @@
 // donnees.js : où l'appli range ses informations, et petits outils
 // ============================================================
 // Tout est gardé dans le téléphone (localStorage), sous une seule clé.
+// Si l'utilisateur est connecté, synchro.js envoie aussi chaque changement dans Supabase.
 
 const CLE_STOCKAGE = 'coach-v1';
 
@@ -32,7 +33,8 @@ function chargerEtat() {
 let etat = chargerEtat();
 
 function sauver() {
-  localStorage.setItem(CLE_STOCKAGE, JSON.stringify(etat));
+  localStorage.setItem(CLE_STOCKAGE, JSON.stringify(etat)); // la copie du téléphone, toujours à jour
+  planifierSynchro(); // puis l'envoi dans le compte en ligne (si connecté)
 }
 
 // ----- Les repas de la journée -----

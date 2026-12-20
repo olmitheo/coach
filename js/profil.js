@@ -73,7 +73,8 @@ function htmlInstallation() {
   let bouton = 'Continuer';
 
   if (etape === 'objectif') {
-    titre = `<h1>Quel est ton objectif ?</h1><p class="discret">Tu pourras le changer plus tard.</p>`;
+    titre = `<h1>Quel est ton objectif ?</h1><p class="discret">Tu pourras le changer plus tard.</p>`
+      + (client && !synchro.compte && !etat.profil ? `<p class="texte">J’ai déjà un compte : <button class="lien" type="button" id="deja-un-compte">me connecter</button></p>` : '');
     corps = htmlChoix('objectif', OBJECTIFS, b.objectif);
   }
 
@@ -310,6 +311,12 @@ function lireEtape(form) {
 
 function brancherInstallation() {
   const form = document.getElementById('form-installation');
+  const deja = document.getElementById('deja-un-compte');
+  if (deja) deja.addEventListener('click', () => {
+    localStorage.removeItem(CLE_SANS_COMPTE);
+    modeConnexion = 'connexion';
+    afficher();
+  });
   const etapes = etapesInstallation(installation.brouillon);
   const aller = (decalage) => {
     const i = etapesInstallation(installation.brouillon).indexOf(installation.etape) + decalage;
@@ -444,11 +451,13 @@ function htmlResume() {
       <div class="pastilles" role="radiogroup" aria-label="Thème">${themes}</div>
     </section>
 
+    ${htmlCompte()}
+
     <section>
       <h2>Données</h2>
-      <p class="discret">Tes données restent sur ce téléphone, dans ce navigateur.</p>
+      <p class="discret">${synchro.compte ? 'Tes données sont sur ce téléphone et dans ton compte en ligne.' : 'Tes données restent sur ce téléphone, dans ce navigateur.'}</p>
       <button class="bouton secondaire" type="button" id="recommencer">Recommencer l'installation</button>
-      <p class="discret">Efface ton profil, tes repas, tes pesées, tes favoris et tes plats, puis repose les questions depuis le début.</p>
+      <p class="discret">Efface ton profil, tes repas, tes pesées, tes favoris et tes plats${synchro.compte ? ', sur ce téléphone et dans ton compte' : ''}, puis repose les questions depuis le début.</p>
     </section>`;
 }
 
@@ -458,6 +467,8 @@ function brancherResume() {
     afficher();
     window.scrollTo(0, 0);
   });
+
+  brancherCompte();
 
   const annuler = document.getElementById('annuler-ajustement');
   if (annuler) annuler.addEventListener('click', () => {
@@ -476,10 +487,10 @@ function brancherResume() {
 
   // Recommencer l'installation : on efface tout (après confirmation), puis on repart de la première question
   document.getElementById('recommencer').addEventListener('click', () => {
-    const ok = confirm("Recommencer l'installation ?\n\nTon profil, tes repas, tes pesées, tes favoris et tes plats enregistrés seront effacés. Cette action est définitive.");
+    const ok = confirm(`Recommencer l'installation ?\n\nTon profil, tes repas, tes pesées, tes favoris et tes plats enregistrés seront effacés${synchro.compte ? ', sur ce téléphone et dans ton compte en ligne' : ''}. Cette action est définitive.`);
     if (!ok) return;
-    localStorage.removeItem(CLE_STOCKAGE);
     etat = etatVide();
+    sauver(); // si connecté, l'effacement part aussi dans le compte
     installation = null;
     appliquerTheme();
     history.replaceState(null, '', '#profil');

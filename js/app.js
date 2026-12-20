@@ -19,7 +19,9 @@ const ECRANS = {
   repas: ecranRepas,
   sport: ecranSport,
   suivi: ecranSuivi,
-  profil: ecranProfil
+  profil: ecranProfil,
+  connexion: ecranConnexion,
+  recuperation: ecranRecuperation
 };
 
 // Petit bouton « Mon profil » en haut à droite des écrans
@@ -48,9 +50,10 @@ function appliquerTheme() {
 // ----- Affichage de l'écran demandé -----
 function afficher() {
   let nom = location.hash.slice(1) || 'aujourdhui';
-  if (!ECRANS[nom]) nom = 'aujourdhui';
-  // Sans profil, on commence forcément par le remplir
-  if (!etat.profil) nom = 'profil';
+  if (!ECRANS[nom] || nom === 'connexion' || nom === 'recuperation') nom = 'aujourdhui';
+  if (besoinConnexion()) nom = 'connexion';            // écran de connexion (sauvegarde en ligne)
+  else if (choixRecuperation) nom = 'recuperation';    // première connexion : que faire des données ?
+  else if (!etat.profil) nom = 'profil';               // sans profil, on commence par le remplir
 
   const ecran = ECRANS[nom];
   document.getElementById('contenu').innerHTML = ecran.html();
@@ -62,7 +65,7 @@ function afficher() {
     else lien.removeAttribute('aria-current');
   });
   // Pas de barre du bas tant que le profil n'est pas rempli
-  document.body.classList.toggle('sans-onglets', !etat.profil);
+  document.body.classList.toggle('sans-onglets', !etat.profil || nom === 'connexion' || nom === 'recuperation');
 }
 
 window.addEventListener('hashchange', () => {
@@ -71,6 +74,12 @@ window.addEventListener('hashchange', () => {
   afficher();
   window.scrollTo(0, 0);
 });
+
+// Un lien reçu par email qui a expiré revient avec une erreur dans l'adresse
+if (location.hash.includes('error_description')) {
+  messageConnexion = 'Ce lien a expiré ou a déjà servi. Redemande-en un.';
+  history.replaceState(null, '', location.pathname);
+}
 
 // Les données de la première version restent valables : on les met au nouveau format
 if (etat.profil) {
@@ -81,3 +90,4 @@ if (etat.profil) {
   appliquerTheme();
 }
 afficher();
+demarrerSynchro(); // sauvegarde en ligne : vérifie la connexion, envoie ce qui attend, récupère le compte

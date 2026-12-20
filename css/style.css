@@ -322,3 +322,11 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .macros-barres .haut { display: flex; justify-content: space-between; gap: 4px; color: var(--discret); }
 .macros-barres .haut b { font-weight: 600; color: var(--texte); }
 .macros-barres .haut b.plus { color: var(--depasse-texte); }
+
+/* Compte : écran de connexion */
+.formulaire-compte { display: grid; gap: 14px; }
+.message-compte:empty { display: none; }
+.liens-compte { display: grid; justify-items: start; gap: 0; }
+.liens-compte .texte { display: flex; align-items: center; flex-wrap: wrap; }
+.liens-compte > .lien { padding-left: 0; }
+.sans-compte { display: grid; gap: 8px; padding-top: 16px; border-top: 1px solid var(--ligne); }
