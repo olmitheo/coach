@@ -3,16 +3,7 @@
 // ============================================================
 // L'adresse se termine par #repas, #suivi... : c'est ce qui dit quel écran montrer.
 
-const ecranSport = {
-  html() {
-    return `
-      <header class="entete"><h1>Sport</h1>${boutonProfil()}</header>
-      <section class="carte">
-        <h2 class="grand">Bientôt</h2>
-        <p class="texte">La séance du jour arrive dans une prochaine étape. Pour l'instant, la V1 se concentre sur l'alimentation et le poids.</p>
-      </section>`;
-  }
-};
+// L'écran Sport est dans ecran-sport.js
 
 const ECRANS = {
   aujourdhui: ecranAujourdhui,
@@ -21,6 +12,7 @@ const ECRANS = {
   suivi: ecranSuivi,
   profil: ecranProfil,
   bilan: ecranBilan,
+  'sport-reglages': ecranReglagesSport,
   connexion: ecranConnexion,
   recuperation: ecranRecuperation
 };

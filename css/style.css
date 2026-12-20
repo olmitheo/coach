@@ -351,3 +351,60 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .choix-semaine { display: flex; align-items: center; justify-content: space-between; gap: 4px; border-top: 1px solid var(--ligne); border-bottom: 1px solid var(--ligne); font-size: 14px; text-align: center; }
 .choix-semaine .lien { padding: 0; font-size: 14px; }
 .choix-semaine .lien:disabled { opacity: 0.3; }
+
+/* ===== V2 : l'écran Sport ===== */
+.bandeau-semaine { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.jour-sport { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 6px; min-height: 72px; border: 1px solid var(--ligne); border-radius: 12px; background: transparent; color: var(--texte); font: inherit; cursor: pointer; }
+.jour-sport .lettre { font-size: 11px; color: var(--discret); }
+.jour-sport .numero { font-size: 16px; font-weight: 600; }
+.jour-sport .type { font-size: 10px; color: var(--discret); white-space: nowrap; }
+.jour-sport .marque { font-size: 11px; height: 13px; line-height: 13px; color: var(--accent-texte); font-weight: 700; }
+.jour-sport.intense .type { color: var(--accent-texte); font-weight: 600; }
+.jour-sport.aujourdhui { border-color: var(--bord); }
+.jour-sport.choisi { background: var(--texte); border-color: var(--texte); }
+.jour-sport.choisi span { color: var(--fond); }
+.tournois { display: grid; gap: 8px; }
+.tournois .pastilles.jours label:has(input:disabled) { opacity: 0.4; }
+.seance-du-jour { display: grid; gap: 10px; }
+.etiquette { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; border: 1px solid var(--bord); color: var(--discret); }
+.etiquette.intense { border-color: var(--accent); color: var(--accent-texte); }
+.liste-exercices { border-top: 1px solid var(--ligne); }
+.exercice { border-bottom: 1px solid var(--ligne); }
+.exercice summary { display: grid; gap: 2px; padding: 10px 0; cursor: pointer; list-style: none; }
+.exercice summary::-webkit-details-marker { display: none; }
+.exercice summary .nom { font-size: 15px; }
+.exercice summary .discret, .exercice-detail .discret { font-size: 13px; }
+.exercice-detail { padding: 0 0 12px; font-size: 14px; line-height: 1.45; }
+.exercice-detail p { margin: 6px 0 0; }
+.consigne { display: block; margin-top: 4px; font-size: 13px; padding: 8px 10px; border-left: 3px solid var(--accent); background: var(--fond); border-radius: 4px; font-weight: 600; }
+.etape-test h3 { margin: 4px 0; font-size: 15px; }
+.etape-test p, .etapes-test { margin: 4px 0; font-size: 14px; line-height: 1.45; }
+.etapes-test { padding-left: 20px; }
+.etapes-test li + li { margin-top: 4px; }
+.actions-seance { display: grid; gap: 10px; }
+.reels { border-top: 1px solid var(--ligne); }
+.reel { padding: 8px 0; border-bottom: 1px solid var(--ligne); display: grid; gap: 6px; }
+.reel .lien { min-height: 32px; }
+.reel .titre-ligne > span { text-align: left; }
+.ressenti { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.ressenti .discret { font-size: 13px; margin-right: 2px; }
+.ressenti button { min-height: 32px; padding: 0 12px; border: 1px solid var(--bord); border-radius: 16px; background: transparent; color: var(--texte); font: inherit; font-size: 13px; }
+.ressenti button[aria-pressed="true"] { background: var(--texte); color: var(--fond); border-color: var(--texte); font-weight: 600; }
+.formulaire-reel { display: grid; gap: 14px; }
+.formulaire-reel fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.formulaire-reel legend { padding: 0; margin-bottom: 8px; font-size: 15px; }
+.formulaire-reel select.saisie { width: 100%; }
+
+/* Réglages du sport */
+.formulaire-sport { display: grid; gap: 24px; }
+.formulaire-sport section { display: grid; gap: 10px; }
+.cases { display: grid; border-top: 1px solid var(--ligne); }
+.case { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--ligne); cursor: pointer; font-size: 15px; }
+.case input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; margin: 0; }
+.case .nom { display: block; }
+.case .detail { font-size: 13px; color: var(--discret); }
+.groupe-exclus { border-bottom: 1px solid var(--ligne); }
+.groupe-exclus summary { display: flex; justify-content: space-between; align-items: center; min-height: 48px; cursor: pointer; font-size: 15px; }
+.groupe-exclus .cases { border-top: 0; padding-left: 4px; }
+.groupe-exclus .case:last-child { border-bottom: 0; }
+.seance-du-jour .titre-ligne > span { white-space: nowrap; }

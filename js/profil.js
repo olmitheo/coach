@@ -457,6 +457,7 @@ function htmlResume() {
       <div class="pastilles" role="radiogroup" aria-label="Thème">${themes}</div>
     </section>
 
+    ${htmlResumeSport()}
     ${htmlCompte()}
 
     <section>

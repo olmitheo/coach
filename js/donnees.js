@@ -19,7 +19,10 @@ function etatVide() {
     poidsUnites: {},   // poids d'unité modifiés : { 'c22000|oeuf': 60 }
     derniereProposition: null, // date de la dernière proposition d'ajustement (une par semaine)
     flamme: null,      // { serie, record, jokers, dernier: date, message } : les jours d'affilée
-    bilanVu: null      // le dimanche où le bilan a été ouvert (la carte disparaît d'Aujourd'hui)
+    bilanVu: null,     // le dimanche où le bilan a été ouvert (la carte disparaît d'Aujourd'hui)
+    tournois: [],      // les jours de tournoi de padel : ['2026-12-19', ...]
+    plansSport: {},    // les semaines prévues : { lundi: { jours: { date: séance }, genere } }
+    seances: []        // le réel : ce qui a vraiment été fait [{ id, date, statut, type, duree, ... }]
   };
 }
 

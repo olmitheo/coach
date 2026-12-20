@@ -25,8 +25,17 @@ const TABLES = {
   pesees: 'jour',
   plats: 'id',
   favoris: 'aliment_id',
-  aliments_perso: 'id'
+  aliments_perso: 'id',
+  seances_sport: 'id',   // le sport réellement fait
+  semaines_sport: 'lundi' // les semaines de sport prévues
 };
+// Les tables du sport arrivent avec la V2 : tant que le script SQL n'est pas lancé,
+// elles n'existent pas. On les met alors de côté (les séances restent sur le téléphone).
+const TABLES_SPORT = ['seances_sport', 'semaines_sport'];
+let tablesAbsentes = new Set();
+function tableAbsente(erreur) {
+  return erreur && (erreur.code === 'PGRST205' || erreur.code === '42P01' || /schema cache|does not exist/i.test(erreur.message || ''));
+}
 
 function lireSynchro() {
   try {
@@ -58,7 +67,7 @@ function versLignes(e, uid) {
     donnees: {
       profil: e.profil, theme: e.theme, poidsUnites: e.poidsUnites,
       recents: e.recents, derniereProposition: e.derniereProposition,
-      flamme: e.flamme, bilanVu: e.bilanVu
+      flamme: e.flamme, bilanVu: e.bilanVu, tournois: e.tournois
     }
   });
   Object.keys(e.journal).forEach((jour) => {
@@ -73,6 +82,12 @@ function versLignes(e, uid) {
   e.plats.forEach((p, i) => ajouter('plats', p.id, { id: p.id, ordre: i, nom: p.nom, lignes: p.lignes }));
   e.favoris.forEach((id, i) => ajouter('favoris', id, { aliment_id: id, ordre: i }));
   e.aliments.forEach((a) => ajouter('aliments_perso', a.id, { id: a.id, donnees: a }));
+  if (!tablesAbsentes.has('seances_sport')) {
+    (e.seances || []).forEach((s) => ajouter('seances_sport', s.id, { id: s.id, jour: s.date, donnees: s }));
+  }
+  if (!tablesAbsentes.has('semaines_sport')) {
+    Object.entries(e.plansSport || {}).forEach(([lundi, plan]) => ajouter('semaines_sport', lundi, { lundi, donnees: plan }));
+  }
   return lignes;
 }
 
@@ -80,7 +95,7 @@ function versLignes(e, uid) {
 function depuisLignes(t) {
   const e = etatVide();
   const d = (t.profils[0] && t.profils[0].donnees) || {};
-  ['profil', 'theme', 'poidsUnites', 'recents', 'derniereProposition', 'flamme', 'bilanVu'].forEach((cle) => {
+  ['profil', 'theme', 'poidsUnites', 'recents', 'derniereProposition', 'flamme', 'bilanVu', 'tournois'].forEach((cle) => {
     if (d[cle] !== undefined && d[cle] !== null) e[cle] = d[cle];
   });
   const nombre = (v) => (v === null || v === undefined ? null : Number(v));
@@ -97,6 +112,9 @@ function depuisLignes(t) {
   e.plats = t.plats.slice().sort(parOrdre).map((p) => ({ id: p.id, nom: p.nom, lignes: p.lignes }));
   e.favoris = t.favoris.slice().sort(parOrdre).map((f) => f.aliment_id);
   e.aliments = t.aliments_perso.map((a) => a.donnees);
+  // Tables du sport absentes (script pas encore lancé) : on garde ce qui est sur le téléphone
+  e.seances = t.seances_sport ? t.seances_sport.map((l) => l.donnees).sort((a, b) => a.date.localeCompare(b.date)) : (etat.seances || []);
+  e.plansSport = t.semaines_sport ? Object.fromEntries(t.semaines_sport.map((l) => [String(l.lundi).slice(0, 10), l.donnees])) : (etat.plansSport || {});
   return e;
 }
 
@@ -144,6 +162,7 @@ function envoyer() {
       const colonne = TABLES[table];
       const { error } = await client.from(table)
         .upsert(cles.map((c) => actuelles[c]), { onConflict: colonne ? `user_id,${colonne}` : 'user_id' });
+      if (error && TABLES_SPORT.includes(table) && tableAbsente(error)) { tablesAbsentes.add(table); continue; }
       if (error) throw error;
       cles.forEach((c) => { synchro.envoye[c] = JSON.stringify(actuelles[c]); });
       ecrireSynchro(); // on garde ce qui est déjà parti, même si la suite échoue
@@ -152,6 +171,7 @@ function envoyer() {
     for (const [table, cles] of Object.entries(parTable(aSupprimer))) {
       const valeurs = cles.map((c) => c.slice(table.length + 1));
       const { error } = await client.from(table).delete().eq('user_id', uid).in(TABLES[table], valeurs);
+      if (error && TABLES_SPORT.includes(table) && tableAbsente(error)) { tablesAbsentes.add(table); continue; }
       if (error) throw error;
       cles.forEach((c) => { delete synchro.envoye[c]; });
       ecrireSynchro();
@@ -172,6 +192,7 @@ async function lireTable(table) {
   const lignes = [];
   for (let debut = 0; ; debut += 1000) { // Supabase renvoie 1 000 lignes au plus à la fois
     const { data, error } = await client.from(table).select('*').range(debut, debut + 999);
+    if (error && TABLES_SPORT.includes(table) && tableAbsente(error)) { tablesAbsentes.add(table); return null; }
     if (error) throw error;
     lignes.push(...data);
     if (data.length < 1000) return lignes;
@@ -187,6 +208,7 @@ async function lireCompte() {
 // Remplace les données du téléphone par celles du compte (après avoir envoyé ce qui attendait)
 async function recevoir() {
   if (!client || !synchro.compte) return;
+  tablesAbsentes = new Set(); // on revérifie : le script SQL a peut-être été lancé depuis
   await envoyer();
   if (derniereErreur || nombreEnAttente()) return; // on ne remplace jamais des changements pas encore envoyés
   try {
@@ -222,7 +244,7 @@ function adopter(nouvelEtat) {
 
 // ----- Après la connexion : à qui sont les données du téléphone ? -----
 function telephoneVide(e) {
-  return !e.profil && !e.pesees.length && !e.plats.length && !e.aliments.length && !e.favoris.length
+  return !e.profil && !e.pesees.length && !(e.seances || []).length && !e.plats.length && !e.aliments.length && !e.favoris.length
     && !Object.values(e.journal).some((jour) => REPAS.some((r) => (jour[r.id] || []).length));
 }
 
