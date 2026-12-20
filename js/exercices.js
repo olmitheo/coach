@@ -339,8 +339,9 @@ function versionPourLieux(id, lieux) {
 // La vérification faite AVANT chaque affichage : un exercice bloqué n'est jamais montré.
 // S'il est bloqué (lui ou sa version de remplacement), on prend un exercice proche
 // (même type de mouvement, puis même catégorie), non bloqué et pas déjà dans la séance.
-function exercicePourAffichage(id, dejaPris = new Set()) {
-  const lieux = lieuxDisponibles();
+// lieuxImposes : pour un circuit au poids du corps, on prend les versions « maison » ou « dehors »
+function exercicePourAffichage(id, dejaPris = new Set(), lieuxImposes = null) {
+  const lieux = lieuxImposes || lieuxDisponibles();
   const bloques = exercicesBloques();
   const estBloque = (v) => !v || bloques.has(v.base.id) || bloques.has(v.id.split('@')[0]) || dejaPris.has(v.id);
   const v = versionPourLieux(id, lieux);
@@ -360,4 +361,11 @@ function texteExecution(v, niveau) {
   if (niveau === 'habitue') return v.execution.split('. ')[0].replace(/\.?$/, '.');
   if (niveau === 'debutant' && v.detail) return `${v.execution} ${v.detail}`;
   return v.execution;
+}
+
+// Les lieux d'un circuit au poids du corps : dehors ou maison si possible, sinon la version maison
+// (sans matériel, elle se fait partout, même à la salle)
+function lieuxPoidsDuCorps() {
+  const l = lieuxDisponibles().filter((x) => x !== 'salle');
+  return l.length ? l : ['maison'];
 }

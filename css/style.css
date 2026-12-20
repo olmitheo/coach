@@ -416,3 +416,10 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .ligne-reference .saisie { width: 100%; min-width: 0; }
 .apercu-references ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
 .gauche-lien { padding-left: 0; justify-self: start; min-height: 32px; }
+
+/* Préférences d'entraînement */
+.preferences { display: grid; gap: 14px; }
+.preference { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.preference legend { padding: 0; margin-bottom: 6px; font-size: 15px; }
+.preference .segments label { font-size: 13px; text-align: center; padding: 0 4px; line-height: 1.2; }
+.pourquoi { margin: 0; padding: 8px 10px; border-left: 3px solid var(--bord); background: var(--fond); border-radius: 4px; font-size: 14px; line-height: 1.4; }

@@ -10,7 +10,7 @@ const COURTS = { muscu: 'Muscu', cardio: 'Cardio', padel: 'Padel', leger: 'Lége
 function libelleCourt(s) {
   if (!s) return '';
   if (s.type === 'muscu') return `${s.focus === 'haut' ? 'Haut' : 'Bas'}${s.variante ? ` ${s.variante}` : ''}`;
-  if (s.type === 'cardio') return { fractionne: 'Fract.', agilite: 'Appuis', longue: 'Long', footing: 'Footing' }[s.sorte] || 'Cardio';
+  if (s.type === 'cardio') return { fractionne: 'Fract.', agilite: 'Appuis', longue: 'Long', footing: 'Footing', velo: 'Vélo', rameur: 'Rameur', 'velo-fractionne': 'Vélo fr.', 'rameur-fractionne': 'Ram. fr.' }[s.sorte] || 'Cardio';
   return COURTS[s.type] || '';
 }
 
@@ -27,7 +27,8 @@ function htmlExercices(s) {
   const pris = new Set();
   let retires = 0;
   const lignes = s.exercices.map((e) => {
-    const v = exercicePourAffichage(e.id, pris); // vérification des exercices bloqués
+    // Vérification des exercices bloqués ; circuit : versions au poids du corps
+    const v = exercicePourAffichage(e.id, pris, s.mode === 'poids' ? lieuxPoidsDuCorps() : null);
     if (!v) { retires += 1; return ''; }
     pris.add(v.id);
     const niveau = niveauPourExercice(e.id);
@@ -40,7 +41,7 @@ function htmlExercices(s) {
     return `
       <details class="exercice">
         <summary>
-          <span class="nom">${echapper(v.nom)}${v.remplace ? `<span class="discret"> · remplace ${echapper(v.remplace)} (${raison})</span>` : ''}</span>
+          <span class="nom">${echapper(v.nom)}${v.remplace && (s.mode !== 'poids' || v.raison === 'bloque') ? `<span class="discret"> · remplace ${echapper(v.remplace)} (${raison})</span>` : ''}</span>
           <span class="discret">${prescription}</span>
           ${v.consigne ? `<span class="consigne">${echapper(v.consigne)}</span>` : ''}
         </summary>
@@ -111,6 +112,7 @@ function htmlPrevu(s, date) {
       ${s.duree ? `<span class="discret">${s.duree} min</span>` : ''}
     </div>
     ${s.intensite && s.type !== 'repos' ? `<div><span class="etiquette ${s.intensite}">${{ intense: 'Intense', modere: 'Modérée', leger: 'Légère', test: 'Test', repos: '' }[s.intensite] || ''}</span></div>` : ''}
+    ${s.pourquoi ? `<p class="pourquoi">${echapper(s.pourquoi)}</p>` : ''}
     ${s.description ? `<p class="texte">${echapper(s.description)}</p>` : ''}
     ${htmlAllure(s, ref)}
     ${s.type === 'test' ? htmlExplicationTest(s) : ''}
@@ -409,6 +411,7 @@ function ouvrirCharges(reel) {
   const feuille = document.getElementById('feuille');
   const plan = etat.plansSport && etat.plansSport[lundiDe(reel.date)];
   const prevu = plan && plan.jours[reel.date];
+  if (prevu && prevu.mode === 'poids') { alert('Pas de charge à noter : c’était un circuit au poids du corps.'); return; }
   const source = prevu && prevu.type === 'muscu' ? prevu.exercices : EXERCICES_REFERENCE.map((id) => ({ id, reps: '8' }));
   const lignes = source.map((e) => ({ e, v: exercicePourAffichage(e.id) }))
     .filter(({ e, v }) => v && v.lieu === 'salle' && v.id === e.id && ['haut', 'bas'].includes(EXERCICES[e.id].cat));
@@ -569,6 +572,11 @@ const ecranReglagesSport = {
           <h2>Niveau en course</h2>
           ${htmlChoix('niveauCourse', NIVEAUX_SPORT, r.niveauCourse)}
         </section>
+        <section>
+          <h2>Tes préférences d’entraînement</h2>
+          <p class="discret">Plus de séances de ce que tu aimes. Ce que tu aimes pas trop reste au minimum utile, en version courte.</p>
+          ${htmlPreferences(p.preferencesSport || {})}
+        </section>
         ${htmlReferences(r)}
         <section>
           <h2>Exercices que tu ne veux pas ou ne peux pas faire</h2>
@@ -603,6 +611,7 @@ const ecranReglagesSport = {
       if (!lieux.length) { document.getElementById('erreur-sport').textContent = 'Choisis au moins un lieu.'; return; }
       const lues = lireReferences(form);
       if (form.connait.value === 'oui' && lues.erreur) { document.getElementById('erreur-sport').textContent = lues.erreur; return; }
+      etat.profil.preferencesSport = lirePreferences(form);
       const ancien = etat.profil.sportReglages;
       etat.profil.sportReglages = {
         ...(ancien || {}),
@@ -741,6 +750,28 @@ function enregistrerReferences(r, v) {
   if (avant !== apres) r.referencesDate = auj;
 }
 
+
+// ----- Préférences d'entraînement (profil, et installation) -----
+function htmlPreferences(prefs) {
+  return `<div class="preferences">${Object.entries(TYPES_PREF).map(([cle, nom]) => `
+    <fieldset class="preference">
+      <legend>${nom}</legend>
+      <div class="segments">${Object.entries(NIVEAUX_PREF).map(([v, texte]) => `
+        <label><input type="radio" name="pref-${cle}" value="${v}" ${(prefs[cle] || 'ok') === v ? 'checked' : ''}>${texte}</label>`).join('')}</div>
+    </fieldset>`).join('')}</div>`;
+}
+function lirePreferences(form) {
+  return Object.fromEntries(Object.keys(TYPES_PREF).map((c) => {
+    const choisi = form.querySelector(`[name="pref-${c}"]:checked`);
+    return [c, choisi ? choisi.value : 'ok'];
+  }));
+}
+function textePreferences(prefs) {
+  const liste = (niveau) => Object.keys(TYPES_PREF).filter((c) => (prefs[c] || 'ok') === niveau).map((c) => TYPES_PREF[c].toLowerCase());
+  const aime = liste('aime'), peu = liste('pasTrop');
+  return [aime.length ? `J’aime : ${aime.join(', ')}` : '', peu.length ? `Pas trop : ${peu.join(', ')}` : ''].filter(Boolean).join(' · ') || 'Tout me va';
+}
+
 // Le bloc « Sport » du Profil
 function htmlResumeSport() {
   const r = reglagesSport();
@@ -761,6 +792,7 @@ function htmlResumeSport() {
         ${ligne('Matériel', r.lieux.map((l) => LIEUX[l].nom).join(', '))}
         ${ligne('Niveau muscu', NIVEAUX_SPORT[r.niveauMuscu].nom)}
         ${ligne('Niveau course', NIVEAUX_SPORT[r.niveauCourse].nom)}
+        ${ligne('Préférences', echapper(textePreferences(etat.profil.preferencesSport || {})))}
         ${ligne('Exercices bloqués', r.exclus.length || 'Aucun')}
         ${(() => {
           const ref = referenceSport();

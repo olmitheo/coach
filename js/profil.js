@@ -18,7 +18,7 @@ function etapesInstallation(brouillon) {
   if (OBJECTIFS[brouillon.objectif].epreuve) etapes.push('epreuve');
   etapes.push('profil', 'activite');
   if (objectifAvecPoids(brouillon)) etapes.push('poids');
-  etapes.push('seances', 'recap');
+  etapes.push('seances', 'preferences', 'recap');
   return etapes;
 }
 
@@ -183,7 +183,12 @@ function htmlInstallation() {
         <label><input type="checkbox" name="jours" value="${j.id}" ${jours.includes(j.id) ? 'checked' : ''}><span aria-hidden="true">${j.court}</span><span class="cache">${j.nom}</span></label>`).join('')}
       </div>
       <p class="texte" id="nombre-seances"></p>
-      <p class="discret">Les séances du jour arrivent dans une prochaine version : ces réponses serviront à les préparer.</p>`;
+      <p class="discret">Ces jours servent au calcul de tes besoins. Ta semaine de sport se règle ensuite dans l’onglet Sport.</p>`;
+  }
+
+  if (etape === 'preferences') {
+    titre = `<h1>Ce que tu aimes</h1><p class="discret">L’appli te proposera plus de séances de ce que tu aimes. Ce que tu aimes pas trop reste au minimum utile, en version courte, pour éviter les blessures.</p>`;
+    corps = htmlPreferences(b.preferencesSport || {});
   }
 
   if (etape === 'recap') {
@@ -301,6 +306,8 @@ function lireEtape(form) {
     if (b.poidsVise === null || b.poidsVise < 35 || b.poidsVise > 300) erreurs.push('Le poids visé doit être entre 35 et 300 kg.');
   }
 
+  if (etape === 'preferences') b.preferencesSport = lirePreferences(form);
+
   if (etape === 'seances') {
     b.jours = d.getAll('jours');
     if (!b.jours.length) erreurs.push('Choisis au moins un jour.');
@@ -402,6 +409,7 @@ function terminerInstallation() {
   // Au premier lancement, le poids de départ devient la première pesée
   if (nouveau && etat.pesees.length === 0) etat.pesees.push({ date: cleDuJour(), kg: brouillon.poids });
   majFlamme(); // premier jour de flamme
+  if (etat.profil.sportReglages) reorganiser(); // les préférences ont pu changer : la suite de la semaine est refaite
   sauver();
   installation = null;
   if (nouveau) {

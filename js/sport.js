@@ -24,6 +24,41 @@ const TYPES_REELS = {
 
 const RESSENTIS = { facile: 'Facile', correct: 'Correct', difficile: 'Difficile' };
 
+// ----- Préférences d'entraînement -----
+const TYPES_PREF = {
+  course: 'Course',
+  fractionne: 'Fractionné',
+  velo: 'Vélo',
+  rameur: 'Rameur',
+  salle: 'Muscu en salle',
+  poids: 'Muscu au poids du corps',
+  mobilite: 'Mobilité et étirements'
+};
+const NIVEAUX_PREF = { aime: 'J’aime', ok: 'Ça me va', pasTrop: 'J’aime pas trop' };
+const NOTE_PREF = { aime: 2, ok: 1, pasTrop: 0 };
+
+function preferencesSport() {
+  const p = (etat.profil && etat.profil.preferencesSport) || {};
+  return Object.fromEntries(Object.keys(TYPES_PREF).map((c) => [c, NOTE_PREF[p[c]] !== undefined ? p[c] : 'ok']));
+}
+// Muscu en salle, ou circuit au poids du corps si la salle plaît moins (ou s'il n'y en a pas)
+function modeMuscu(pref = preferencesSport()) {
+  return lieuxDisponibles().includes('salle') && NOTE_PREF[pref.salle] >= NOTE_PREF[pref.poids] ? 'salle' : 'poids';
+}
+// Le cardio facile : course, vélo ou rameur, le plus aimé (la course à égalité)
+function sportFacile(pref = preferencesSport()) {
+  const lieux = lieuxDisponibles();
+  const possibles = ['course', 'velo', 'rameur'].filter((c) => c !== 'rameur' || lieux.includes('salle'));
+  return possibles.reduce((a, c) => (NOTE_PREF[pref[c]] > NOTE_PREF[pref[a]] ? c : a), 'course');
+}
+// Le cardio intense : fractionné en course, sinon à vélo ou au rameur s'ils plaisent davantage
+function sportDur(pref = preferencesSport()) {
+  if (pref.fractionne !== 'pasTrop') return 'fractionne';
+  const lieux = lieuxDisponibles();
+  const autres = ['velo', 'rameur'].filter((c) => (c !== 'rameur' || lieux.includes('salle')) && pref[c] !== 'pasTrop');
+  return autres.sort((a, b) => NOTE_PREF[pref[b]] - NOTE_PREF[pref[a]])[0] || 'fractionne';
+}
+
 function reglagesSport() {
   const p = etat.profil;
   return p && p.sportReglages ? p.sportReglages : null;
@@ -136,7 +171,7 @@ function referenceSport() {
 function besoinTest(semaine) {
   const r = reglagesSport();
   const ref = referenceSport();
-  const salle = lieuxDisponibles().includes('salle');
+  const salle = lieuxDisponibles().includes('salle') && modeMuscu() === 'salle';
   const course = !ref.allures;
   const debutant = r.niveauMuscu === 'debutant';
   let besoin = null;
@@ -200,8 +235,8 @@ function chargeSeance(s) {
     if (zone !== 'bas') c.hautDur = true;
   }
   if (t === 'cardio') {
-    c.course = true;
-    if (s.sorte === 'fractionne' || s.sorte === 'agilite') c.jambesDur = true;
+    c.course = true; // course, vélo, rameur : les jambes ont travaillé
+    if (/fractionne|agilite/.test(s.sorte)) c.jambesDur = true;
   }
   if (t === 'fractionne') { c.course = true; c.jambesDur = true; }
   if (t === 'footing' || t === 'velo') c.course = true;
@@ -261,17 +296,45 @@ const GAINAGE = {
 };
 const MOBILITE = ['livre-ouvert', 'hanche-9090', 'chat-vache', 'mobilite-epaule', 'etirement-psoas', 'etirement-ischios', 'etirement-mollets', 'etirement-pectoraux'];
 
-function seanceMuscu(focus, variante, r, numero) {
+// Circuits au poids du corps (affichés avec les versions « maison » ou « dehors » des exercices)
+const MODELES_POIDS = {
+  haut: { A: ['pompes', 'rowing-table', 'pompes-piquees', 'dips'], B: ['developpe-incline', 'rowing-haltere', 'elevations-laterales', 'face-pull', 'curl'] },
+  bas: { A: ['squat-barre', 'fentes-marchees', 'montees-banc', 'mollets'], B: ['squat-bulgare', 'sdt-roumain', 'hip-thrust', 'fentes-laterales'] }
+};
+const TOURS_CIRCUIT = { debutant: 2, pratique: 3, habitue: 4 };
+
+// options : mode ('salle' ou 'poids'), court (séance peu aimée : 30-35 min, l'essentiel), pourquoi
+function seanceMuscu(focus, variante, r, numero, options = {}) {
   const niveau = r.niveauMuscu;
   const v = VOLUME_MUSCU[niveau];
-  const ids = MODELES_MUSCU[focus][variante][niveau];
-  const gainage = GAINAGE[niveau][numero % GAINAGE[niveau].length];
-  return {
-    type: 'muscu', focus, variante, intensite: 'intense', duree: v.duree,
-    titre: `Muscu ${focus === 'haut' ? 'haut du corps' : 'bas du corps'} ${variante} + gainage`,
-    exercices: ids.map((id) => ({ id, series: v.series, reps: v.reps, repos: v.repos }))
-      .concat(gainage.map((id) => ({ id, series: 2, reps: v.gainage, repos: 45 })))
-  };
+  const mode = options.mode || 'salle';
+  const court = !!options.court;
+  let ids = (mode === 'poids' ? MODELES_POIDS : MODELES_MUSCU)[focus][variante];
+  if (mode === 'salle') ids = ids[niveau];
+  if (court) ids = ids.slice(0, 3); // les exercices essentiels seulement
+  const gainage = GAINAGE[niveau][numero % GAINAGE[niveau].length].slice(0, court ? 1 : 2);
+  const zone = focus === 'haut' ? 'haut du corps' : 'bas du corps';
+  let s;
+  if (mode === 'poids') {
+    const tours = court ? Math.min(3, TOURS_CIRCUIT[niveau]) : TOURS_CIRCUIT[niveau];
+    s = {
+      type: 'muscu', focus, variante, mode, court, intensite: 'intense',
+      duree: court ? 30 : { debutant: 30, pratique: 40, habitue: 50 }[niveau],
+      titre: `Circuit ${zone} ${variante}${court ? ' (court)' : ''} + gainage`,
+      description: `Au poids du corps. ${tours} tours : enchaîne les exercices avec 15 s de pause, puis 2 min de repos entre les tours.`,
+      exercices: ids.map((id) => ({ id, series: tours, reps: '12–15', repos: 15 }))
+        .concat(gainage.map((id) => ({ id, series: tours, reps: '30 s', repos: 15 })))
+    };
+  } else {
+    s = {
+      type: 'muscu', focus, variante, mode, court, intensite: 'intense', duree: court ? 35 : v.duree,
+      titre: `Muscu ${zone} ${variante}${court ? ' (courte)' : ''} + gainage`,
+      exercices: ids.map((id) => ({ id, series: v.series, reps: v.reps, repos: court ? Math.min(v.repos, 90) : v.repos }))
+        .concat(gainage.map((id) => ({ id, series: 2, reps: v.gainage, repos: 45 })))
+    };
+  }
+  if (options.pourquoi) s.pourquoi = options.pourquoi;
+  return s;
 }
 
 function seanceCardio(sorte, r, semaine) {
@@ -289,6 +352,26 @@ function seanceCardio(sorte, r, semaine) {
       description: `10 min d’échauffement en trottinant, puis ${m.bloc}, puis 5 min au calme.`,
       allureTexte: 'Phases rapides : essoufflé, mais capable de tenir toutes les répétitions.',
       exercices: [{ id: 'fractionne', duree: m.duree }]
+    };
+  }
+  if (sorte === 'velo-fractionne' || sorte === 'rameur-fractionne') {
+    const velo = sorte === 'velo-fractionne';
+    return {
+      type: 'cardio', sorte, intensite: 'intense', duree: velo ? 35 : 30, titre: velo ? 'Fractionné à vélo' : 'Fractionné au rameur',
+      description: velo
+        ? '10 min d’échauffement, puis 8 × (1 min fort, 1 min facile), puis 5 min au calme.'
+        : '8 min d’échauffement, puis 6 × (2 min fort, 1 min facile), puis 5 min au calme.',
+      allureTexte: 'Phases fortes : essoufflé, mais capable de tenir toutes les répétitions.',
+      exercices: [{ id: velo ? 'velo' : 'rameur', duree: velo ? 35 : 30 }]
+    };
+  }
+  if (sorte === 'velo' || sorte === 'rameur') {
+    const velo = sorte === 'velo';
+    const duree = (velo ? { debutant: 35, pratique: 45, habitue: 60 } : { debutant: 20, pratique: 30, habitue: 40 })[niveau] + progression;
+    return {
+      type: 'cardio', sorte, intensite: 'modere', duree, titre: velo ? 'Vélo facile' : 'Rameur facile',
+      description: `${duree} min à allure facile, cadence régulière : tu peux parler en phrases complètes.`,
+      exercices: [{ id: velo ? 'velo' : 'rameur', duree }]
     };
   }
   if (sorte === 'agilite') {
@@ -312,18 +395,22 @@ function seanceCardio(sorte, r, semaine) {
   };
 }
 
-function seanceLegere(recup, numero, r) {
+function seanceLegere(recup, numero, r, pref = preferencesSport()) {
   // Une rotation des exercices de mobilité, pour varier d'une séance à l'autre
-  const ids = Array.from({ length: 5 }, (_, i) => MOBILITE[(numero * 3 + i) % MOBILITE.length]);
-  const mobilite = ids.map((id) => ({ id, series: 2, reps: EXERCICES[id].mvt === 'etirement' ? '30 s par côté' : '45 s' }));
+  const peu = pref.mobilite === 'pasTrop';
+  const nb = peu ? 3 : pref.mobilite === 'aime' ? 6 : 5;
+  const ids = Array.from({ length: nb }, (_, i) => MOBILITE[(numero * 3 + i) % MOBILITE.length]);
+  const mobilite = ids.map((id) => ({ id, series: peu ? 1 : 2, reps: EXERCICES[id].mvt === 'etirement' ? '30 s par côté' : '45 s' }));
+  const pourquoi = peu ? '10 min de mobilité gardées, l’essentiel : elles évitent les raideurs et protègent tes genoux et ton dos.' : null;
   if (recup) {
-    return { type: 'recup', intensite: 'leger', duree: 20, titre: 'Récupération', description: 'Mobilité et étirements doux, sans forcer.', exercices: mobilite };
+    return { type: 'recup', intensite: 'leger', duree: peu ? 15 : 20, titre: 'Récupération', description: 'Mobilité et étirements doux, sans forcer.', exercices: mobilite, ...(pourquoi ? { pourquoi } : {}) };
   }
   const doux = r.niveauCourse === 'debutant' ? 'Marche rapide' : 'Footing très doux';
   return {
-    type: 'leger', intensite: 'leger', duree: 35, titre: 'Séance légère',
+    type: 'leger', intensite: 'leger', duree: peu ? 30 : 35, titre: pref.mobilite === 'aime' ? 'Séance légère et mobilité' : 'Séance légère',
     description: `${doux} 20 min, puis mobilité.`,
-    exercices: [{ id: 'marche-active', duree: 20 }].concat(mobilite.slice(0, 4))
+    exercices: [{ id: 'marche-active', duree: 20 }].concat(mobilite.slice(0, peu ? 3 : nb - 1)),
+    ...(pourquoi ? { pourquoi } : {})
   };
 }
 
@@ -374,7 +461,7 @@ function elementsDe(s) {
     const zone = s.focus || s.zone || 'complet';
     return zone === 'complet' ? ['bas', 'haut'] : [zone];
   }
-  if (t === 'cardio') return [s.sorte === 'fractionne' || s.sorte === 'agilite' ? 'dur' : 'facile'];
+  if (t === 'cardio') return [/fractionne|agilite/.test(s.sorte) ? 'dur' : 'facile'];
   if (t === 'fractionne') return ['dur'];
   if (t === 'footing' || t === 'velo') return ['facile'];
   if (t === 'leger' || t === 'recup' || t === 'mobilite') return ['leger'];
@@ -442,7 +529,7 @@ function placerElements(jours, fixes, elements, avant) {
   return meilleur;
 }
 
-const VERSION_PLAN = 3; // à augmenter quand la façon de construire la semaine change
+const VERSION_PLAN = 4; // à augmenter quand la façon de construire la semaine change
 
 // Construit (ou reconstruit) la semaine à partir du jour « depuis ».
 // Les jours d'avant ne changent pas : on tient compte de ce qui y a vraiment été fait.
@@ -488,20 +575,49 @@ function planifierSemaine(lundi, depuis = lundi) {
   // (seulement pour ce qui manque dans les références)
   const besoin = faits.test ? null : besoinTest(semaine);
   if (besoin && aPlacer > 0) elements.push('test');
-  // Une séance légère pour alterner (6 séances ou plus), sauf si un lendemain de tournoi en tient lieu
-  const legeres = Math.max(0, (n >= 6 ? 1 : 0) - recupsSemaine);
-  const priorites = PRIORITES_SPORT[objectif].slice();
-  const retirer = (el, combien) => {
-    for (let k = 0; k < combien; k += 1) { const i = priorites.indexOf(el); if (i >= 0) priorites.splice(i, 1); }
+  // Les préférences : plus de ce que tu aimes, le minimum utile de ce que tu aimes moins
+  const pref = preferencesSport();
+  const mode = modeMuscu(pref);
+  const facile = sportFacile(pref);
+  const dur = sportDur(pref);
+  const note = {
+    bas: NOTE_PREF[pref[mode]], haut: NOTE_PREF[pref[mode]],
+    facile: NOTE_PREF[pref[facile]],
+    dur: NOTE_PREF[pref[dur]]
   };
-  retirer('bas', faits.bas); retirer('haut', faits.haut); retirer('dur', faits.dur); retirer('facile', faits.facile);
+  // Séances légères pour alterner (une à partir de 6 séances, une de plus si tu aimes la mobilité),
+  // sauf si un lendemain de tournoi en tient lieu
+  const legeres = Math.max(0, (n >= 6 ? 1 : 0) + (pref.mobilite === 'aime' && n >= 5 ? 1 : 0) - recupsSemaine);
+  const base = PRIORITES_SPORT[objectif].slice();
+  // Ce que tu aimes revient plus souvent
+  if (note.facile === 2) base.push('facile');
+  if (note.dur === 2) base.push('dur');
+  if (note.bas === 2) base.push('haut');
+  const retirer = (liste, el, combien) => {
+    for (let k = 0; k < combien; k += 1) { const i = liste.indexOf(el); if (i >= 0) liste.splice(i, 1); }
+  };
+  retirer(base, 'bas', faits.bas); retirer(base, 'haut', faits.haut); retirer(base, 'dur', faits.dur); retirer(base, 'facile', faits.facile);
   // Deux séances de jambes seulement avec assez de séances et sans tournoi
   // (avec un tournoi, la 2e devient un footing facile pour mieux alterner)
   const basMax = n >= 5 && tournoisSemaine === 0 ? 2 : 1;
-  let enTrop = Math.max(0, faits.bas + priorites.filter((e) => e === 'bas').length - basMax);
-  while (enTrop > 0) { priorites.splice(priorites.lastIndexOf('bas'), 1); enTrop -= 1; } // on retire la 2e, pas la 1re
+  let enTrop = Math.max(0, faits.bas + base.filter((e) => e === 'bas').length - basMax);
+  while (enTrop > 0) { base.splice(base.lastIndexOf('bas'), 1); enTrop -= 1; } // on retire la 2e, pas la 1re
   // Avec un tournoi, le padel tient lieu de séance de cardio intense : pas de fractionné en plus
-  if (tournoisSemaine >= 1) retirer('dur', 9);
+  if (tournoisSemaine >= 1) retirer(base, 'dur', 9);
+  // Le renforcement est toujours gardé : 2 séances avec du padel ou 5 séances et plus, sinon 1
+  const minMuscu = tournoisSemaine >= 1 || n >= 5 ? 2 : 1;
+  let manque = Math.max(0, minMuscu - faits.bas - faits.haut);
+  const garde = [];
+  for (const el of base.slice()) {
+    if (manque > 0 && (el === 'bas' || el === 'haut') && !(el === 'haut' && garde.includes('haut') && base.includes('bas'))) {
+      garde.push(el); base.splice(base.indexOf(el), 1); manque -= 1;
+    }
+  }
+  // Le reste par ordre de préférence (à préférence égale, l'ordre de l'objectif) ;
+  // ce que tu aimes pas trop n'est pas ajouté en plus du minimum utile
+  const reste = base.map((el, i) => ({ el, i })).filter((x) => note[x.el] > 0)
+    .sort((a, b) => note[b.el] - note[a.el] || a.i - b.i).map((x) => x.el);
+  const priorites = garde.concat(reste);
   while (elements.length < aPlacer - legeres && priorites.length) elements.push(priorites.shift());
   while (elements.length < aPlacer) elements.push('leger');
 
@@ -516,21 +632,37 @@ function planifierSemaine(lundi, depuis = lundi) {
   }
 
   // 5. Les séances, dans l'ordre de la semaine (haut A puis haut B, bas A puis bas B)
-  const compte = { haut: faits.haut, bas: faits.bas, muscu: faits.haut + faits.bas };
+  const compte = { haut: faits.haut, bas: faits.bas, muscu: faits.haut + faits.bas, facile: faits.facile };
   let numero = semaine * 7;
   jours.forEach((d) => {
     numero += 1;
     const el = fixes[d] || choix[d];
     let s;
     if (el === 'padel') s = { type: 'padel', intensite: 'intense', titre: 'Tournoi de padel', description: 'Compte comme une séance intense. Échauffe-toi 10 min avant le premier match et bois régulièrement.' };
-    else if (el === 'recup') s = seanceLegere(true, numero, r);
-    else if (el === 'leger') s = seanceLegere(false, numero, r);
+    else if (el === 'recup') s = seanceLegere(true, numero, r, pref);
+    else if (el === 'leger') s = seanceLegere(false, numero, r, pref);
     else if (el === 'test') s = seanceTest(r, besoin);
     else if (el === 'bas' || el === 'haut') {
-      s = seanceMuscu(el, compte[el] % 2 === 0 ? 'A' : 'B', r, compte.muscu + semaine);
+      const court = note[el] === 0;
+      let pourquoi = null;
+      if (court) {
+        pourquoi = tournoisSemaine
+          ? 'Séance de renforcement gardée, en version courte : elle protège tes genoux, ton dos et tes épaules, très sollicités au padel.'
+          : 'Séance de renforcement gardée, en version courte : elle protège tes genoux et ton dos.';
+      } else if (mode === 'poids' && lieuxDisponibles().includes('salle')) {
+        pourquoi = 'Circuit au poids du corps plutôt que la salle, comme tu préfères.';
+      }
+      s = seanceMuscu(el, compte[el] % 2 === 0 ? 'A' : 'B', r, compte.muscu + semaine, { mode, court, pourquoi });
       compte[el] += 1; compte.muscu += 1;
-    } else if (el === 'dur') s = seanceCardio(objectif === 'performance' ? 'agilite' : 'fractionne', r, semaine);
-    else if (el === 'facile') s = seanceCardio(['endurance', 'evenement', 'perte'].includes(objectif) ? 'longue' : 'footing', r, semaine);
+    } else if (el === 'dur') {
+      s = dur === 'fractionne' ? seanceCardio(objectif === 'performance' ? 'agilite' : 'fractionne', r, semaine) : seanceCardio(`${dur}-fractionne`, r, semaine);
+    } else if (el === 'facile') {
+      // Course : la première est un footing, la suivante une sortie longue (endurance, événement, perte de poids)
+      const nbCourses = faits.facile + elements.filter((e) => e === 'facile').length;
+      const longue = ['endurance', 'evenement', 'perte'].includes(objectif) && (nbCourses === 1 || compte.facile > faits.facile);
+      s = facile === 'course' ? seanceCardio(longue ? 'longue' : 'footing', r, semaine) : seanceCardio(facile, r, semaine);
+      compte.facile += 1;
+    }
     else s = { type: 'repos', intensite: 'repos', titre: 'Repos', description: 'Journée sans séance.' };
     s.id = `plan-${d}`;
     plan.jours[d] = s;
