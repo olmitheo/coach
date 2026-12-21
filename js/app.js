@@ -92,4 +92,4 @@ document.addEventListener('visibilitychange', () => {
   if (!enSaisie) afficher();
 });
 
-demarrerSynchro(); // sauvegarde en ligne : vérifie la connexion, envoie ce qui attend, récupère le compte
+demarrerSynchro().then(demarrerWhoop); // sauvegarde en ligne : vérifie la connexion, envoie ce qui attend, récupère le compte

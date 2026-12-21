@@ -141,7 +141,13 @@ function texteReel(r) {
   const allure = r.allure || allureDe(r.duree, r.distance);
   if (allure && (TYPES_REELS[r.type] || {}).course) morceaux.push(texteAllure(allure));
   if (r.resultats && r.resultats.distance) morceaux.push(`test : ${fmt(r.resultats.distance, 2)} km en 20 min (${texteAllure(allureDe(20, r.resultats.distance))})`);
-  return `${r.statut === 'ajoutee' ? 'Ajoutée : ' : ''}${nom}${morceaux.length ? ` · ${morceaux.join(' · ')}` : ''}`;
+  if (r.whoop) {
+    if (r.source === 'whoop' && r.statut !== 'fait' && r.type === 'autre') morceaux.unshift(nomSportWhoop(r.whoop.sport));
+    if (r.whoop.kcal) morceaux.push(`${fmt(r.whoop.kcal)} kcal`);
+    if (r.whoop.fcMoy) morceaux.push(`FC moy. ${r.whoop.fcMoy}`);
+  }
+  const debut = r.source === 'whoop' ? 'Whoop : ' : r.statut === 'ajoutee' ? 'Ajoutée : ' : '';
+  return `${debut}${nom}${morceaux.length ? ` · ${morceaux.join(' · ')}` : ''}`;
 }
 
 function htmlReels(date) {
@@ -185,6 +191,7 @@ const ecranSport = {
     const jours = joursDeLaSemaine(lundi);
     if (!jourSportChoisi || !jours.includes(jourSportChoisi)) jourSportChoisi = jours.includes(auj) ? auj : lundi;
     const d = jourSportChoisi;
+    appliquerChoixRecup(plan, d); // récupération Whoop basse : la version légère choisie
     const prevu = plan.jours[d];
     const reels = seancesDuJour(d);
     const proposition = decalageSport === 0 ? propositionNiveau() : null;
@@ -249,6 +256,7 @@ const ecranSport = {
           <div class="pastilles jours" role="group" aria-label="Jours de tournoi de padel">${tournois}</div>
         </section>
 
+        ${htmlRecuperationBasse(plan, d)}
         ${plan.allegee ? '<p class="pourquoi">Semaine allégée : tu as noté plusieurs séances « dures » la semaine dernière. Une séance de moins pour bien récupérer.</p>' : ''}
         ${douleursActives(d).map((x) => `
         <section class="carte douleur">
@@ -272,6 +280,7 @@ const ecranSport = {
     const zone = document.getElementById('ecran-sport');
     if (!zone) return;
     const auj = cleDuJour();
+    if (jourSportChoisi) brancherRecuperationBasse(planDeLaSemaine(lundiDe(jourSportChoisi)), jourSportChoisi);
 
     zone.addEventListener('change', (e) => {
       const date = e.target.dataset.tournoi;

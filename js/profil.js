@@ -446,18 +446,18 @@ function htmlResume() {
         ${ligne('Profil', `${p.sexe === 'homme' ? 'Homme' : 'Femme'}, ${p.age} ans, ${p.taille} cm`)}
         ${ligne('Travail', TRAVAILS[p.travail].nom)}
         ${ligne('Sport pratiqué', p.sport === '0' ? 'Non' : `${p.sportNom ? echapper(nomDuSport(p.sportNom, p.sportAutre)) + ', ' : ''}${SPORTS[p.sport].nom}${p.sportNom === 'Autre' && INTENSITES[p.intensite] ? `, intensité ${INTENSITES[p.intensite].nom.toLowerCase()}` : ''}`)}
-        ${ligne('Dépense (bracelet)', p.depenseBracelet ? `${fmt(p.depenseBracelet)} kcal par jour` : 'Non indiquée')}
+        ${p.depenseWhoop ? ligne('Dépense (Whoop)', `${fmt(p.depenseWhoop.kcal)} kcal par jour`) : ligne('Dépense (bracelet)', p.depenseBracelet ? `${fmt(p.depenseBracelet)} kcal par jour` : 'Non indiquée')}
         ${objectifAvecPoids(p) ? ligne('Poids visé', `${fmt(p.poidsVise, 1)} kg, rythme ${RYTHMES[p.rythme].nom.toLowerCase()}`) : ''}
         ${ligne('Séances', jours.length ? `${jours.length} par semaine : ${jours.join(', ')}` : 'À choisir')}
       </div>
       <button class="bouton secondaire" type="button" id="modifier-reponses">Modifier mes réponses</button>
     </section>
 
-    ${p.depenseAjustee ? `
+    ${p.depenseAjustee && planDuJour().source === 'ajustement' ? `
     <section>
       <h2>Ajustement</h2>
       <p class="texte">Depuis le ${dateCourte(p.depenseAjustee.date)}, ta dépense est fixée à ${fmt(p.depenseAjustee.kcal)} kcal par jour, d’après tes repas notés et l’évolution de ton poids.</p>
-      <button class="bouton secondaire" type="button" id="annuler-ajustement">Revenir ${p.depenseBracelet ? 'à mon bracelet' : 'à la formule'}</button>
+      <button class="bouton secondaire" type="button" id="annuler-ajustement">Revenir ${p.depenseWhoop ? 'à la dépense Whoop' : p.depenseBracelet ? 'à mon bracelet' : 'à la formule'}</button>
     </section>` : ''}
 
     <section>
@@ -467,6 +467,7 @@ function htmlResume() {
 
     ${htmlResumeSport()}
     ${htmlCompte()}
+    ${htmlWhoop()}
 
     <section>
       <h2>Données</h2>
@@ -484,6 +485,7 @@ function brancherResume() {
   });
 
   brancherCompte();
+  brancherWhoop();
 
   const annuler = document.getElementById('annuler-ajustement');
   if (annuler) annuler.addEventListener('click', () => {
@@ -538,7 +540,7 @@ function htmlPlan(profil, poids, recap = false) {
     </div>
     <div class="liste">
       ${ligne('Métabolisme de base', `${fmt(plan.base)} kcal`)}
-      ${ligne(plan.source === 'bracelet' ? 'Dépense (bracelet)' : plan.source === 'ajustement' ? 'Dépense ajustée' : 'Dépense estimée', `${fmt(plan.depense)} kcal`)}
+      ${ligne(plan.source === 'bracelet' ? 'Dépense (bracelet)' : plan.source === 'whoop' ? 'Dépense (Whoop)' : plan.source === 'ajustement' ? 'Dépense ajustée' : 'Dépense estimée', `${fmt(plan.depense)} kcal`)}
       ${ligne('Rythme estimé', rythme)}
       ${plan.dateFin ? ligne('Objectif atteint vers', dateCourte(plan.dateFin) + ' ' + plan.dateFin.slice(0, 4)) : ''}
     </div>
@@ -568,6 +570,10 @@ function htmlDetailCalcul(profil, plan) {
   let depense;
   if (plan.source === 'formule') {
     depense = `<div class="rubrique-calcul">1. Dépense de la journée : formule</div>${formule}`;
+  } else if (plan.source === 'whoop') {
+    depense = `<div class="rubrique-calcul">1. Dépense de la journée : mesurée par ton Whoop</div>
+      ${etape(`Moyenne de tes ${profil.depenseWhoop.jours} dernières journées complètes`, 'utilisée à la place de la formule', k(plan.depense))}
+      <p class="discret">Pour comparer, la formule donnerait ${k(plan.depenseFormule)}.</p>`;
   } else if (plan.source === 'bracelet') {
     depense = `<div class="rubrique-calcul">1. Dépense de la journée : ton bracelet</div>
       ${etape('Dépense moyenne indiquée', 'utilisée à la place de la formule', k(plan.depense))}
@@ -575,7 +581,7 @@ function htmlDetailCalcul(profil, plan) {
   } else {
     depense = `<div class="rubrique-calcul">1. Dépense de la journée : ajustée selon tes résultats</div>
       ${etape(`Ajustement accepté le ${dateCourte(profil.depenseAjustee.date)}`, 'calculé à partir de tes repas notés et de ton poids moyen', k(plan.depense))}
-      <p class="discret">Pour comparer, ${profil.depenseBracelet ? `ton bracelet indique ${k(profil.depenseBracelet)}` : `la formule donnerait ${k(plan.depenseFormule)}`}.</p>`;
+      <p class="discret">Pour comparer, ${profil.depenseWhoop ? `ton Whoop mesure ${k(profil.depenseWhoop.kcal)}` : profil.depenseBracelet ? `ton bracelet indique ${k(profil.depenseBracelet)}` : `la formule donnerait ${k(plan.depenseFormule)}`}.</p>`;
   }
 
   // 2. Le déficit (ou surplus) choisi

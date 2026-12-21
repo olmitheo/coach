@@ -142,11 +142,15 @@ function calculerPlan(profil, poids) {
   const facteur = Math.min(1.9, facteurTravail + ajoutSport);
   const depenseFormule = base * facteur;
 
-  // La dépense utilisée : l'ajustement accepté, sinon le bracelet, sinon la formule
+  // La dépense utilisée : l'ajustement accepté, sinon Whoop (mesurée), sinon le bracelet, sinon la formule.
+  // Un ajustement accepté avant la connexion de Whoop ne compte plus : la mesure Whoop le remplace.
   let source = 'formule';
   let depense = depenseFormule;
   if (profil.depenseBracelet) { source = 'bracelet'; depense = profil.depenseBracelet; }
-  if (profil.depenseAjustee) { source = 'ajustement'; depense = profil.depenseAjustee.kcal; }
+  if (profil.depenseWhoop) { source = 'whoop'; depense = profil.depenseWhoop.kcal; }
+  if (profil.depenseAjustee && (!profil.depenseWhoop || profil.depenseAjustee.date >= profil.depenseWhoop.depuis)) {
+    source = 'ajustement'; depense = profil.depenseAjustee.kcal;
+  }
 
   // 3. Calories visées selon l'objectif et le rythme (déficit fixe, jamais sous le minimum)
   const minimum = MINIMUM_KCAL[profil.sexe];

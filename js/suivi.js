@@ -52,6 +52,7 @@ const ecranSuivi = {
 
         ${htmlFlamme()}
 
+        ${htmlSommeilRecuperation()}
         ${htmlRecords()}
 
         <section>

@@ -449,3 +449,12 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .records { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 16px; }
 .carte.douleur { border-left: 3px solid var(--depasse); }
 .formulaire-reel .case { border-bottom: 0; }
+
+/* Whoop */
+.carte.recup-basse { border-left: 3px solid var(--depasse); display: grid; gap: 10px; }
+.chiffres-whoop { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 12px; margin-bottom: 6px; }
+.chiffres-whoop div { display: grid; gap: 2px; }
+.chiffres-whoop b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.recup-haute { color: #1F9D55; }
+.recup-moyenne { color: #C98A00; }
+.recup-basse:not(.carte) { color: var(--depasse); }
