@@ -22,11 +22,12 @@ const RAPPELS = [
   { id: 'dejeuner', nom: 'Déjeuner', detail: 'si aucun déjeuner n’est noté', heure: '14:00' },
   { id: 'diner', nom: 'Dîner', detail: 'si aucun dîner n’est noté', heure: '21:30' },
   { id: 'seance', nom: 'Séance', detail: 'si la séance du jour n’est pas notée (rien les jours de repos ni en pause)', heure: '18:00' },
-  { id: 'pesee', nom: 'Pesée', detail: 'le matin, les jours où tu te pèses d’habitude', heure: '08:00' },
+  { id: 'pesee', nom: 'Pesée', detail: 'le matin, les jours cochés ci-dessous', heure: '08:00' },
   { id: 'bilan', nom: 'Bilan de la semaine', detail: 'le dimanche', heure: '20:00' },
   { id: 'felicitations', nom: 'Félicitations', detail: 'palier atteint, objectif atteint, record battu' }
 ];
 const TYPES_RAPPEL = ['dejeuner', 'diner', 'seance', 'pesee', 'bilan'];
+const JOURS_PESEE_DEFAUT = ['lun', 'jeu', 'sam'];
 
 let pushIci = null;      // ce téléphone est-il abonné ? (null = pas encore vérifié)
 let messageNotif = '';   // le dernier message affiché dans le Profil
@@ -41,7 +42,7 @@ function reglagesNotif() {
     const reg = (n.rappels && n.rappels[r.id]) || {};
     rappels[r.id] = { on: reg.on !== false, heure: reg.heure || r.heure };
   });
-  return { active: !!n.active, rappels };
+  return { active: !!n.active, rappels, joursPesee: n.joursPesee || JOURS_PESEE_DEFAUT.slice() };
 }
 function changerReglagesNotif(modif) {
   const n = reglagesNotif();
@@ -156,16 +157,6 @@ async function envoyerNotificationTest() {
 // ============================================================
 // Les règles : quels rappels pour les 7 prochains jours ?
 // ============================================================
-// Les jours de la semaine où tu te pèses d'habitude : au moins 2 pesées ce jour-là sur les 4 dernières semaines
-function joursPeseeHabituels() {
-  const auj = cleDuJour();
-  const debut = ajouterJours(auj, -28);
-  const compte = [0, 0, 0, 0, 0, 0, 0];
-  new Set((etat.pesees || []).map((p) => p.date).filter((d) => d >= debut && d < auj))
-    .forEach((d) => { compte[jourSemaine(d)] += 1; });
-  return compte.map((n, i) => (n >= 2 ? i : -1)).filter((i) => i >= 0);
-}
-
 function dateLocale(jour, heure) {
   const [a, m, j] = jour.split('-').map(Number);
   const [h, mi] = heure.split(':').map(Number);
@@ -173,11 +164,10 @@ function dateLocale(jour, heure) {
 }
 
 function rappelsAPrevoir() {
-  const reg = reglagesNotif().rappels;
+  const { rappels: reg, joursPesee } = reglagesNotif();
   const auj = cleDuJour();
   const maintenant = Date.now();
   const fuseau = fuseauDuTelephone();
-  const habituels = joursPeseeHabituels();
   const liste = [];
   const ajouter = (type, jour, titre, texte, lien) => {
     const quand = dateLocale(jour, reg[type].heure);
@@ -197,7 +187,7 @@ function rappelsAPrevoir() {
       const s = plan && plan.jours && plan.jours[d];
       if (s && s.type !== 'repos' && !s.pause) ajouter('seance', d, 'Séance du jour', `Ta séance de ce soir : ${s.titre}.`, '#sport');
     }
-    if (reg.pesee.on && habituels.includes(jourSemaine(d)) && !(etat.pesees || []).some((p) => p.date === d)) {
+    if (reg.pesee.on && joursPesee.includes(JOURS[jourSemaine(d)].id) && !(etat.pesees || []).some((p) => p.date === d)) {
       ajouter('pesee', d, 'Pesée', 'Pense à te peser.', '#aujourdhui');
     }
     if (reg.bilan.on && jourSemaine(d) === 6 && etat.bilanVu !== d) ajouter('bilan', d, 'Bilan', 'Ton bilan de la semaine est prêt.', '#bilan');
@@ -259,14 +249,17 @@ function htmlNotificationsProfil() {
         <button class="bouton secondaire" type="button" id="desactiver-notif">Désactiver ici</button>
       </div>`;
   }
-  const habituels = joursPeseeHabituels().map((i) => JOURS[i].nom.slice(0, 3).toLowerCase());
   const lignes = RAPPELS.map((r) => `
     <div class="ligne-rappel">
       <label class="case"><input type="checkbox" data-rappel="${r.id}" ${reg.rappels[r.id].on ? 'checked' : ''}>
-        <span><b>${r.nom}</b><br><span class="discret">${r.detail}${r.id === 'pesee' ? (habituels.length ? ` : ${habituels.join(', ')}` : ' (pas encore de jours habituels : il faut 2 pesées le même jour de la semaine sur 4 semaines)') : ''}</span></span>
+        <span><b>${r.nom}</b><br><span class="discret">${r.detail}</span></span>
       </label>
       ${r.heure ? `<input class="saisie heure" type="time" data-heure="${r.id}" value="${reg.rappels[r.id].heure}" min="${HEURE_MIN_NOTIF}" max="${HEURE_MAX_NOTIF}" step="300" aria-label="Heure du rappel ${r.nom}">` : ''}
-    </div>`).join('');
+    </div>
+    ${r.id === 'pesee' ? `<fieldset class="jours-pesee"><legend class="cache">Mes jours de pesée</legend>
+      <div class="pastilles jours">${JOURS.map((j) => `
+        <label><input type="checkbox" data-jour-pesee="${j.id}" ${reg.joursPesee.includes(j.id) ? 'checked' : ''}><span aria-hidden="true">${j.court}</span><span class="cache">${j.nom}</span></label>`).join('')}</div>
+    </fieldset>` : ''}`).join('');
   return `
     <section id="section-notifications">
       <h2>Notifications</h2>
@@ -293,6 +286,11 @@ function brancherNotificationsProfil() {
   if (d) d.addEventListener('click', relancer(desactiverSurCeTelephone));
   document.querySelectorAll('[data-rappel]').forEach((c) => c.addEventListener('change', () => {
     changerReglagesNotif((n) => { n.rappels[c.dataset.rappel].on = c.checked; });
+    sauver();
+  }));
+  document.querySelectorAll('[data-jour-pesee]').forEach((c) => c.addEventListener('change', () => {
+    const jours = [...document.querySelectorAll('[data-jour-pesee]:checked')].map((x) => x.dataset.jourPesee);
+    changerReglagesNotif((n) => { n.joursPesee = jours; });
     sauver();
   }));
   document.querySelectorAll('[data-heure]').forEach((h) => h.addEventListener('change', () => {

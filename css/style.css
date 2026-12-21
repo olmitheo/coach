@@ -480,3 +480,4 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .ligne-rappel { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ligne-rappel .case { flex: 1; align-items: flex-start; }
 .ligne-rappel .heure { width: 6.5em; flex: none; }
+.jours-pesee { border: 0; margin: -4px 0 0; padding: 0; }
