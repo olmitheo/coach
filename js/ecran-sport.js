@@ -25,11 +25,13 @@ function niveauPourExercice(id) {
 function htmlExercices(s) {
   if (!s.exercices || !s.exercices.length) return '';
   const pris = new Set();
-  let retires = 0;
+  let retires = 0, douloureux = 0;
+  const date = String(s.id || '').replace('plan-', '');
   const lignes = s.exercices.map((e) => {
     // Vérification des exercices bloqués ; circuit : versions au poids du corps
     const v = exercicePourAffichage(e.id, pris, s.mode === 'poids' ? lieuxPoidsDuCorps() : null);
     if (!v) { retires += 1; return ''; }
+    if (/^\d{4}-/.test(date) && exerciceDouloureux(e.id, date)) { douloureux += 1; pris.add(v.id); return ''; }
     pris.add(v.id);
     const niveau = niveauPourExercice(e.id);
     const c = chargeAffichee(e, v, s);
@@ -55,7 +57,7 @@ function htmlExercices(s) {
         </div>
       </details>`;
   }).join('');
-  return `<div class="liste-exercices">${lignes}</div>${retires ? `<p class="discret">${retires} exercice${retires > 1 ? 's' : ''} retiré${retires > 1 ? 's' : ''} : bloqué${retires > 1 ? 's' : ''} et sans remplaçant possible.</p>` : ''}`;
+  return `<div class="liste-exercices">${lignes}</div>${douloureux ? `<p class="discret">${douloureux} exercice${douloureux > 1 ? 's' : ''} retiré${douloureux > 1 ? 's' : ''} à cause de la douleur notée.</p>` : ''}${retires ? `<p class="discret">${retires} exercice${retires > 1 ? 's' : ''} retiré${retires > 1 ? 's' : ''} : bloqué${retires > 1 ? 's' : ''} et sans remplaçant possible.</p>` : ''}`;
 }
 
 // Les explications de la séance test
@@ -115,6 +117,13 @@ function htmlPrevu(s, date) {
     ${s.intensite && s.type !== 'repos' ? `<div><span class="etiquette ${s.intensite}">${{ intense: 'Intense', modere: 'Modérée', leger: 'Légère', test: 'Test', repos: '' }[s.intensite] || ''}</span></div>` : ''}
     ${s.pourquoi ? `<p class="pourquoi">${echapper(s.pourquoi)}</p>` : ''}
     ${s.nouveaute ? `<p class="discret">${echapper(s.nouveaute)}</p>` : ''}
+    ${s.progres ? `<p class="discret">${echapper(s.progres)}</p>` : ''}
+    ${(() => {
+      const d = courseDeconseillee(date);
+      if (d && s.type === 'cardio' && /footing|longue|fractionne|agilite/.test(s.sorte)) return `<p class="pourquoi">Douleur ${ZONES_DOULEUR[d.zone].texte} notée : pas de course tant que ça fait mal. Remplace par de la mobilité douce ou du repos.</p>`;
+      if (d && s.type === 'padel') return '<p class="pourquoi">Tu as noté une douleur : ne joue pas si elle est encore là.</p>';
+      return '';
+    })()}
     ${s.description ? `<p class="texte">${echapper(s.description)}</p>` : ''}
     ${htmlAllure(s, ref)}
     ${s.type === 'test' ? htmlExplicationTest(s) : ''}
@@ -144,6 +153,10 @@ function htmlReels(date) {
         <span class="${r.statut === 'pas-faite' ? 'discret' : 'fort'}">${echapper(texteReel(r))}</span>
         <button class="lien" type="button" data-action="annuler-reel">Annuler</button>
       </div>
+      ${r.series ? `<div class="discret">${Object.values(r.series).flat().filter((x) => x.fait).length} série(s) cochée(s)</div>` : ''}
+      ${r.repsTenues !== undefined ? `<div class="discret">${r.repsTenues ? 'Toutes les répétitions tenues' : 'Pas toutes les répétitions tenues'}</div>` : ''}
+      ${r.douleur ? `<div class="discret">Douleur : ${echapper((ZONES_DOULEUR[r.douleur.zone] || {}).nom || '')}${r.douleur.levee ? ' (passée)' : ''}</div>` : ''}
+      ${(r.records || []).map((x) => `<div class="record">Record : ${echapper(x)}</div>`).join('')}
       ${r.charges ? `<div class="discret">${Object.entries(r.charges).map(([id, c]) => `${echapper((EXERCICES[id] || {}).nom || id)} ${fmt(c.kg, c.kg % 1 ? 1 : 0)} kg × ${c.reps}`).join(' · ')}</div>` : ''}
       ${seanceRealisee(r) && r.type === 'muscu' ? `<button class="lien gauche-lien" type="button" data-action="charges">${r.charges ? 'Modifier mes charges' : 'Noter mes charges'}</button>` : ''}
       ${seanceRealisee(r) ? `
@@ -195,13 +208,18 @@ const ecranSport = {
 
     const passe = d <= auj;
     const dejaNote = reels.some((x) => x.statut !== 'ajoutee');
+    const enCours = prevu && prevu.type === 'muscu' && brouillonSeance(prevu);
+    const estCourse = prevu && prevu.type === 'cardio' && prevu.sorte !== 'agilite';
     const actions = prevu && prevu.type !== 'repos' && passe && !dejaNote ? `
       <div class="actions-seance">
-        <button class="bouton" type="button" data-action="fait">Fait comme prévu</button>
+        ${prevu.type === 'muscu' ? `<button class="bouton" type="button" data-action="commencer">${enCours ? 'Reprendre la séance' : 'Commencer'}</button>` : ''}
+        ${estCourse ? '<button class="bouton" type="button" data-action="course">Noter ma séance</button>' : ''}
+        ${prevu.type !== 'muscu' && !estCourse ? '<button class="bouton" type="button" data-action="fait">Fait comme prévu</button>' : ''}
         <div class="deux-boutons">
-          <button class="bouton secondaire" type="button" data-action="autre">J’ai fait autre chose</button>
+          ${prevu.type === 'muscu' || estCourse ? '<button class="bouton secondaire" type="button" data-action="fait">Fait comme prévu</button>' : '<button class="bouton secondaire" type="button" data-action="autre">J’ai fait autre chose</button>'}
           <button class="bouton secondaire" type="button" data-action="pas-faite">Pas faite</button>
         </div>
+        ${prevu.type === 'muscu' || estCourse ? '<button class="lien" type="button" data-action="autre">J’ai fait autre chose</button>' : ''}
       </div>` : (prevu && !passe && prevu.type !== 'repos' ? `<p class="discret">À faire ${d === ajouterJours(auj, 1) ? 'demain' : `le ${dateLongue(d).toLowerCase()}`}.</p>` : '');
 
     return `
@@ -230,6 +248,13 @@ const ecranSport = {
           <div class="titre-ligne"><h2>Tournois de padel</h2><span class="discret">touche les jours</span></div>
           <div class="pastilles jours" role="group" aria-label="Jours de tournoi de padel">${tournois}</div>
         </section>
+
+        ${plan.allegee ? '<p class="pourquoi">Semaine allégée : tu as noté plusieurs séances « dures » la semaine dernière. Une séance de moins pour bien récupérer.</p>' : ''}
+        ${douleursActives(d).map((x) => `
+        <section class="carte douleur">
+          <p class="texte"><b>Douleur ${ZONES_DOULEUR[x.zone].texte}</b>, notée le ${dateCourte(x.date)} : les exercices qui sollicitent cette zone sont retirés jusqu’au ${dateCourte(ajouterJours(x.date, JOURS_DOULEUR))}, et les charges n’augmentent pas. Ne t’entraîne pas sur une douleur. Si elle dure plus de quelques jours, consulte un médecin ou un kiné.</p>
+          <button class="lien gauche-lien" type="button" data-action="douleur-passee" data-seance="${x.seanceId}">La douleur est passée</button>
+        </section>`).join('')}
 
         <section class="carte seance-du-jour">
           <div class="discret">${dateLongue(d)}${d === auj ? ' · aujourd’hui' : ''}</div>
@@ -272,7 +297,8 @@ const ecranSport = {
       if (b.dataset.ressenti) {
         const r = etat.seances.find((x) => x.id === reelId);
         r.ressenti = r.ressenti === b.dataset.ressenti ? null : b.dataset.ressenti;
-        if (r.ressenti === 'facile' && r.type === 'muscu') progresserCharges(r); // c'était facile : on monte un peu
+        // L'adaptation des séances suivantes se recalcule avec ce ressenti
+        reorganiser(lundiDe(d));
         sauver();
         afficher();
         return;
@@ -280,7 +306,19 @@ const ecranSport = {
       switch (b.dataset.action) {
         case 'fait':
           if (prevu.type === 'test') return ouvrirResultatsTest(prevu, d);
-          return noterSeance({ date: d, statut: 'fait', type: prevu.type, focus: prevu.focus, sorte: prevu.sorte, duree: prevu.duree, planId: prevu.id });
+          return ouvrirFinSimple(d, prevu);
+        case 'commencer':
+          return ouvrirSeanceEnCours(d, prevu);
+        case 'course':
+          return ouvrirCourse(d, prevu);
+        case 'douleur-passee': {
+          const s = etat.seances.find((x) => x.id === b.dataset.seance);
+          if (s && s.douleur) s.douleur.levee = auj;
+          reorganiser(lundiDe(d));
+          sauver();
+          afficher();
+          return;
+        }
         case 'pas-faite':
           return noterSeance({ date: d, statut: 'pas-faite', type: prevu.type, planId: prevu.id });
         case 'autre':

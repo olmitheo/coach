@@ -52,6 +52,8 @@ const ecranSuivi = {
 
         ${htmlFlamme()}
 
+        ${htmlRecords()}
+
         <section>
           <h2>Ajouter une pesée</h2>
           <form class="ajout-pesee" id="form-pesee" novalidate>

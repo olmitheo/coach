@@ -16,13 +16,14 @@ const TYPES_REELS = {
   footing: { nom: 'Footing', course: true },
   fractionne: { nom: 'Fractionné', course: true },
   velo: { nom: 'Vélo' },
+  rameur: { nom: 'Rameur' },
   muscu: { nom: 'Muscu' },
   padel: { nom: 'Padel' },
   mobilite: { nom: 'Mobilité, étirements' },
   autre: { nom: 'Autre' }
 };
 
-const RESSENTIS = { facile: 'Facile', correct: 'Correct', difficile: 'Difficile' };
+const RESSENTIS = { facile: 'Facile', correct: 'Normal', difficile: 'Dur' }; // clés gardées pour l'historique
 
 // ----- Préférences d'entraînement -----
 const TYPES_PREF = {
@@ -131,7 +132,18 @@ function referencesSport() {
   return r ? r.references : { course: {}, muscu: {} };
 }
 
+// Les références, avec l'adaptation : les allures s'ajustent selon tes ressentis
 function referenceSport() {
+  const ref = referenceSportBrute();
+  if (ref.allures) {
+    const a = adaptation().course;
+    ref.allures = { ...ref.allures, facile: ref.allures.facile + a.facile, seuil: ref.allures.seuil + a.fractionne, fractionne: ref.allures.fractionne + a.fractionne };
+    ref.ajustements = a;
+  }
+  return ref;
+}
+
+function referenceSportBrute() {
   const refs = referencesSport();
   const c = refs.course || {};
   const tests = (etat.seances || []).filter((s) => s.type === 'test' && s.resultats && seanceRealisee(s))
@@ -159,7 +171,7 @@ function referenceSport() {
   });
 
   return {
-    allures, e1rm,
+    allures, e1rm, datesE1rm: dates,
     testFait: tests.length > 0,
     dernierTest: tests.length ? tests[tests.length - 1].date : null,
     apprentissageFait: tests.some((t) => t.variante === 'apprentissage' || t.resultats.chargesApprentissage),
@@ -209,18 +221,6 @@ function majReferencesDepuis(seance) {
   });
 }
 
-// Séance de muscu notée « facile » : les charges de ses exercices montent de 2,5 %
-function progresserCharges(seance) {
-  const plan = etat.plansSport && etat.plansSport[lundiDe(seance.date)];
-  const prevu = plan && plan.jours[seance.date];
-  if (!prevu || prevu.type !== 'muscu' || seance.progression) return;
-  const ref = referenceSport();
-  const refs = referencesSport();
-  (prevu.exercices || []).forEach((e) => {
-    if (ref.e1rm[e.id]) refs.muscu[e.id] = { rm: ref.e1rm[e.id] * 1.025, date: seance.date, source: 'progression' };
-  });
-  seance.progression = true;
-}
 
 // ----- La charge d'une séance (pour respecter les 48 h entre deux séances dures du même groupe) -----
 // jambesDur / hautDur : séance intense pour ce groupe ; course : on a couru (jambes à ménager le lendemain)
@@ -314,6 +314,16 @@ function seanceMuscu(focus, variante, r, numero, options = {}) {
   // Corps entier : les 2 premiers exercices du bas, puis les 2 premiers du haut
   let ids = focus === 'complet' ? liste('bas').slice(0, 2).concat(liste('haut').slice(0, 2)) : liste(focus);
   if (court && focus !== 'complet') ids = ids.slice(0, 3); // les exercices essentiels seulement
+  // Circuit : un exercice devenu facile passe à sa variante plus dure (si elle n'est pas déjà dans la séance)
+  const adaptPoids = mode === 'poids' ? adaptation().poids : {};
+  const plusDur = [];
+  if (mode === 'poids') {
+    ids = ids.map((id) => {
+      const cible = adaptPoids[id] && adaptPoids[id].remplace;
+      if (cible && !ids.includes(cible)) { plusDur.push(`${nomExercice(cible)} à la place de ${nomExercice(id)}`); return cible; }
+      return id;
+    });
+  }
   const autreVariante = variante === 'A' ? 'B' : 'A';
   const autre = focus === 'complet' ? [] : (mode === 'salle' ? modeles[focus][autreVariante][niveau] : modeles[focus][autreVariante]);
   const bloc = Math.floor((options.semaine || 0) / 4);
@@ -331,7 +341,10 @@ function seanceMuscu(focus, variante, r, numero, options = {}) {
       duree: court ? 30 : { debutant: 30, pratique: 40, habitue: 50 }[niveau],
       titre: `Circuit ${zone} ${variante}${court ? ' (court)' : ''} + gainage`,
       description: `Au poids du corps. ${tours} tours : enchaîne les exercices avec 15 s de pause, puis 2 min de repos entre les tours.`,
-      exercices: ids.map((id) => ({ id, series: tours, reps: '12–15', repos: 15 }))
+      exercices: ids.map((id) => {
+        const b = (adaptPoids[id] && adaptPoids[id].bonus) || 0; // +2 répétitions à chaque réussite
+        return { id, series: tours, reps: `${12 + b}–${15 + b}`, repos: 15 };
+      })
         .concat(gainage.map((id) => ({ id, series: tours, reps: '30 s', repos: 15 })))
     };
   } else {
@@ -343,6 +356,7 @@ function seanceMuscu(focus, variante, r, numero, options = {}) {
     };
   }
   if (options.pourquoi) s.pourquoi = options.pourquoi;
+  if (plusDur.length) s.progres = `Tu as progressé : ${plusDur.join(', ')}.`;
   if (changement) { s.nouveaute = `Nouveau pour 4 semaines : ${changement.texte}.`; s.remplacements = changement.remplacements; }
   return s;
 }
@@ -594,7 +608,7 @@ function placerElements(jours, fixes, elements, avant, options = {}) {
   return meilleur;
 }
 
-const VERSION_PLAN = 7; // à augmenter quand la façon de construire la semaine change
+const VERSION_PLAN = 8; // à augmenter quand la façon de construire la semaine change
 
 // Construit (ou reconstruit) la semaine à partir du jour « depuis ».
 // Les jours d'avant ne changent pas : on tient compte de ce qui y a vraiment été fait.
@@ -606,7 +620,10 @@ function planifierSemaine(lundi, depuis = lundi) {
   const semaineJours = joursDeLaSemaine(lundi);
   const debut = depuis < lundi ? lundi : depuis;
   const semaine = semaineDepuisDebut(lundi);
-  const n = Math.max(1, Math.min(7, r.seances));
+  // Beaucoup de séances « dures » la semaine d'avant : une séance de moins cette semaine
+  const allegee = semaineAAlleger(lundi);
+  const n = Math.max(1, Math.min(7, r.seances) - (allegee && r.seances > 2 ? 1 : 0));
+  plan.allegee = allegee;
   const objectif = PRIORITES_SPORT[etat.profil.objectif] ? etat.profil.objectif : 'autre';
 
   // 1. Ce qui est déjà fait cette semaine (avant « debut ») : le réel s'il est noté, sinon le prévu
@@ -789,12 +806,12 @@ function planDeLaSemaine(lundi) {
 // ----- Charge de travail : pour faire les répétitions prévues en gardant 2 en réserve -----
 function chargeConseillee(idBase, reps, version) {
   if (!version || version.lieu !== 'salle' || version.id !== idBase) return null;
-  const rm = referenceSport().e1rm[idBase];
-  const cible = parseInt(reps, 10);
-  if (!rm || !cible) return null;
-  const kg = rm / (1 + (cible + 2) / 30);
-  const pas = kg < 20 ? 1 : 2.5; // petits haltères de 1 en 1, barres de 2,5 en 2,5
-  return Math.max(pas, Math.round(kg / pas) * pas);
+  // La charge adaptée après tes dernières séances, si elle est plus récente que ta référence
+  const adapte = adaptation().charges[idBase];
+  const ref = referenceSportBrute();
+  const dateRef = ref.datesE1rm[idBase];
+  if (adapte && (!dateRef || adapte.date >= dateRef)) return adapte.kg;
+  return kgDepuisE1rm(ref, idBase, reps);
 }
 
 // La charge d'un exercice tout juste arrivé, sans référence : environ 80 % de celle de
