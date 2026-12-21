@@ -5,6 +5,30 @@
 
 // L'écran Sport est dans ecran-sport.js
 
+// ----- La version de l'appli -----
+// À chaque nouvelle version : ce numéro, celui de version.json et les « ?v= » de index.html changent ensemble.
+const VERSION_APPLI = 21;
+const VERIFIER_VERSION_MIN = 5; // on regarde au plus toutes les 5 minutes s'il y a une nouvelle version
+let derniereVerification = 0;
+
+async function verifierVersion() {
+  if (Date.now() - derniereVerification < VERIFIER_VERSION_MIN * 60000) return;
+  derniereVerification = Date.now();
+  try {
+    const r = await fetch(`version.json?t=${Date.now()}`, { cache: 'no-store' });
+    if (!r.ok) return;
+    const { version } = await r.json();
+    if (Number(version) > VERSION_APPLI) document.getElementById('bandeau-maj').hidden = false;
+  } catch (e) { /* hors ligne : on réessaiera */ }
+}
+// « Mettre à jour » : on force le téléchargement de la nouvelle page, puis on recharge l'appli
+document.getElementById('mettre-a-jour').addEventListener('click', async (ev) => {
+  ev.target.disabled = true;
+  ev.target.textContent = 'Mise à jour…';
+  try { await fetch(`index.html?t=${Date.now()}`, { cache: 'reload' }); await fetch('index.html', { cache: 'reload' }); } catch (e) { /* on recharge quand même */ }
+  location.reload();
+});
+
 const ECRANS = {
   aujourdhui: ecranAujourdhui,
   repas: ecranRepas,
@@ -92,4 +116,6 @@ document.addEventListener('visibilitychange', () => {
   if (!enSaisie) afficher();
 });
 
+verifierVersion(); // une nouvelle version est-elle en ligne ? (aussi au retour dans l'appli)
+document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') verifierVersion(); });
 demarrerSynchro().then(demarrerWhoop); // sauvegarde en ligne : vérifie la connexion, envoie ce qui attend, récupère le compte

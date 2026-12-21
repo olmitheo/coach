@@ -475,7 +475,9 @@ function htmlResume() {
       <p class="discret">${synchro.compte ? 'Tes données sont sur ce téléphone et dans ton compte en ligne.' : 'Tes données restent sur ce téléphone, dans ce navigateur.'}</p>
       <button class="bouton secondaire" type="button" id="recommencer">Recommencer l'installation</button>
       <p class="discret">Efface ton profil, tes repas, tes pesées, tes favoris et tes plats${synchro.compte ? ', sur ce téléphone et dans ton compte' : ''}, puis repose les questions depuis le début.</p>
-    </section>`;
+    </section>
+
+    <p class="discret version-appli">Version ${VERSION_APPLI}</p>`;
 }
 
 function brancherResume() {

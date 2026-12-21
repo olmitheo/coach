@@ -467,3 +467,10 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .palier { font-size: 15px; margin-top: 6px; }
 .seance-aujourdhui { display: grid; gap: 8px; }
 .seance-aujourdhui .texte { margin: 0; }
+
+/* Version de l'appli et bandeau de mise à jour */
+.version-appli { text-align: center; margin: 8px 0 0; }
+.bandeau-maj { position: sticky; top: 0; z-index: 20; display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: var(--carte); border-bottom: 1px solid var(--ligne); font-size: 15px; }
+.bandeau-maj[hidden] { display: none; }
+.bandeau-maj .bouton { width: auto; min-height: 40px; padding: 0 16px; }
