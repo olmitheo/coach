@@ -46,3 +46,7 @@ drop policy if exists "whoop_donnees : lire les siennes" on public.whoop_donnees
 create policy "whoop_donnees : lire les siennes" on public.whoop_donnees
   for select to authenticated using ((select auth.uid()) = user_id);
 create index if not exists whoop_donnees_jour on public.whoop_donnees (user_id, jour);
+
+-- 4. Les droits du rôle serveur (service_role), utilisé seulement par les Edge Functions.
+--    Dans ce projet, les nouvelles tables ne lui donnent aucun droit automatiquement.
+grant select, insert, update, delete on public.whoop_connexions, public.whoop_etats, public.whoop_donnees to service_role;

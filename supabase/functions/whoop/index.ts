@@ -145,9 +145,13 @@ Deno.serve(async (req) => {
   try { corps = await req.json(); } catch (_e) { /* corps vide */ }
 
   try {
-    const { data: connexion } = await db.from('whoop_connexions')
+    const { data: connexion, error: erreurBase } = await db.from('whoop_connexions')
       .select('user_id, access_token, refresh_token, expire_le, connecte_le, derniere_synchro')
       .eq('user_id', user.id).maybeSingle();
+    if (erreurBase) {
+      console.error('whoop : lecture whoop_connexions', erreurBase.code);
+      return repondre({ erreur: 'base pas prête', code: erreurBase.code }, 500);
+    }
 
     switch (corps.action) {
       case 'statut':
@@ -159,7 +163,10 @@ Deno.serve(async (req) => {
         const etat = nouvelEtat();
         await db.from('whoop_etats').delete().eq('user_id', user.id);
         const { error } = await db.from('whoop_etats').insert({ etat, user_id: user.id, retour });
-        if (error) return repondre({ erreur: 'base pas prête' }, 500);
+        if (error) {
+          console.error('whoop : écriture whoop_etats', error.code);
+          return repondre({ erreur: 'base pas prête', code: error.code }, 500);
+        }
         const url = new URL(WHOOP_AUTH);
         url.searchParams.set('client_id', WHOOP_CLIENT_ID);
         url.searchParams.set('redirect_uri', REDIRECT_URI);

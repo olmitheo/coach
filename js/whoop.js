@@ -36,6 +36,7 @@ async function appelerWhoop(action, extra = {}) {
     try { detail = await error.context.json(); } catch (e) { /* pas de détail */ }
     const err = new Error((detail && detail.erreur) || 'Whoop ne répond pas pour le moment.');
     err.base = detail && detail.erreur === 'base pas prête';
+    err.code = detail && detail.code;
     throw err;
   }
   return data;
@@ -81,7 +82,7 @@ async function synchroniserWhoop(forcer = false) {
     if (appliquerWhoop()) sauver();
     rafraichirApresWhoop();
   } catch (e) {
-    messageWhoop = { texte: e.base ? 'La base n’est pas prête : lance d’abord le script whoop.sql dans Supabase.' : e.message, erreur: true };
+    messageWhoop = { texte: e.base ? `La base n’est pas prête : lance le script whoop.sql dans Supabase${e.code ? ` (code ${e.code})` : ''}.` : e.message, erreur: true };
     rafraichirApresWhoop();
   } finally {
     whoopOccupe = false;
@@ -315,7 +316,7 @@ function brancherWhoop() {
       const { url } = await appelerWhoop('connecter', { retour: location.origin + location.pathname });
       location.href = url; // la page d'autorisation de Whoop
     } catch (e) {
-      messageWhoop = { texte: e.base ? 'La base n’est pas prête : lance d’abord le script whoop.sql dans Supabase.' : e.message, erreur: true };
+      messageWhoop = { texte: e.base ? `La base n’est pas prête : lance le script whoop.sql dans Supabase${e.code ? ` (code ${e.code})` : ''}.` : e.message, erreur: true };
       afficher();
     }
   });
