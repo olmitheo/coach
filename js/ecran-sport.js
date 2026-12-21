@@ -9,7 +9,7 @@ const COURTS = { muscu: 'Muscu', cardio: 'Cardio', padel: 'Padel', leger: 'Lége
 
 function libelleCourt(s) {
   if (!s) return '';
-  if (s.type === 'muscu') return `${s.focus === 'haut' ? 'Haut' : 'Bas'}${s.variante ? ` ${s.variante}` : ''}`;
+  if (s.type === 'muscu') return s.focus === 'complet' ? 'Corps' : `${s.focus === 'haut' ? 'Haut' : 'Bas'}${s.variante ? ` ${s.variante}` : ''}`;
   if (s.type === 'cardio') return { fractionne: 'Fract.', agilite: 'Appuis', longue: 'Long', footing: 'Footing', velo: 'Vélo', rameur: 'Rameur', 'velo-fractionne': 'Vélo fr.', 'rameur-fractionne': 'Ram. fr.' }[s.sorte] || 'Cardio';
   return COURTS[s.type] || '';
 }
@@ -90,7 +90,7 @@ function htmlExplicationTest(s) {
 // L'allure de la séance, calculée à partir des références (« Footing à 5:45 / km »)
 function htmlAllure(s, ref) {
   const type = s.allureType || (s.type === 'cardio' ? { fractionne: 'fractionne', footing: 'facile', longue: 'facile' }[s.sorte] : null)
-    || (s.type === 'leger' ? 'tres-doux' : null);
+    || (s.type === 'leger' && !s.veilleTournoi ? 'tres-doux' : null);
   if (!type) return '';
   const a = ref.allures;
   if (!a) {
