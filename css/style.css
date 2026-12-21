@@ -484,3 +484,5 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 
 /* Ce qu'on remarque */
 .liens-perso { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 10px; line-height: 1.45; }
+.detail-liens summary { cursor: pointer; color: var(--accent); font-size: 15px; padding: 6px 0; }
+.detail-liens ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 10px; font-size: 14px; line-height: 1.45; }

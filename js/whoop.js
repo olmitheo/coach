@@ -91,15 +91,22 @@ async function synchroniserWhoop(forcer = false) {
 }
 // L'historique Whoop des 6 derniers mois, demandé une seule fois (il reste ensuite dans le compte)
 const JOURS_HISTORIQUE_WHOOP = 180;
+let historiqueEnCours = false;
 async function importerHistoriqueWhoop() {
-  if (!etat.profil || etat.profil.whoopHistorique) return;
+  if (!etat.profil || etat.profil.whoopHistorique || historiqueEnCours) return;
+  historiqueEnCours = true;
+  try { await demanderHistoriqueWhoop(); } finally { historiqueEnCours = false; }
+}
+async function demanderHistoriqueWhoop() {
   try {
     const r = await appelerWhoop('historique', { jours: JOURS_HISTORIQUE_WHOOP });
     if (!r.connecte) return;
     etat.profil.whoopHistorique = cleDuJour();
     sauver();
     majLiens(true); // de nouvelles données : on recalcule les liens tout de suite
-  } catch (e) { /* on réessaiera à la prochaine synchro */ }
+  } catch (e) {
+    messageWhoop = { texte: 'L’historique Whoop (6 mois) n’a pas pu être récupéré : nouvel essai à la prochaine ouverture.', erreur: true };
+  }
 }
 function rafraichirApresWhoop() {
   const enSaisie = document.getElementById('feuille').open || document.activeElement?.matches('input, select, textarea');
@@ -401,5 +408,7 @@ function demarrerWhoop() {
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') synchroniserWhoop(); });
   return synchroniserWhoop(retour === 'connecte').then(() => {
     if (retour === 'connecte' && cacheWhoop.connecte) { messageWhoop = { texte: 'Whoop connecté. Tes données sont à jour.' }; rafraichirApresWhoop(); }
+    // L'historique, même si la synchro a été sautée (faite il y a moins de 15 min)
+    if (cacheWhoop.connecte) return importerHistoriqueWhoop();
   });
 }
