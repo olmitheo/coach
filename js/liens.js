@@ -51,6 +51,7 @@ function duree(minutes) {
 // ============================================================
 // L'heure locale du coucher (avec le décalage horaire enregistré par Whoop)
 function heureLocale(iso, decalage) {
+  if (decalage === 'Z') return new Date(iso).getUTCHours(); // « Z » = heure universelle
   const m = /^([+-])(\d{2}):?(\d{2})$/.exec(decalage || '');
   if (!m) return new Date(iso).getHours();
   const minutes = (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3]));
