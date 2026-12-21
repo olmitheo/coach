@@ -267,12 +267,12 @@ const MODELES_MUSCU = {
     A: {
       debutant: ['chest-press', 'tirage-vertical', 'elevations-laterales', 'extension-triceps'],
       pratique: ['developpe-couche', 'tirage-vertical', 'elevations-laterales', 'extension-triceps'],
-      habitue: ['developpe-couche', 'tractions', 'elevations-laterales', 'dips']
+      habitue: ['developpe-couche', 'tractions', 'rowing-machine', 'dips', 'elevations-laterales']
     },
     B: {
       debutant: ['rowing-machine', 'developpe-militaire', 'face-pull', 'curl'],
-      pratique: ['rowing-haltere', 'developpe-incline', 'developpe-militaire', 'face-pull', 'curl'],
-      habitue: ['rowing-haltere', 'developpe-incline', 'developpe-militaire', 'face-pull', 'curl']
+      pratique: ['rowing-haltere', 'developpe-incline', 'face-pull', 'developpe-militaire', 'curl'],
+      habitue: ['rowing-haltere', 'developpe-incline', 'face-pull', 'developpe-militaire', 'curl']
     }
   },
   bas: {
@@ -298,7 +298,7 @@ const MOBILITE = ['livre-ouvert', 'hanche-9090', 'chat-vache', 'mobilite-epaule'
 
 // Circuits au poids du corps (affichés avec les versions « maison » ou « dehors » des exercices)
 const MODELES_POIDS = {
-  haut: { A: ['pompes', 'rowing-table', 'pompes-piquees', 'dips'], B: ['developpe-incline', 'rowing-haltere', 'elevations-laterales', 'face-pull', 'curl'] },
+  haut: { A: ['pompes', 'rowing-table', 'superman', 'pompes-piquees'], B: ['developpe-incline', 'rowing-haltere', 'elevations-laterales', 'face-pull', 'curl'] },
   bas: { A: ['squat-barre', 'fentes-marchees', 'montees-banc', 'mollets'], B: ['squat-bulgare', 'sdt-roumain', 'hip-thrust', 'fentes-laterales'] }
 };
 const TOURS_CIRCUIT = { debutant: 2, pratique: 3, habitue: 4 };
@@ -343,9 +343,15 @@ function seanceMuscu(focus, variante, r, numero, options = {}) {
     };
   }
   if (options.pourquoi) s.pourquoi = options.pourquoi;
-  if (changement) s.nouveaute = `Nouveau pour 4 semaines : ${changement.texte}.`;
+  if (changement) { s.nouveaute = `Nouveau pour 4 semaines : ${changement.texte}.`; s.remplacements = changement.remplacements; }
   return s;
 }
+
+// Haut du corps : au moins autant de tirages que de poussées (les épaules, surtout avec le padel).
+// Les listes sont rangées pour que la version courte (3 premiers exercices) le respecte aussi.
+function estPoussee(id) { const e = EXERCICES[id]; return e.mvt === 'pousser' || (e.mvt === 'epaules' && id !== 'elevations-laterales'); }
+function estTirage(id) { return EXERCICES[id].mvt === 'tirer'; }
+function equilibreHaut(ids) { return ids.filter(estTirage).length >= ids.filter(estPoussee).length; }
 
 // Toutes les 4 semaines, 2 exercices de la séance changent, pour varier :
 // même type de mouvement, adaptés au niveau et au lieu, pas déjà dans l'autre version (A ou B).
@@ -360,18 +366,21 @@ function exerciceDuBloc(ids, bloc, niveau, mode, autres = [], decalage = 0) {
   const nomDe = (id) => { const v = versionPourLieux(id, lieux); return v ? v.nom : null; };
   const liste = ids.slice();
   const changes = [];
+  const remplacements = {}; // nouvel exercice -> celui qu'il remplace (pour estimer sa charge)
   const positions = [...new Set([(bloc - 1) % ids.length, (bloc + 1) % ids.length])];
   for (const i of positions) {
     const noms = new Set(liste.concat(autres).map(nomDe));
     const ancien = EXERCICES[liste[i]];
     const choix = EXERCICES_LISTE.filter((e) => e.cat === ancien.cat && e.mvt === ancien.mvt && e.niveau <= NIVEAU_MAX[niveau]
-      && faisable(e) && !liste.includes(e.id) && !autres.includes(e.id) && !bloques.has(e.id) && nomDe(e.id) && !noms.has(nomDe(e.id)));
+      && faisable(e) && !liste.includes(e.id)
+      && (ancien.cat !== 'haut' || equilibreHaut(liste.map((x, j) => (j === i ? e.id : x)))) && !autres.includes(e.id) && !bloques.has(e.id) && nomDe(e.id) && !noms.has(nomDe(e.id)));
     if (!choix.length) continue;
     const nouveau = choix[(Math.floor((bloc - 1) / ids.length) + decalage) % choix.length]; // A et B ne prennent pas le même
     changes.push(`${nomDe(nouveau.id)} à la place de ${nomDe(ancien.id)}`);
+    remplacements[nouveau.id] = ancien.id;
     liste[i] = nouveau.id;
   }
-  return changes.length ? { ids: liste, texte: changes.join(', ') } : null;
+  return changes.length ? { ids: liste, texte: changes.join(', '), remplacements } : null;
 }
 
 function seanceCardio(sorte, r, semaine) {
@@ -585,7 +594,7 @@ function placerElements(jours, fixes, elements, avant, options = {}) {
   return meilleur;
 }
 
-const VERSION_PLAN = 6; // à augmenter quand la façon de construire la semaine change
+const VERSION_PLAN = 7; // à augmenter quand la façon de construire la semaine change
 
 // Construit (ou reconstruit) la semaine à partir du jour « depuis ».
 // Les jours d'avant ne changent pas : on tient compte de ce qui y a vraiment été fait.
@@ -786,6 +795,31 @@ function chargeConseillee(idBase, reps, version) {
   const kg = rm / (1 + (cible + 2) / 30);
   const pas = kg < 20 ? 1 : 2.5; // petits haltères de 1 en 1, barres de 2,5 en 2,5
   return Math.max(pas, Math.round(kg / pas) * pas);
+}
+
+// La charge d'un exercice tout juste arrivé, sans référence : environ 80 % de celle de
+// l'exercice qu'il remplace, arrondie au 2,5 kg inférieur (barre <-> haltères : par haltère).
+// Elle est remplacée par la vraie dès que tu notes tes charges.
+function chargeEstimee(e, v, s) {
+  const ancien = s && s.remplacements && s.remplacements[e.id];
+  if (!ancien || !v || v.lieu !== 'salle' || v.id !== e.id) return null;
+  if (['dips', 'tractions'].includes(e.id)) return null; // au poids du corps : pas de charge à estimer
+  const vAncien = versionPourLieux(ancien, ['salle']);
+  const c = chargeConseillee(ancien, e.reps, vAncien);
+  if (!c) return null;
+  // Haltères : dans le nom (« Développé incliné haltères ») ou dans l'exécution (squat gobelet : un haltère)
+  const halteres = (x) => /halt[eè]re/i.test(`${x.nom} ${x.execution || ''}`);
+  let kg = c * 0.8;
+  if (halteres(vAncien) && !halteres(v)) kg *= 2;
+  if (!halteres(vAncien) && halteres(v)) kg /= 2;
+  return Math.max(2.5, Math.floor(kg / 2.5) * 2.5);
+}
+// La charge à afficher : la vraie si elle existe, sinon l'estimation
+function chargeAffichee(e, v, s) {
+  const vraie = chargeConseillee(e.id, e.reps, v);
+  if (vraie) return { kg: vraie, estimee: false };
+  const est = chargeEstimee(e, v, s);
+  return est ? { kg: est, estimee: true } : null;
 }
 
 // ----- Passer au niveau supérieur -----

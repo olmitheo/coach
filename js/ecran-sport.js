@@ -32,10 +32,11 @@ function htmlExercices(s) {
     if (!v) { retires += 1; return ''; }
     pris.add(v.id);
     const niveau = niveauPourExercice(e.id);
-    const charge = chargeConseillee(e.id, e.reps, v);
+    const c = chargeAffichee(e, v, s);
+    const charge = c && c.kg;
     const parHaltere = charge && /halt[eè]re/i.test(v.nom) ? ' par haltère' : '';
     const prescription = e.series
-      ? `${e.series} × ${e.reps}${charge ? ` à ${fmt(charge, charge % 1 ? 1 : 0)} kg${parHaltere}` : ''}${e.repos ? ` · repos ${e.repos >= 120 ? `${e.repos / 60} min` : `${e.repos} s`}` : ''}`
+      ? `${e.series} × ${e.reps}${charge ? ` à ${fmt(charge, charge % 1 ? 1 : 0)} kg${parHaltere}${c.estimee ? ' (charge estimée)' : ''}` : ''}${e.repos ? ` · repos ${e.repos >= 120 ? `${e.repos / 60} min` : `${e.repos} s`}` : ''}`
       : (e.duree ? `${e.duree} min` : '');
     const raison = v.raison === 'bloque' ? 'exercice bloqué' : 'selon ton matériel';
     return `
@@ -428,7 +429,8 @@ function ouvrirCharges(reel) {
     </div>
     <form class="feuille-corps formulaire-reel" id="form-charges" novalidate>
       ${lignes.map(({ e, v }) => {
-        const calc = chargeConseillee(e.id, e.reps, v);
+        const ca = chargeAffichee(e, v, prevu);
+        const calc = ca && ca.kg;
         const kg = deja[e.id] ? deja[e.id].kg : calc;
         const reps = deja[e.id] ? deja[e.id].reps : parseInt(e.reps, 10);
         return `<div class="ligne-reference">
