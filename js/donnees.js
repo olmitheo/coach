@@ -40,6 +40,7 @@ let etat = chargerEtat();
 function sauver() {
   localStorage.setItem(CLE_STOCKAGE, JSON.stringify(etat)); // la copie du téléphone, toujours à jour
   planifierSynchro(); // puis l'envoi dans le compte en ligne (si connecté)
+  if (typeof planifierNotifications === 'function') planifierNotifications(); // les rappels à jour
 }
 
 // ----- Les repas de la journée -----

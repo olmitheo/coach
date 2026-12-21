@@ -474,3 +474,9 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
   padding: calc(10px + env(safe-area-inset-top)) 16px 10px; background: var(--carte); border-bottom: 1px solid var(--ligne); font-size: 15px; }
 .bandeau-maj[hidden] { display: none; }
 .bandeau-maj .bouton { width: auto; min-height: 40px; padding: 0 16px; }
+
+/* Notifications : la liste des rappels du Profil */
+.rappels { display: grid; gap: 10px; margin: 8px 0; }
+.ligne-rappel { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ligne-rappel .case { flex: 1; align-items: flex-start; }
+.ligne-rappel .heure { width: 6.5em; flex: none; }

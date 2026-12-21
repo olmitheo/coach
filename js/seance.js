@@ -244,7 +244,10 @@ function enregistrerSeance(donnees) {
     if (Object.keys(charges).length) seance.charges = charges;
   }
   const records = nouveauxRecords(seance);
-  if (records.length) seance.records = records;
+  if (records.length) {
+    seance.records = records;
+    notifierEvenement(`record-${seance.id}`, records.length > 1 ? 'Nouveaux records !' : 'Nouveau record !', records.join(' · '), '#suivi');
+  }
   etat.seances.push(seance);
   majReferencesDepuis(seance);
   reorganiser(lundiDe(seance.date));

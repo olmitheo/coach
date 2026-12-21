@@ -467,6 +467,7 @@ function htmlResume() {
 
     ${htmlResumeSport()}
     ${htmlPauseProfil()}
+    ${htmlNotificationsProfil()}
     ${htmlCompte()}
     ${htmlWhoop()}
 
@@ -490,6 +491,7 @@ function brancherResume() {
   brancherCompte();
   brancherWhoop();
   brancherPauseProfil();
+  brancherNotificationsProfil();
 
   const annuler = document.getElementById('annuler-ajustement');
   if (annuler) annuler.addEventListener('click', () => {

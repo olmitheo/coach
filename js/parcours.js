@@ -113,11 +113,17 @@ function majParcours() {
     while (atteints < pc.paliers.length && moyenne <= pc.paliers[atteints] + 0.001) atteints += 1;
     if (atteints > pc.palierAtteint) {
       pc.palierAtteint = atteints;
-      if (atteints < pc.paliers.length) pc.felicitation = { palier: atteints, date: auj, poids: Math.round(moyenne * 10) / 10 };
+      if (atteints < pc.paliers.length) {
+        pc.felicitation = { palier: atteints, date: auj, poids: Math.round(moyenne * 10) / 10 };
+        notifierEvenement(`palier-${pc.debut}-${atteints}`, `Palier ${atteints} atteint !`,
+          `Ton poids moyen sur 7 jours est passé à ${fmt(pc.felicitation.poids, 1)} kg. Bravo !`, '#aujourdhui');
+      }
       change = true;
     }
     if (!pc.atteint && moyenne <= p.poidsVise + 0.001) {
       pc.atteint = { date: auj, poids: Math.round(moyenne * 10) / 10 };
+      notifierEvenement(`objectif-${pc.debut}`, 'Objectif atteint !',
+        `Ton poids moyen sur 7 jours est à ${fmt(pc.atteint.poids, 1)} kg. Bravo, ouvre l’appli pour choisir la suite.`, '#aujourdhui');
       pc.felicitation = null;
       change = true;
     }
