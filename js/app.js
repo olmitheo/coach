@@ -7,7 +7,7 @@
 
 // ----- La version de l'appli -----
 // À chaque nouvelle version : ce numéro, celui de version.json et les « ?v= » de index.html changent ensemble.
-const VERSION_APPLI = 23;
+const VERSION_APPLI = 24;
 const VERIFIER_VERSION_MIN = 5; // on regarde au plus toutes les 5 minutes s'il y a une nouvelle version
 let derniereVerification = 0;
 
@@ -121,8 +121,9 @@ document.addEventListener('visibilitychange', () => {
   if (document.visibilityState !== 'visible') return;
   verifierVersion();
   programmerNotifications(); // un nouveau jour, un autre fuseau : les rappels suivent
+  majLiens(); // un nouveau dimanche : les liens se recalculent
 });
 enregistrerServiceWorker(); // pour recevoir les notifications
 const synchroLancee = demarrerSynchro();
-synchroLancee.then(demarrerWhoop);
+synchroLancee.then(demarrerWhoop).catch(() => {}).then(() => majLiens()); // « Ce qu'on remarque » : le dimanche
 synchroLancee.then(() => demarrerNotifications()); // sauvegarde en ligne : vérifie la connexion, envoie ce qui attend, récupère le compte

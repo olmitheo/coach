@@ -29,6 +29,9 @@ function jourLocal(iso: string, decalage?: string): string {
   const minutes = m ? (m[1] === '-' ? -1 : 1) * (Number(m[2]) * 60 + Number(m[3])) : 0;
   return new Date(Date.parse(iso) + minutes * 60000).toISOString().slice(0, 10);
 }
+// Le jour du « matin » d'un cycle Whoop : un cycle commence à l'endormissement (souvent avant minuit),
+// sa récupération et sa dépense appartiennent à la journée qui suit. Midi après le début = le bon jour.
+const jourDuMatin = (iso: string, decalage?: string) => jourLocal(new Date(Date.parse(iso) + 12 * 3600000).toISOString(), decalage);
 const kcal = (kj?: number) => (typeof kj === 'number' ? Math.round(kj / 4.184) : null);
 
 // ----- Les jetons : renouvelés s'ils expirent bientôt -----
@@ -51,13 +54,14 @@ async function jetonValide(db: Db, c: Connexion, forcer = false): Promise<string
 }
 
 // ----- Lire une collection Whoop, page par page -----
-async function lireCollection(db: Db, c: Connexion, chemin: string, debut: string) {
+async function lireCollection(db: Db, c: Connexion, chemin: string, debut: string, fin?: string) {
   const resultats: Record<string, unknown>[] = [];
   let suivant: string | null = null;
-  for (let page = 0; page < 20; page++) {
+  for (let page = 0; page < 40; page++) {
     const url = new URL(`${WHOOP_API}${chemin}`);
     url.searchParams.set('limit', '25');
     url.searchParams.set('start', debut);
+    if (fin) url.searchParams.set('end', fin);
     if (suivant) url.searchParams.set('nextToken', suivant);
     let r = await fetch(url, { headers: { Authorization: `Bearer ${await jetonValide(db, c)}` } });
     if (r.status === 401) {
@@ -83,19 +87,31 @@ async function synchroniser(db: Db, c: Connexion) {
   const depuisMs = c.derniere_synchro
     ? Math.max(Date.parse(c.derniere_synchro) - JOURS_RECOUVREMENT * 86400000, Date.now() - JOURS_HISTORIQUE * 86400000)
     : Date.now() - JOURS_HISTORIQUE * 86400000;
-  const debut = new Date(depuisMs).toISOString();
+  const compte = await importer(db, c, new Date(depuisMs).toISOString());
+  const maintenant = new Date().toISOString();
+  await db.from('whoop_connexions').update({ derniere_synchro: maintenant }).eq('user_id', c.user_id);
+  return { ...compte, derniereSynchro: maintenant };
+}
 
-  const cycles: R[] = await lireCollection(db, c, '/v2/cycle', debut);
-  const recuperations: R[] = await lireCollection(db, c, '/v2/recovery', debut);
-  const sommeils: R[] = await lireCollection(db, c, '/v2/activity/sleep', debut);
-  const seances: R[] = await lireCollection(db, c, '/v2/activity/workout', debut);
+// L'historique : les mois d'avant la connexion (une seule fois, demandé par l'appli)
+const JOURS_HISTORIQUE_MAX = 365;
+async function historique(db: Db, c: Connexion, jours: number) {
+  const n = Math.max(30, Math.min(JOURS_HISTORIQUE_MAX, Math.round(jours) || 180));
+  return await importer(db, c, new Date(Date.now() - n * 86400000).toISOString(), new Date().toISOString());
+}
 
-  const jourDuCycle = new Map(cycles.map((x) => [String(x.id), jourLocal(x.start, x.timezone_offset)]));
+async function importer(db: Db, c: Connexion, debut: string, fin?: string) {
+  const cycles: R[] = await lireCollection(db, c, '/v2/cycle', debut, fin);
+  const recuperations: R[] = await lireCollection(db, c, '/v2/recovery', debut, fin);
+  const sommeils: R[] = await lireCollection(db, c, '/v2/activity/sleep', debut, fin);
+  const seances: R[] = await lireCollection(db, c, '/v2/activity/workout', debut, fin);
+
+  const jourDuCycle = new Map(cycles.map((x) => [String(x.id), jourDuMatin(x.start, x.timezone_offset)]));
   const lignes: Record<string, unknown>[] = [];
   const ajouter = (type: string, id: unknown, jour: string, donnees: Record<string, unknown>) =>
     lignes.push({ user_id: c.user_id, type, whoop_id: String(id), jour, donnees, maj_le: new Date().toISOString() });
 
-  cycles.forEach((x) => ajouter('cycle', x.id, jourLocal(x.start, x.timezone_offset), {
+  cycles.forEach((x) => ajouter('cycle', x.id, jourDuMatin(x.start, x.timezone_offset), {
     debut: x.start, fin: x.end ?? null, etat: x.score_state,
     kcal: kcal(x.score?.kilojoule), effort: x.score?.strain ?? null
   }));
@@ -108,7 +124,7 @@ async function synchroniser(db: Db, c: Connexion) {
     const s = x.score?.stage_summary || {};
     const dort = (s.total_light_sleep_time_milli || 0) + (s.total_slow_wave_sleep_time_milli || 0) + (s.total_rem_sleep_time_milli || 0);
     ajouter('sommeil', x.id, jourLocal(x.end, x.timezone_offset), {
-      debut: x.start, fin: x.end, sieste: !!x.nap, etat: x.score_state,
+      debut: x.start, fin: x.end, decalage: x.timezone_offset ?? null, sieste: !!x.nap, etat: x.score_state,
       minutes: Math.round(dort / 60000), performance: x.score?.sleep_performance_percentage ?? null,
       efficacite: x.score?.sleep_efficiency_percentage ?? null
     });
@@ -125,9 +141,7 @@ async function synchroniser(db: Db, c: Connexion) {
     const { error } = await db.from('whoop_donnees').upsert(lignes.slice(i, i + 200));
     if (error) throw new Error(`enregistrement impossible (${error.code})`);
   }
-  const maintenant = new Date().toISOString();
-  await db.from('whoop_connexions').update({ derniere_synchro: maintenant }).eq('user_id', c.user_id);
-  return { seances: seances.length, sommeils: sommeils.length, recuperations: recuperations.length, cycles: cycles.length, derniereSynchro: maintenant };
+  return { seances: seances.length, sommeils: sommeils.length, recuperations: recuperations.length, cycles: cycles.length };
 }
 
 Deno.serve(async (req) => {
@@ -141,7 +155,7 @@ Deno.serve(async (req) => {
   const user = qui?.user;
   if (!user) return repondre({ erreur: 'non connecté' }, 401);
 
-  let corps: { action?: string; retour?: string } = {};
+  let corps: { action?: string; retour?: string; jours?: number } = {};
   try { corps = await req.json(); } catch (_e) { /* corps vide */ }
 
   try {
@@ -188,6 +202,11 @@ Deno.serve(async (req) => {
           }
           throw e;
         }
+      }
+
+      case 'historique': {
+        if (!connexion) return repondre({ connecte: false });
+        return repondre({ connecte: true, ...(await historique(db, connexion as Connexion, corps.jours || 180)) });
       }
 
       case 'deconnecter': {

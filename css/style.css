@@ -481,3 +481,6 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .ligne-rappel .case { flex: 1; align-items: flex-start; }
 .ligne-rappel .heure { width: 6.5em; flex: none; }
 .jours-pesee { border: 0; margin: -4px 0 0; padding: 0; }
+
+/* Ce qu'on remarque */
+.liens-perso { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 10px; line-height: 1.45; }

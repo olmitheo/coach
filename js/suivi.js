@@ -53,6 +53,7 @@ const ecranSuivi = {
         ${htmlFlamme()}
 
         ${htmlSommeilRecuperation()}
+        ${htmlLiensPersonnels()}
         ${htmlRecords()}
 
         <section>

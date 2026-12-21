@@ -81,12 +81,25 @@ async function synchroniserWhoop(forcer = false) {
     ecrireCacheWhoop();
     if (appliquerWhoop()) sauver();
     rafraichirApresWhoop();
+    importerHistoriqueWhoop(); // une seule fois : les 6 mois d'avant (pour « Ce qu'on remarque »)
   } catch (e) {
     messageWhoop = { texte: e.base ? `La base n’est pas prête : lance le script whoop.sql dans Supabase${e.code ? ` (code ${e.code})` : ''}.` : e.message, erreur: true };
     rafraichirApresWhoop();
   } finally {
     whoopOccupe = false;
   }
+}
+// L'historique Whoop des 6 derniers mois, demandé une seule fois (il reste ensuite dans le compte)
+const JOURS_HISTORIQUE_WHOOP = 180;
+async function importerHistoriqueWhoop() {
+  if (!etat.profil || etat.profil.whoopHistorique) return;
+  try {
+    const r = await appelerWhoop('historique', { jours: JOURS_HISTORIQUE_WHOOP });
+    if (!r.connecte) return;
+    etat.profil.whoopHistorique = cleDuJour();
+    sauver();
+    majLiens(true); // de nouvelles données : on recalcule les liens tout de suite
+  } catch (e) { /* on réessaiera à la prochaine synchro */ }
 }
 function rafraichirApresWhoop() {
   const enSaisie = document.getElementById('feuille').open || document.activeElement?.matches('input, select, textarea');
@@ -385,8 +398,8 @@ function demarrerWhoop() {
     if (retour === 'connecte') { cacheWhoop.connecte = true; ecrireCacheWhoop(); }
     afficher();
   }
-  synchroniserWhoop(retour === 'connecte').then(() => {
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') synchroniserWhoop(); });
+  return synchroniserWhoop(retour === 'connecte').then(() => {
     if (retour === 'connecte' && cacheWhoop.connecte) { messageWhoop = { texte: 'Whoop connecté. Tes données sont à jour.' }; rafraichirApresWhoop(); }
   });
-  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') synchroniserWhoop(); });
 }
