@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Coach : politique de confidentialité</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo:wght@400;500;600&display=swap">
+<style>
+  :root { color-scheme: light dark; --texte: #1C1C1E; --discret: #6B6B70; --fond: #FFFFFF; --ligne: #E5E5EA; --accent: #B5460B; }
+  @media (prefers-color-scheme: dark) { :root { --texte: #F2F2F4; --discret: #A1A1A8; --fond: #111113; --ligne: #2C2C30; --accent: #FF8B4D; } }
+  body { margin: 0; background: var(--fond); color: var(--texte); font: 16px/1.55 Archivo, system-ui, -apple-system, sans-serif; }
+  main { max-width: 680px; margin: 0 auto; padding: 32px 20px calc(48px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 28px; line-height: 1.2; font-weight: 600; margin: 0 0 6px; }
+  h2 { font-size: 19px; font-weight: 600; margin: 32px 0 8px; padding-top: 20px; border-top: 1px solid var(--ligne); }
+  p, li { margin: 0 0 10px; }
+  ul { padding-left: 20px; margin: 0 0 10px; }
+  .discret { color: var(--discret); font-size: 14px; }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>Politique de confidentialité</h1>
+  <p class="discret">Coach, application personnelle de suivi du sport et de la nutrition · mise à jour le 20 décembre 2026</p>
+
+  <h2>En bref</h2>
+  <p>Coach est une application personnelle. Les données servent uniquement à te proposer tes séances et tes objectifs. Elles ne sont ni vendues, ni louées, ni partagées avec qui que ce soit, et ne servent à aucune publicité.</p>
+
+  <h2>Les données utilisées</h2>
+  <ul>
+    <li><b>Ce que tu saisis</b> : profil (âge, taille, poids, objectif), repas, pesées, séances de sport, ressentis, charges et douleurs notées.</li>
+    <li><b>Ce qui vient de Whoop, si tu connectes ton compte</b> : séances d’entraînement (sport, durée, calories, fréquence cardiaque), sommeil, récupération et dépense de calories sur la journée. L’application ne fait que lire ces données ; elle n’écrit rien dans ton compte Whoop.</li>
+  </ul>
+
+  <h2>À quoi elles servent</h2>
+  <ul>
+    <li>Remplir automatiquement les séances réellement faites et réorganiser la suite de la semaine.</li>
+    <li>Proposer une séance plus légère quand ta récupération est basse.</li>
+    <li>Calculer ton objectif de calories à partir de ta dépense réelle.</li>
+    <li>Afficher ton sommeil et ta récupération dans l’écran Suivi.</li>
+  </ul>
+
+  <h2>Où elles sont gardées</h2>
+  <p>Les données sont enregistrées sur ton téléphone et, si tu as un compte, dans une base de données Supabase. Chaque compte ne peut lire et modifier que ses propres données.</p>
+  <p>Les clés de connexion à Whoop sont gardées uniquement côté serveur, dans une table que l’application elle-même ne peut pas lire. Elles ne sont jamais affichées ni écrites dans les journaux techniques.</p>
+
+  <h2>Supprimer tes données</h2>
+  <ul>
+    <li><b>Déconnecter Whoop</b> (Profil › Déconnecter mon Whoop) supprime les clés de connexion à Whoop et les données Whoop copiées dans l’application. Tu peux aussi retirer l’accès depuis ton compte Whoop.</li>
+    <li>Tu peux supprimer tes repas, pesées et séances une par une dans l’application, ou demander la suppression complète de ton compte.</li>
+  </ul>
+
+  <h2>Contact</h2>
+  <p>Pour toute question ou demande de suppression : <a href="https://github.com/olmitheo/coach/issues">github.com/olmitheo/coach</a>.</p>
+</main>
+</body>
+</html>
