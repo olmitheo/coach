@@ -314,6 +314,13 @@ function seanceMuscu(focus, variante, r, numero, options = {}) {
   // Corps entier : les 2 premiers exercices du bas, puis les 2 premiers du haut
   let ids = focus === 'complet' ? liste('bas').slice(0, 2).concat(liste('haut').slice(0, 2)) : liste(focus);
   if (court && focus !== 'complet') ids = ids.slice(0, 3); // les exercices essentiels seulement
+  const autreVariante = variante === 'A' ? 'B' : 'A';
+  const autre = focus === 'complet' ? [] : (mode === 'salle' ? modeles[focus][autreVariante][niveau] : modeles[focus][autreVariante]);
+  const bloc = Math.floor((options.semaine || 0) / 4);
+  // La version B évite aussi les exercices que la version A vient de recevoir (2 séances de haut dans la semaine)
+  const changementA = variante === 'B' && focus !== 'complet' ? exerciceDuBloc(autre, bloc, niveau, mode, ids, 0) : null;
+  const changement = exerciceDuBloc(ids, bloc, niveau, mode, autre.concat(changementA ? changementA.ids : []), variante === 'B' ? 1 : 0);
+  if (changement) ids = changement.ids;
   const gainage = GAINAGE[niveau][numero % GAINAGE[niveau].length].slice(0, court ? 1 : 2);
   const zone = { haut: 'haut du corps', bas: 'bas du corps', complet: 'corps entier' }[focus];
   let s;
@@ -336,7 +343,35 @@ function seanceMuscu(focus, variante, r, numero, options = {}) {
     };
   }
   if (options.pourquoi) s.pourquoi = options.pourquoi;
+  if (changement) s.nouveaute = `Nouveau pour 4 semaines : ${changement.texte}.`;
   return s;
+}
+
+// Toutes les 4 semaines, 2 exercices de la séance changent, pour varier :
+// même type de mouvement, adaptés au niveau et au lieu, pas déjà dans l'autre version (A ou B).
+// Au bloc suivant, ce sont 2 autres exercices qui changent.
+const NIVEAU_MAX = { debutant: 1, pratique: 2, habitue: 3 };
+function exerciceDuBloc(ids, bloc, niveau, mode, autres = [], decalage = 0) {
+  if (bloc <= 0 || !ids.length) return null;
+  const lieux = mode === 'poids' ? lieuxPoidsDuCorps() : ['salle'];
+  const bloques = exercicesBloques();
+  // Seulement les exercices faisables tels quels ici (pas un renvoi vers un autre exercice)
+  const faisable = (e) => e.lieux.some((l) => lieux.includes(l)) || lieux.some((l) => e.equiv && typeof e.equiv[l] === 'object');
+  const nomDe = (id) => { const v = versionPourLieux(id, lieux); return v ? v.nom : null; };
+  const liste = ids.slice();
+  const changes = [];
+  const positions = [...new Set([(bloc - 1) % ids.length, (bloc + 1) % ids.length])];
+  for (const i of positions) {
+    const noms = new Set(liste.concat(autres).map(nomDe));
+    const ancien = EXERCICES[liste[i]];
+    const choix = EXERCICES_LISTE.filter((e) => e.cat === ancien.cat && e.mvt === ancien.mvt && e.niveau <= NIVEAU_MAX[niveau]
+      && faisable(e) && !liste.includes(e.id) && !autres.includes(e.id) && !bloques.has(e.id) && nomDe(e.id) && !noms.has(nomDe(e.id)));
+    if (!choix.length) continue;
+    const nouveau = choix[(Math.floor((bloc - 1) / ids.length) + decalage) % choix.length]; // A et B ne prennent pas le même
+    changes.push(`${nomDe(nouveau.id)} à la place de ${nomDe(ancien.id)}`);
+    liste[i] = nouveau.id;
+  }
+  return changes.length ? { ids: liste, texte: changes.join(', ') } : null;
 }
 
 function seanceCardio(sorte, r, semaine) {
@@ -550,7 +585,7 @@ function placerElements(jours, fixes, elements, avant, options = {}) {
   return meilleur;
 }
 
-const VERSION_PLAN = 5; // à augmenter quand la façon de construire la semaine change
+const VERSION_PLAN = 6; // à augmenter quand la façon de construire la semaine change
 
 // Construit (ou reconstruit) la semaine à partir du jour « depuis ».
 // Les jours d'avant ne changent pas : on tient compte de ce qui y a vraiment été fait.
@@ -677,7 +712,7 @@ function planifierSemaine(lundi, depuis = lundi) {
         s.pourquoi = 'Séance légère la veille du tournoi : un peu de mobilité pour arriver frais et délié.';
       }
     } else if (el === 'complet') {
-      s = seanceMuscu('complet', 'A', r, numero, {
+      s = seanceMuscu('complet', semaine % 2 === 0 ? 'A' : 'B', r, numero, { semaine,
         mode, court: note.bas === 0 && mode === 'salle',
         pourquoi: 'Un seul renforcement cette semaine, en corps entier : avec 3 tournois, tes jambes et tes épaules travaillent déjà beaucoup au padel.'
       });
@@ -694,7 +729,8 @@ function planifierSemaine(lundi, depuis = lundi) {
       } else if (mode === 'poids' && lieuxDisponibles().includes('salle')) {
         pourquoi = 'Circuit au poids du corps plutôt que la salle, comme tu préfères.';
       }
-      s = seanceMuscu(el, compte[el] % 2 === 0 ? 'A' : 'B', r, compte.muscu + semaine, { mode, court, pourquoi });
+      // A et B alternent aussi d'une semaine à l'autre
+      s = seanceMuscu(el, (compte[el] + semaine) % 2 === 0 ? 'A' : 'B', r, compte.muscu + semaine, { mode, court, pourquoi, semaine });
       compte[el] += 1; compte.muscu += 1;
     } else if (el === 'dur') {
       s = dur === 'fractionne' ? seanceCardio(objectif === 'performance' ? 'agilite' : 'fractionne', r, semaine) : seanceCardio(`${dur}-fractionne`, r, semaine);

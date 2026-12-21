@@ -113,6 +113,7 @@ function htmlPrevu(s, date) {
     </div>
     ${s.intensite && s.type !== 'repos' ? `<div><span class="etiquette ${s.intensite}">${{ intense: 'Intense', modere: 'Modérée', leger: 'Légère', test: 'Test', repos: '' }[s.intensite] || ''}</span></div>` : ''}
     ${s.pourquoi ? `<p class="pourquoi">${echapper(s.pourquoi)}</p>` : ''}
+    ${s.nouveaute ? `<p class="discret">${echapper(s.nouveaute)}</p>` : ''}
     ${s.description ? `<p class="texte">${echapper(s.description)}</p>` : ''}
     ${htmlAllure(s, ref)}
     ${s.type === 'test' ? htmlExplicationTest(s) : ''}
