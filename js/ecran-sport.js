@@ -116,6 +116,7 @@ function htmlPrevu(s, date) {
     </div>
     ${s.intensite && s.type !== 'repos' ? `<div><span class="etiquette ${s.intensite}">${{ intense: 'Intense', modere: 'Modérée', leger: 'Légère', test: 'Test', repos: '' }[s.intensite] || ''}</span></div>` : ''}
     ${s.pourquoi ? `<p class="pourquoi">${echapper(s.pourquoi)}</p>` : ''}
+    ${s.styleTexte ? `<p class="discret">${echapper(s.styleTexte)}</p>` : ''}
     ${s.nouveaute ? `<p class="discret">${echapper(s.nouveaute)}</p>` : ''}
     ${s.progres ? `<p class="discret">${echapper(s.progres)}</p>` : ''}
     ${(() => {
@@ -257,7 +258,10 @@ const ecranSport = {
         </section>
 
         ${htmlRecuperationBasse(plan, d)}
-        ${plan.allegee ? '<p class="pourquoi">Semaine allégée : tu as noté plusieurs séances « dures » la semaine dernière. Une séance de moins pour bien récupérer.</p>' : ''}
+        ${plan.allegee ? `<p class="pourquoi">${{
+          reprise: 'Semaine de reprise après ta pause : une séance de moins, et des séances de muscu plus courtes.',
+          maintien: 'Semaine de maintien entre deux phases : une séance de moins, et des séances de muscu plus courtes.'
+        }[plan.allegee] || 'Semaine allégée : tu as noté plusieurs séances « dures » la semaine dernière. Une séance de moins pour bien récupérer.'}</p>` : ''}
         ${douleursActives(d).map((x) => `
         <section class="carte douleur">
           <p class="texte"><b>Douleur ${ZONES_DOULEUR[x.zone].texte}</b>, notée le ${dateCourte(x.date)} : les exercices qui sollicitent cette zone sont retirés jusqu’au ${dateCourte(ajouterJours(x.date, JOURS_DOULEUR))}, et les charges n’augmentent pas. Ne t’entraîne pas sur une douleur. Si elle dure plus de quelques jours, consulte un médecin ou un kiné.</p>

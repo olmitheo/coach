@@ -117,7 +117,7 @@ function adaptation() {
         const kg = avecKg.length ? Math.max(...avecKg.map((x) => x.kg)) : (s.series ? null : actuelle);
         if (!kg) return;
         const c = res.charges[e.id] || (res.charges[e.id] = { kg, durs: 0 });
-        c.kg = kg; c.date = s.date;
+        c.kg = kg; c.date = s.date; c.repsCible = parseInt(e.reps, 10) || null;
         if (mal) { c.raison = 'douleur'; return; } // une douleur : on n'augmente rien
         if (dur) {
           c.durs += 1;

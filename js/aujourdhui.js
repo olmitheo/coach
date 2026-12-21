@@ -5,6 +5,7 @@
 const ecranAujourdhui = {
   html() {
     const cle = cleDuJour();
+    if (majParcours()) sauver(); // phases, paliers, fin de pause
     const plan = planDuJour();
     const mange = totalJour(cle, 'mange');
     const restant = Math.round(plan.cible - mange.kcal);
@@ -33,6 +34,7 @@ const ecranAujourdhui = {
       </header>
 
       ${htmlMessageFlamme()}
+      ${htmlCartesParcours()}
       ${htmlAccesBilan(true)}
       ${htmlProposition()}
 
@@ -44,7 +46,7 @@ const ecranAujourdhui = {
             : `<b style="font-weight: 600" class="ecart-plus">${fmt(-restant)}</b> kcal en trop`}</span>
         </div>
         <div class="barre epaisse"><div class="accent" style="width: ${pourcent(mange.kcal, plan.cible)}%"></div></div>
-        <div class="discret">${fmt(Math.round(mange.kcal))} mangées sur ${fmt(plan.cible)} kcal</div>
+        <div class="discret">${fmt(Math.round(mange.kcal))} mangées sur ${fmt(plan.cible)} kcal${plan.modeCalories === 'pause' ? ' · au maintien pendant ta pause' : plan.modeCalories === 'maintien' ? ' · au maintien entre deux phases' : ''}</div>
         <div class="macros">
           ${macro('Protéines', mange.p, plan.proteines)}
           ${macro('Glucides', mange.g, plan.glucides)}
@@ -52,6 +54,8 @@ const ecranAujourdhui = {
         </div>
         <a class="bouton" href="#repas">Remplir mes repas</a>
       </section>
+
+      ${htmlSeanceAujourdhui()}
 
       <section>
         <h2>Repas du jour</h2>
@@ -61,6 +65,8 @@ const ecranAujourdhui = {
       ${htmlBlocPoids()}`;
   },
   brancher() {
+    brancherCartesParcours();
+    brancherSeanceAujourdhui();
     // Proposition de nouvel objectif : rien ne change sans l'accord de l'utilisateur
     const accepter = document.getElementById('accepter-ajustement');
     if (!accepter) return;
@@ -134,6 +140,7 @@ function htmlBlocPoids() {
         <span>${titre}</span>
       </div>
       ${barre}
+      ${htmlLignePalier()}
       <div class="discret">${phrase}</div>
       ${moyenne === null ? '<div class="discret">Aucune pesée cette semaine : pense à te peser.</div>' : ''}
       <a class="bouton secondaire" href="#suivi">Ajouter une pesée</a>

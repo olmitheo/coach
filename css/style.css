@@ -458,3 +458,12 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .recup-haute { color: #1F9D55; }
 .recup-moyenne { color: #C98A00; }
 .recup-basse:not(.carte) { color: var(--depasse); }
+
+/* Parcours : phases, paliers, pause */
+.carte.parcours { display: grid; gap: 10px; }
+.carte.parcours h2 { margin: 0; }
+.carte.bravo { border-left: 3px solid var(--accent); }
+.choix-suite { display: grid; gap: 8px; }
+.palier { font-size: 15px; margin-top: 6px; }
+.seance-aujourdhui { display: grid; gap: 8px; }
+.seance-aujourdhui .texte { margin: 0; }

@@ -466,6 +466,7 @@ function htmlResume() {
     </section>
 
     ${htmlResumeSport()}
+    ${htmlPauseProfil()}
     ${htmlCompte()}
     ${htmlWhoop()}
 
@@ -486,6 +487,7 @@ function brancherResume() {
 
   brancherCompte();
   brancherWhoop();
+  brancherPauseProfil();
 
   const annuler = document.getElementById('annuler-ajustement');
   if (annuler) annuler.addEventListener('click', () => {
@@ -586,7 +588,8 @@ function htmlDetailCalcul(profil, plan) {
 
   // 2. Le déficit (ou surplus) choisi
   let ecart;
-  if (objectif.ajustement === 'deficit') ecart = etape(`2. Déficit, rythme ${d.rythme.nom.toLowerCase()}`, `−${k(-d.ecart)} par jour`);
+  if (plan.modeCalories && plan.modeCalories !== 'normal') ecart = etape(`2. Maintien ${plan.modeCalories === 'pause' ? 'pendant ta pause' : 'entre deux phases'}`, 'aucun déficit : tu manges à ta dépense');
+  else if (objectif.ajustement === 'deficit') ecart = etape(`2. Déficit, rythme ${d.rythme.nom.toLowerCase()}`, `−${k(-d.ecart)} par jour`);
   else if (objectif.ajustement === 'surplus') ecart = etape(`2. Surplus, rythme ${d.rythme.nom.toLowerCase()}`, `+${k(d.ecart)} par jour`);
   else ecart = etape(`2. Ajustement pour « ${objectif.nom} »`, d.ecart ? `${d.ecart > 0 ? '+' : '−'}${k(Math.abs(d.ecart))} par jour` : 'aucun (on mange ce que l’on dépense)');
   const signe = d.ecart < 0 ? '−' : '+';

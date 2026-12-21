@@ -326,7 +326,10 @@ function seanceMuscu(focus, variante, r, numero, options = {}) {
   }
   const autreVariante = variante === 'A' ? 'B' : 'A';
   const autre = focus === 'complet' ? [] : (mode === 'salle' ? modeles[focus][autreVariante][niveau] : modeles[focus][autreVariante]);
-  const bloc = Math.floor((options.semaine || 0) / 4);
+  // Rotation des exercices toutes les 4 semaines ; une nouvelle phase décale encore la rotation
+  const phase = options.phase || 1;
+  const style = stylePhase(phase);
+  const bloc = Math.floor((options.semaine || 0) / 4) + (phase - 1) * 2;
   // La version B évite aussi les exercices que la version A vient de recevoir (2 séances de haut dans la semaine)
   const changementA = variante === 'B' && focus !== 'complet' ? exerciceDuBloc(autre, bloc, niveau, mode, ids, 0) : null;
   const changement = exerciceDuBloc(ids, bloc, niveau, mode, autre.concat(changementA ? changementA.ids : []), variante === 'B' ? 1 : 0);
@@ -343,7 +346,8 @@ function seanceMuscu(focus, variante, r, numero, options = {}) {
       description: `Au poids du corps. ${tours} tours : enchaîne les exercices avec 15 s de pause, puis 2 min de repos entre les tours.`,
       exercices: ids.map((id) => {
         const b = (adaptPoids[id] && adaptPoids[id].bonus) || 0; // +2 répétitions à chaque réussite
-        return { id, series: tours, reps: `${12 + b}–${15 + b}`, repos: 15 };
+        const [bas, haut] = [[12, 15], [15, 18], [10, 12]][style]; // le style de la phase
+        return { id, series: tours, reps: `${bas + b}–${haut + b}`, repos: 15 };
       })
         .concat(gainage.map((id) => ({ id, series: tours, reps: '30 s', repos: 15 })))
     };
@@ -351,11 +355,16 @@ function seanceMuscu(focus, variante, r, numero, options = {}) {
     s = {
       type: 'muscu', focus, variante, mode, court, intensite: 'intense', duree: court ? 35 : v.duree,
       titre: `Muscu ${zone} ${variante}${court ? ' (courte)' : ''} + gainage`,
-      exercices: ids.map((id) => ({ id, series: v.series, reps: v.reps, repos: court ? Math.min(v.repos, 90) : v.repos }))
+      exercices: ids.map((id) => {
+        const repos = Math.max(60, v.repos + REPOS_PHASE[style]);
+        return { id, series: v.series, reps: REPS_PHASE[niveau][style], repos: court ? Math.min(repos, 90) : repos };
+      })
         .concat(gainage.map((id) => ({ id, series: 2, reps: v.gainage, repos: 45 })))
     };
   }
   if (options.pourquoi) s.pourquoi = options.pourquoi;
+  if (STYLES_PHASE[style].texte) s.styleTexte = STYLES_PHASE[style].texte.replace('{n}', phase);
+  if (mode === 'poids' && style === 2) s.description += ' Cette phase : descends lentement (3 s) à chaque répétition.';
   if (plusDur.length) s.progres = `Tu as progressé : ${plusDur.join(', ')}.`;
   if (changement) { s.nouveaute = `Nouveau pour 4 semaines : ${changement.texte}.`; s.remplacements = changement.remplacements; }
   return s;
@@ -397,7 +406,7 @@ function exerciceDuBloc(ids, bloc, niveau, mode, autres = [], decalage = 0) {
   return changes.length ? { ids: liste, texte: changes.join(', '), remplacements } : null;
 }
 
-function seanceCardio(sorte, r, semaine) {
+function seanceCardio(sorte, r, semaine, phase = 1) {
   const niveau = r.niveauCourse;
   const progression = Math.min(20, 5 * Math.floor(semaine / 2)); // +5 min toutes les 2 semaines, 20 au plus
   if (sorte === 'fractionne') {
@@ -406,7 +415,13 @@ function seanceCardio(sorte, r, semaine) {
       pratique: { bloc: '8 × (1 min rapide, 1 min en trottinant)', duree: 35, allure: 'fractionne' },
       habitue: { bloc: '5 × (4 min à l’allure seuil, 1 min 30 en trottinant)', duree: 45, allure: 'seuil' }
     };
-    const m = modeles[niveau];
+    // Une phase sur deux, un autre format de fractionné (pour éviter la lassitude)
+    const autres = {
+      debutant: { bloc: '8 × (45 s rapide, 1 min 15 en marchant)', duree: 30, allure: 'fractionne' },
+      pratique: { bloc: '5 × (3 min rapide, 1 min 30 en trottinant)', duree: 40, allure: 'fractionne' },
+      habitue: { bloc: '3 × (8 min à l’allure seuil, 2 min en trottinant)', duree: 50, allure: 'seuil' }
+    };
+    const m = (phase % 2 === 0 ? autres : modeles)[niveau];
     return {
       type: 'cardio', sorte, intensite: 'intense', duree: m.duree, titre: 'Fractionné', allureType: m.allure,
       description: `10 min d’échauffement en trottinant, puis ${m.bloc}, puis 5 min au calme.`,
@@ -419,8 +434,8 @@ function seanceCardio(sorte, r, semaine) {
     return {
       type: 'cardio', sorte, intensite: 'intense', duree: velo ? 35 : 30, titre: velo ? 'Fractionné à vélo' : 'Fractionné au rameur',
       description: velo
-        ? '10 min d’échauffement, puis 8 × (1 min fort, 1 min facile), puis 5 min au calme.'
-        : '8 min d’échauffement, puis 6 × (2 min fort, 1 min facile), puis 5 min au calme.',
+        ? (phase % 2 === 0 ? '10 min d’échauffement, puis 4 × (3 min fort, 2 min facile), puis 5 min au calme.' : '10 min d’échauffement, puis 8 × (1 min fort, 1 min facile), puis 5 min au calme.')
+        : (phase % 2 === 0 ? '8 min d’échauffement, puis 10 × (30 s très fort, 1 min facile), puis 5 min au calme.' : '8 min d’échauffement, puis 6 × (2 min fort, 1 min facile), puis 5 min au calme.'),
       allureTexte: 'Phases fortes : essoufflé, mais capable de tenir toutes les répétitions.',
       exercices: [{ id: velo ? 'velo' : 'rameur', duree: velo ? 35 : 30 }]
     };
@@ -499,7 +514,8 @@ const CHARGE_ELEMENT = {
   repos: { jambesDur: false, hautDur: false, course: false },
   padel: { jambesDur: true, hautDur: false, course: false },
   recup: { jambesDur: false, hautDur: false, course: false },
-  complet: { jambesDur: true, hautDur: true, course: false }
+  complet: { jambesDur: true, hautDur: true, course: false },
+  pause: { jambesDur: false, hautDur: false, course: false }
 };
 
 // Ordre d'importance des séances selon l'objectif (les premières sont gardées en priorité)
@@ -608,7 +624,7 @@ function placerElements(jours, fixes, elements, avant, options = {}) {
   return meilleur;
 }
 
-const VERSION_PLAN = 8; // à augmenter quand la façon de construire la semaine change
+const VERSION_PLAN = 9; // à augmenter quand la façon de construire la semaine change
 
 // Construit (ou reconstruit) la semaine à partir du jour « depuis ».
 // Les jours d'avant ne changent pas : on tient compte de ce qui y a vraiment été fait.
@@ -621,9 +637,16 @@ function planifierSemaine(lundi, depuis = lundi) {
   const debut = depuis < lundi ? lundi : depuis;
   const semaine = semaineDepuisDebut(lundi);
   // Beaucoup de séances « dures » la semaine d'avant : une séance de moins cette semaine
-  const allegee = semaineAAlleger(lundi);
+  // Semaine plus légère : séances « dures » la semaine d'avant, reprise après une pause,
+  // ou maintien entre deux phases (une séance de moins, muscu plus courte)
+  // (une semaine compte si au moins 4 de ses jours sont dans la reprise ou le maintien)
+  const allegee = semaineJours.filter((d) => enReprise(d)).length >= 4 ? 'reprise'
+    : semaineJours.filter((d) => enMaintienPrevu(d)).length >= 4 ? 'maintien'
+    : semaineAAlleger(lundi) ? 'dur' : null;
   const n = Math.max(1, Math.min(7, r.seances) - (allegee && r.seances > 2 ? 1 : 0));
   plan.allegee = allegee;
+  const plusCourt = allegee === 'reprise' || allegee === 'maintien';
+  const phase = numeroPhase();
   const objectif = PRIORITES_SPORT[etat.profil.objectif] ? etat.profil.objectif : 'autre';
 
   // 1. Ce qui est déjà fait cette semaine (avant « debut ») : le réel s'il est noté, sinon le prévu
@@ -641,11 +664,13 @@ function planifierSemaine(lundi, depuis = lundi) {
   const jours = semaineJours.filter((d) => d >= debut);
   const fixes = {};
   jours.forEach((d) => {
-    if (estTournoi(d)) fixes[d] = 'padel';
+    if (enPause(d)) fixes[d] = 'pause'; // mode pause : pas de séance imposée
+    else if (estTournoi(d)) fixes[d] = 'padel';
     else if (estTournoi(ajouterJours(d, -1))) fixes[d] = 'recup';
   });
-  const nbFixes = Object.keys(fixes).length;
-  const libres = jours.length - nbFixes;
+  const nbFixes = Object.values(fixes).filter((f) => f !== 'pause').length;
+  const nbPause = Object.values(fixes).filter((f) => f === 'pause').length;
+  const libres = jours.length - nbFixes - nbPause;
   const tournoisSemaine = semaineJours.filter(estTournoi).length;
   const recupsSemaine = Object.values(fixes).filter((f) => f === 'recup').length + faits.leger;
 
@@ -728,7 +753,8 @@ function planifierSemaine(lundi, depuis = lundi) {
     numero += 1;
     const el = fixes[d] || choix[d];
     let s;
-    if (el === 'padel') s = { type: 'padel', intensite: 'intense', titre: 'Tournoi de padel', description: 'Compte comme une séance intense. Échauffe-toi 10 min avant le premier match et bois régulièrement.' };
+    if (el === 'pause') s = { type: 'repos', intensite: 'repos', pause: true, titre: 'Pause', description: 'Pas de séance imposée pendant ta pause. Bouge si tu en as envie.' };
+    else if (el === 'padel') s = { type: 'padel', intensite: 'intense', titre: 'Tournoi de padel', description: 'Compte comme une séance intense. Échauffe-toi 10 min avant le premier match et bois régulièrement.' };
     else if (el === 'recup') s = seanceLegere(true, numero, r, pref);
     else if (el === 'leger') {
       s = seanceLegere(false, numero, r, pref);
@@ -738,15 +764,15 @@ function planifierSemaine(lundi, depuis = lundi) {
         s.pourquoi = 'Séance légère la veille du tournoi : un peu de mobilité pour arriver frais et délié.';
       }
     } else if (el === 'complet') {
-      s = seanceMuscu('complet', semaine % 2 === 0 ? 'A' : 'B', r, numero, { semaine,
-        mode, court: note.bas === 0 && mode === 'salle',
+      s = seanceMuscu('complet', semaine % 2 === 0 ? 'A' : 'B', r, numero, { semaine, phase,
+        mode, court: (note.bas === 0 && mode === 'salle') || plusCourt,
         pourquoi: 'Un seul renforcement cette semaine, en corps entier : avec 3 tournois, tes jambes et tes épaules travaillent déjà beaucoup au padel.'
       });
       compte.bas += 1; compte.haut += 1; compte.muscu += 1;
     }
     else if (el === 'test') s = seanceTest(r, besoin);
     else if (el === 'bas' || el === 'haut') {
-      const court = note[el] === 0;
+      const court = note[el] === 0 || plusCourt;
       let pourquoi = null;
       if (court) {
         pourquoi = tournoisSemaine
@@ -756,10 +782,11 @@ function planifierSemaine(lundi, depuis = lundi) {
         pourquoi = 'Circuit au poids du corps plutôt que la salle, comme tu préfères.';
       }
       // A et B alternent aussi d'une semaine à l'autre
-      s = seanceMuscu(el, (compte[el] + semaine) % 2 === 0 ? 'A' : 'B', r, compte.muscu + semaine, { mode, court, pourquoi, semaine });
+      if (plusCourt && note[el] !== 0) pourquoi = allegee === 'reprise' ? 'Version courte : semaine de reprise après ta pause.' : 'Version courte : semaine de maintien entre deux phases.';
+      s = seanceMuscu(el, (compte[el] + semaine) % 2 === 0 ? 'A' : 'B', r, compte.muscu + semaine, { mode, court, pourquoi, semaine, phase });
       compte[el] += 1; compte.muscu += 1;
     } else if (el === 'dur') {
-      s = dur === 'fractionne' ? seanceCardio(objectif === 'performance' ? 'agilite' : 'fractionne', r, semaine) : seanceCardio(`${dur}-fractionne`, r, semaine);
+      s = dur === 'fractionne' ? seanceCardio(objectif === 'performance' ? 'agilite' : 'fractionne', r, semaine, phase) : seanceCardio(`${dur}-fractionne`, r, semaine, phase);
     } else if (el === 'facile') {
       // Course : la première est un footing, la suivante une sortie longue (endurance, événement, perte de poids)
       // La sortie longue : la dernière course facile de la semaine
@@ -810,7 +837,11 @@ function chargeConseillee(idBase, reps, version) {
   const adapte = adaptation().charges[idBase];
   const ref = referenceSportBrute();
   const dateRef = ref.datesE1rm[idBase];
-  if (adapte && (!dateRef || adapte.date >= dateRef)) return adapte.kg;
+  if (adapte && (!dateRef || adapte.date >= dateRef)) {
+    const cible = parseInt(reps, 10);
+    if (!adapte.repsCible || !cible || cible === adapte.repsCible) return adapte.kg;
+    return arrondiMateriel((adapte.kg * (1 + (adapte.repsCible + 2) / 30)) / (1 + (cible + 2) / 30));
+  }
   return kgDepuisE1rm(ref, idBase, reps);
 }
 

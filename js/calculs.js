@@ -162,6 +162,9 @@ function calculerPlan(profil, poids) {
   } else {
     ecart = objectif.ajustement;
   }
+  // Pause (vacances, maladie…) ou maintien entre deux phases : on mange à sa dépense
+  const modeCal = modeCalories(profil);
+  if (modeCal !== 'normal') ecart = 0;
   const auMinimum = depense + ecart < minimum;
   const cible = Math.round(Math.max(minimum, depense + ecart) / 10) * 10;
   const variationParSemaine = ((cible - depense) * 7) / KCAL_PAR_KG; // négatif = perte
@@ -209,7 +212,7 @@ function calculerPlan(profil, poids) {
     base: Math.round(base),
     depense: Math.round(depense),
     depenseFormule: Math.round(depenseFormule),
-    source,
+    source, modeCalories: modeCal,
     cible, proteines, glucides, lipides,
     variationParSemaine, perteParSemaine: Math.max(0, -variationParSemaine),
     semaines, dateFin, alertes,
