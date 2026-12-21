@@ -31,9 +31,13 @@ const ecranRepas = {
             </div>
             <div class="deux-boutons">
               <button class="bouton secondaire" type="button" data-action="ajouter">Ajouter</button>
-              <button class="bouton secondaire" type="button" data-action="enregistrer-plat">Enregistrer le plat</button>
-            </div>`
-          : `<button class="bouton secondaire" type="button" data-action="ajouter">Ajouter un aliment</button>`}
+              <button class="bouton secondaire" type="button" data-action="scanner">Scanner</button>
+            </div>
+            <button class="lien" type="button" data-action="enregistrer-plat">Enregistrer le plat</button>`
+          : `<div class="deux-boutons">
+              <button class="bouton secondaire" type="button" data-action="ajouter">Ajouter un aliment</button>
+              <button class="bouton secondaire" type="button" data-action="scanner">Scanner</button>
+            </div>`}
         </section>`;
     }).join('');
 
@@ -100,6 +104,7 @@ const ecranRepas = {
       if (action === 'jour-suivant') jourRepas = ajouterJours(jourRepas, 1);
       if (action === 'ajouter') return ouvrirFeuilleAjout(repasId);
       if (action === 'enregistrer-plat') return ouvrirFeuilleAjout(repasId, 'enregistrer');
+      if (action === 'scanner') return ouvrirFeuilleAjout(repasId, 'scanner');
       if (action === 'retirer') {
         const id = bouton.closest('[data-ligne]').dataset.ligne;
         const jour = jourEnregistre(jourRepas);
@@ -184,7 +189,8 @@ function boutonAliment(a) {
   const u = portionsPour(a)[0];
   const info = u && !['cas', 'cac', 'pincee'].includes(u.cle)
     ? `${fmt(Math.round(a.kcal * u.g / 100))} kcal / ${u.un}` : `${fmt(a.kcal)} kcal / 100 g`;
-  return `<button type="button" data-aliment="${a.id}"><span>${echapper(a.nom)}</span><span class="discret">${info}</span></button>`;
+  const origine = a.origine === 'off' ? '<span class="discret" style="display: block">Open Food Facts</span>' : '';
+  return `<button type="button" data-aliment="${a.id}"><span>${echapper(a.nom)}${origine}</span><span class="discret">${info}</span></button>`;
 }
 
 // « P 12,8 · G 0,1 · L 9,8 g » : protéines, glucides, lipides
@@ -253,10 +259,14 @@ function ouvrirFeuilleAjout(repasId, mode) {
   const titreAjout = titres[repasId];
 
   const fermer = () => feuille.close();
+  let arreterCamera = null;
+  const couperCamera = () => { if (arreterCamera) { arreterCamera(); arreterCamera = null; } };
+  feuille.onclose = couperCamera;
 
   // Le panneau a deux parties : le haut (titre, recherche) reste fixe,
   // le corps défile. Ainsi la recherche reste visible même avec le clavier ouvert.
   function remplirPanneau(titre, haut, corps, retour) {
+    couperCamera();
     feuille.innerHTML = `
       <div class="feuille-haut">
         <div class="titre-ligne" style="align-items: center">
@@ -280,7 +290,10 @@ function ouvrirFeuilleAjout(repasId, mode) {
     remplirPanneau(titreAjout,
       `<input class="saisie" type="search" id="recherche" autocomplete="off" enterkeyhint="search" placeholder="Rechercher : riz, poulet, œuf…" aria-label="Rechercher un aliment">`,
       `<div id="resultats"></div>
-       <button class="bouton secondaire" type="button" id="creer-aliment">Créer un aliment</button>`);
+       <div class="deux-boutons">
+         <button class="bouton secondaire" type="button" id="scanner-aliment">Scanner</button>
+         <button class="bouton secondaire" type="button" id="creer-aliment">Créer un aliment</button>
+       </div>`);
 
     const zone = document.getElementById('resultats');
     const montrer = (texte) => {
@@ -311,6 +324,7 @@ function ouvrirFeuilleAjout(repasId, mode) {
       if (choix) etapeQuantite(trouverAliment(choix.dataset.aliment));
     });
     document.getElementById('creer-aliment').addEventListener('click', () => etapeCreer(recherche.value));
+    document.getElementById('scanner-aliment').addEventListener('click', () => etapeScan(etapeListe));
   }
 
   // Un plat enregistré : tous ses aliments sont ajoutés d'un coup
@@ -364,7 +378,8 @@ function ouvrirFeuilleAjout(repasId, mode) {
     const choixUnites = unites.map(pastille).concat(['<label><input type="radio" name="unite" value="g">Grammes</label>']).join('');
 
     remplirPanneau(echapper(aliment.nom), '',
-      `<p class="discret">Pour 100 g : ${fmt(aliment.kcal)} kcal, ${fmt(aliment.p, 1)} g de protéines, ${fmt(aliment.g, 1)} g de glucides, ${fmt(aliment.l, 1)} g de lipides.</p>
+      `${aliment.code ? `<p class="discret">${aliment.marque ? `${echapper(aliment.marque)} · ` : ''}${aliment.origine === 'off' ? 'Open Food Facts' : 'Recopié de l’étiquette'} · <button type="button" class="lien" id="corriger-produit">Corriger les valeurs</button></p>` : ''}
+       <p class="discret">Pour 100 g : ${fmt(aliment.kcal)} kcal, ${fmt(aliment.p, 1)} g de protéines, ${fmt(aliment.g, 1)} g de glucides, ${fmt(aliment.l, 1)} g de lipides.</p>
        <button class="bouton-favori" type="button" id="favori" aria-pressed="false"></button>
        <div class="champ${unites.length ? '' : ' masque'}"><span>Unité</span><div class="pastilles" id="unites">${choixUnites}</div></div>
        <div class="poids-unite masque" id="poids-unite">
@@ -388,6 +403,8 @@ function ouvrirFeuilleAjout(repasId, mode) {
        <button class="bouton" type="button" id="valider">Ajouter</button>`,
       etapeListe);
 
+    const corriger = document.getElementById('corriger-produit');
+    if (corriger) corriger.addEventListener('click', () => etapeProduit(aliment, aliment.origine === 'off' ? 'off' : 'etiquette', () => etapeQuantite(aliment), aliment));
     const champ = document.getElementById('quantite');
     const radio = (cle) => document.querySelector(`input[name="unite"][value="${cle}"]`);
 
@@ -528,11 +545,156 @@ function ouvrirFeuilleAjout(repasId, mode) {
     });
   }
 
+  // ----- Le scan du code-barres -----
+  // La caméra arrière, et toujours la possibilité de taper les chiffres à la main
+  function etapeScan(retour) {
+    remplirPanneau('Scanner un produit', '',
+      `<div class="scan-video"><video id="scan-video" playsinline muted autoplay></video><div class="scan-viseur" aria-hidden="true"></div></div>
+       <p class="discret" id="scan-etat" role="status">Ouverture de la caméra…</p>
+       <label class="champ">Ou tape les chiffres du code-barres
+         <input class="saisie" id="scan-code" inputmode="numeric" autocomplete="off" enterkeyhint="search" placeholder="Ex. 3017620422003" maxlength="20">
+       </label>
+       <div class="erreurs" id="scan-erreur" role="alert"></div>
+       <button class="bouton" type="button" id="scan-chercher">Chercher ce code</button>`,
+      retour);
+    const etatScan = document.getElementById('scan-etat');
+    const champCode = document.getElementById('scan-code');
+    const lancerRecherche = () => {
+      const code = lireCodeBarres(champCode.value);
+      if (!code) { document.getElementById('scan-erreur').textContent = 'Un code-barres a 8 à 13 chiffres (parfois 14).'; champCode.focus(); return; }
+      chercherCode(code, retour);
+    };
+    document.getElementById('scan-chercher').addEventListener('click', lancerRecherche);
+    champCode.addEventListener('keydown', (e) => { if (e.key === 'Enter') lancerRecherche(); });
+
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      etatScan.textContent = 'La caméra n’est pas disponible ici : tape les chiffres sous le code-barres.';
+      document.querySelector('.scan-video').classList.add('masque');
+      return;
+    }
+    const video = document.getElementById('scan-video');
+    demarrerScan(video, (code) => { arreterCamera = null; chercherCode(code, retour); })
+      .then((arret) => {
+        // Si on a quitté l'écran pendant l'ouverture, on coupe tout de suite
+        if (!document.body.contains(video) || !feuille.open) { arret(); return; }
+        arreterCamera = arret;
+        etatScan.textContent = 'Place le code-barres dans le cadre, bien éclairé. La lecture est automatique.';
+      })
+      .catch((err) => {
+        document.querySelector('.scan-video') && document.querySelector('.scan-video').classList.add('masque');
+        const refus = err && (err.name === 'NotAllowedError' || err.name === 'SecurityError');
+        etatScan.textContent = refus
+          ? 'Caméra refusée. Tape les chiffres sous le code-barres, ou autorise la caméra dans Réglages › Safari › Caméra.'
+          : err && err.message === 'zxing'
+            ? 'Le lecteur de code-barres ne s’est pas chargé (pas de connexion ?). Tape les chiffres à la main.'
+            : 'La caméra ne s’ouvre pas. Tape les chiffres sous le code-barres.';
+      });
+  }
+
+  // Un code lu ou tapé : d'abord dans tes aliments, sinon sur Open Food Facts
+  async function chercherCode(code, retour) {
+    const connu = alimentParCode(code);
+    if (connu) return etapeQuantite(connu);
+    remplirPanneau('Recherche du produit', '', `<p class="discret" role="status">Code ${code} : recherche sur Open Food Facts…</p>`, () => etapeScan(retour));
+    let fiche;
+    try {
+      fiche = await produitOpenFoodFacts(code);
+    } catch (e) {
+      remplirPanneau('Recherche du produit', '',
+        `<p class="texte">Open Food Facts ne répond pas (pas de connexion ?).</p>
+         <div class="deux-boutons">
+           <button class="bouton secondaire" type="button" id="reessayer">Réessayer</button>
+           <button class="bouton secondaire" type="button" id="recopier">Recopier l’étiquette</button>
+         </div>`, () => etapeScan(retour));
+      document.getElementById('reessayer').addEventListener('click', () => chercherCode(code, retour));
+      document.getElementById('recopier').addEventListener('click', () => etapeProduit({ code }, 'etiquette', () => etapeScan(retour)));
+      return;
+    }
+    if (!feuille.open) return;
+    if (fiche) etapeProduit(fiche, 'off', () => etapeScan(retour));
+    else etapeProduit({ code }, 'etiquette', () => etapeScan(retour), null, true);
+  }
+
+  // La fiche du produit : tout est modifiable avant d'enregistrer, avec les contrôles
+  // origine : 'off' (Open Food Facts) ou 'etiquette' (recopié à la main). existant : l'aliment à corriger.
+  function etapeProduit(f, origine, retour, existant = null, inconnu = false) {
+    const val = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
+    const portion = existant ? (existant.unites || [])[0] : f.portion;
+    const titre = existant ? 'Corriger le produit' : origine === 'off' ? 'Produit trouvé' : 'Nouveau produit';
+    remplirPanneau(titre, '',
+      `${inconnu ? '<p class="texte">Ce produit n’est pas sur Open Food Facts. Recopie l’étiquette : il sera gardé dans tes aliments.</p>' : ''}
+       <div class="produit-entete">
+         ${f.image ? `<img src="${echapper(f.image)}" alt="" referrerpolicy="no-referrer">` : ''}
+         <div class="discret">Code ${echapper(f.code)}${origine === 'off' ? '<br>Source : Open Food Facts' : ''}</div>
+       </div>
+       <label class="champ">Nom<input class="saisie" id="p-nom" value="${echapper(f.nom || '')}" maxlength="80"></label>
+       <label class="champ">Marque<input class="saisie" id="p-marque" value="${echapper(f.marque || '')}" maxlength="60"></label>
+       <p class="discret">Pour 100 g. Compare avec l’étiquette et corrige si besoin.</p>
+       <div class="champ-ligne">
+         <label class="champ">Calories<span class="avec-unite"><input class="saisie" id="p-kcal" inputmode="decimal" value="${val(f.kcal)}"><span class="unite">kcal</span></span></label>
+         <label class="champ">Protéines<span class="avec-unite"><input class="saisie" id="p-p" inputmode="decimal" value="${val(f.p)}"><span class="unite">g</span></span></label>
+       </div>
+       <div class="champ-ligne">
+         <label class="champ">Glucides<span class="avec-unite"><input class="saisie" id="p-g" inputmode="decimal" value="${val(f.g)}"><span class="unite">g</span></span></label>
+         <label class="champ">Lipides<span class="avec-unite"><input class="saisie" id="p-l" inputmode="decimal" value="${val(f.l)}"><span class="unite">g</span></span></label>
+       </div>
+       <label class="champ">Une portion (facultatif)${portion && f.portion && f.portion.texte ? ` <span class="discret">· sur le paquet : ${echapper(f.portion.texte)}</span>` : ''}
+         <span class="avec-unite"><input class="saisie" id="p-portion" inputmode="decimal" value="${val(portion && portion.g)}" placeholder="ex. 40"><span class="unite">g</span></span>
+       </label>
+       <div class="verif-etiquette masque" id="p-remarques" role="status"></div>
+       <div class="erreurs" id="p-erreur" role="alert"></div>
+       <button class="bouton" type="button" id="p-enregistrer">${existant ? 'Enregistrer' : 'Enregistrer et choisir la quantité'}</button>`,
+      retour);
+
+    const lire = (id) => lireNombre(document.getElementById(id).value);
+    const valeurs = () => ({ kcal: lire('p-kcal'), p: lire('p-p'), g: lire('p-g'), l: lire('p-l') });
+    // Les remarques se mettent à jour pendant qu'on corrige
+    let depuisKj = !!f.depuisKj;
+    const controler = () => {
+      const r = remarquesValeurs({ ...valeurs(), depuisKj });
+      const zone = document.getElementById('p-remarques');
+      zone.classList.toggle('masque', !r.length);
+      zone.innerHTML = r.length ? `<b>Vérifie avec l’étiquette</b><ul>${r.map((x) => `<li>${echapper(x)}</li>`).join('')}</ul>` : '';
+    };
+    // Pour une fiche vide (étiquette à recopier), pas de remarque avant d'avoir commencé à taper
+    if (Object.values(valeurs()).some((x) => x !== null)) controler();
+    ['p-kcal', 'p-p', 'p-g', 'p-l'].forEach((id) => document.getElementById(id).addEventListener('input', () => {
+      if (id === 'p-kcal') depuisKj = false; // corrigé à la main
+      controler();
+    }));
+
+    document.getElementById('p-enregistrer').addEventListener('click', () => {
+      const v = valeurs();
+      const nom = document.getElementById('p-nom').value.trim();
+      const marque = document.getElementById('p-marque').value.trim();
+      const g = lire('p-portion');
+      const erreur = document.getElementById('p-erreur');
+      if (!nom || v.kcal === null || v.kcal < 0 || v.kcal > 900) { erreur.textContent = 'Indique au moins le nom et des calories pour 100 g (entre 0 et 900).'; return; }
+      if (['p', 'g', 'l'].some((k) => v[k] !== null && (v[k] < 0 || v[k] > 100))) { erreur.textContent = 'Protéines, glucides et lipides : entre 0 et 100 g pour 100 g.'; return; }
+      if (g !== null && !(g > 0 && g <= 2000)) { erreur.textContent = 'La portion doit être entre 1 et 2000 g.'; return; }
+      const unite = g ? unitePortion(g, f.portion && f.portion.g === g ? f.portion.texte : (portion && portion.un ? `1 ${portion.un}` : '')) : null;
+      const aliment = existant || { id: 'u' + nouvelId() };
+      Object.assign(aliment, {
+        nom: marque && !sansAccents(nom).includes(sansAccents(marque)) ? `${nom} (${marque})` : nom,
+        kcal: v.kcal, p: v.p ?? 0, g: v.g ?? 0, l: v.l ?? 0,
+        code: f.code, marque, origine
+      });
+      if (f.image) aliment.image = f.image;
+      if (unite) aliment.unites = [unite]; else delete aliment.unites;
+      delete aliment.nomSimple; delete aliment.nomComplet; // le nom a pu changer : la recherche le relira
+      if (!existant) etat.aliments.push(aliment);
+      sauver();
+      etapeQuantite(aliment);
+    });
+  }
+
   feuille.onclick = (e) => {
     if (e.target.closest('[data-fermer]')) fermer();
   };
 
-  if (mode === 'enregistrer') etapeEnregistrerPlat(); else etapeListe();
+  if (mode === 'enregistrer') etapeEnregistrerPlat();
+  else if (mode === 'scanner') etapeScan(etapeListe);
+  else etapeListe();
   feuille.showModal();
   ajusterHauteurPanneau();
 }
