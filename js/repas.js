@@ -17,14 +17,17 @@ const ecranRepas = {
     const cartes = REPAS.map((r) => {
       const liste = jour[r.id];
       const lignes = liste.map((ligne) => htmlLigneAliment(ligne)).join('');
-      // Repas vide : une seule ligne ; sinon la liste, un bouton et deux liens discrets
+      // Repas vide : une petite carte ; sinon la liste, un bouton et deux liens discrets
       if (!liste.length) {
         return `
         <section class="carte repas-vide" data-repas="${r.id}">
-          <h2 class="grand">${r.nom}</h2><span id="total-${r.id}" hidden></span>
-          <div>
-            <button class="lien-discret" type="button" data-action="scanner">Scanner</button>
+          <div class="auj-ligne">
+            <h2 class="grand">${r.nom}</h2><span id="total-${r.id}" hidden></span>
             <button class="bouton secondaire" type="button" data-action="ajouter">Ajouter</button>
+          </div>
+          <div class="liens-discrets">
+            <button class="lien-discret" type="button" data-action="photo">Photo</button>
+            <button class="lien-discret" type="button" data-action="scanner">Scanner</button>
           </div>
         </section>`;
       }
@@ -35,6 +38,7 @@ const ecranRepas = {
           <div class="total-repas" id="macros-${r.id}"></div>
           <button class="bouton secondaire" type="button" data-action="ajouter">Ajouter</button>
           <div class="liens-discrets">
+            <button class="lien-discret" type="button" data-action="photo">Photo</button>
             <button class="lien-discret" type="button" data-action="scanner">Scanner</button>
             <button class="lien-discret" type="button" data-action="enregistrer-plat">Enregistrer le plat</button>
           </div>
@@ -103,6 +107,7 @@ const ecranRepas = {
       if (action === 'ajouter') return ouvrirFeuilleAjout(repasId);
       if (action === 'enregistrer-plat') return ouvrirFeuilleAjout(repasId, 'enregistrer');
       if (action === 'scanner') return ouvrirFeuilleAjout(repasId, 'scanner');
+      if (action === 'photo') return choisirPhoto((fichier) => ouvrirFeuilleAjout(repasId, 'photo', fichier));
       if (action === 'retirer') {
         const id = bouton.closest('[data-ligne]').dataset.ligne;
         const jour = jourEnregistre(jourRepas);
@@ -245,7 +250,7 @@ function mettreAJourChiffres() {
 // ============================================================
 // Le panneau plein écran : choisir un aliment, la quantité, ou en créer un
 // ============================================================
-function ouvrirFeuilleAjout(repasId, mode) {
+function ouvrirFeuilleAjout(repasId, mode, fichier) {
   const feuille = document.getElementById('feuille');
   const titres = {
     petitdej: 'Ajouter au petit-déjeuner',
@@ -691,8 +696,9 @@ function ouvrirFeuilleAjout(repasId, mode) {
 
   if (mode === 'enregistrer') etapeEnregistrerPlat();
   else if (mode === 'scanner') etapeScan(etapeListe);
-  else etapeListe();
+  else if (mode !== 'photo') etapeListe();
   feuille.showModal();
+  if (mode === 'photo') etapesPhoto(fichier, { remplirPanneau, feuille, fermer, etapeListe, repasId }); // js/photo.js
   ajusterHauteurPanneau();
 }
 

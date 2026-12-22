@@ -557,9 +557,8 @@ html[data-theme="blanc"] .sobre { --surface: #FFFFFF; } /* blanc sur blanc : une
 .sobre .liste, .sobre .liste-exercices { border-top: 0; }
 .sobre .carte .exercice:last-child, .sobre .carte .aliment:last-of-type { border-bottom: 0; }
 /* Repas */
-.sobre .repas-vide { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 20px; }
-.sobre .repas-vide > div { display: flex; align-items: center; gap: 8px; }
-.sobre .repas-vide .lien-discret { margin: 0; }
+.sobre .repas-vide { padding: 14px 20px 8px; gap: 0; }
+.sobre .repas-vide .liens-discrets { justify-content: flex-start; gap: 0 12px; margin: 0 0 0 -8px; }
 .sobre .repas-vide .bouton { width: auto; }
 .sobre .aliment { grid-template-columns: minmax(0, 1fr) 78px 32px; }
 .sobre .aliment .saisie { padding-right: 24px; }
@@ -609,3 +608,15 @@ html[data-theme="blanc"] .sobre { --surface: #FFFFFF; } /* blanc sur blanc : une
 .auj-whoop .barre > span { background: currentColor; }
 .effort-whoop { color: #1F6FB8; }
 html[data-theme="nuit"] .effort-whoop, html[data-theme="sapin"] .effort-whoop { color: #6DB3F2; }
+
+/* ----- La photo d'un repas : attente et vérification ----- */
+.photo-attente { display: flex; flex-direction: column; gap: 12px; padding: 24px 0; }
+.photo-attente .barre { overflow: hidden; }
+.photo-attente .barre > div { width: 40%; animation: photo-attente 1.4s ease-in-out infinite alternate; }
+@keyframes photo-attente { from { transform: translateX(0); } to { transform: translateX(150%); } }
+@media (prefers-reduced-motion: reduce) { .photo-attente .barre > div { animation: none; } }
+.photo-ligne { display: grid; grid-template-columns: minmax(0, 1fr) 92px 36px; align-items: center; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--ligne); }
+.photo-ligne .retirer { width: 36px; height: 44px; border: 0; background: transparent; color: var(--discret); display: flex; align-items: center; justify-content: center; padding: 0; }
+.photo-choix { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
+.photo-choix .discret { font-size: 13px; }
+.photo-choix.manque .photo-nom { color: var(--accent-texte, var(--accent)); font-weight: 600; }

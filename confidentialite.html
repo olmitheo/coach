@@ -23,15 +23,16 @@
 <body>
 <main>
   <h1>Politique de confidentialité</h1>
-  <p class="discret">Coach, application personnelle de suivi du sport et de la nutrition · mise à jour le 20 décembre 2026</p>
+  <p class="discret">Coach, application personnelle de suivi du sport et de la nutrition · mise à jour le 21 décembre 2026</p>
 
   <h2>En bref</h2>
-  <p>Coach est une application personnelle. Les données servent uniquement à te proposer tes séances et tes objectifs. Elles ne sont ni vendues, ni louées, ni partagées avec qui que ce soit, et ne servent à aucune publicité.</p>
+  <p>Coach est une application personnelle. Les données servent uniquement à te proposer tes séances et tes objectifs. Elles ne sont ni vendues, ni louées, et ne servent à aucune publicité. Une seule chose sort de l’application : la photo d’un repas, si tu choisis de l’analyser (voir plus bas).</p>
 
   <h2>Les données utilisées</h2>
   <ul>
     <li><b>Ce que tu saisis</b> : profil (âge, taille, poids, objectif), repas, pesées, séances de sport, ressentis, charges et douleurs notées.</li>
     <li><b>Ce qui vient de Whoop, si tu connectes ton compte</b> : séances d’entraînement (sport, durée, calories, fréquence cardiaque), sommeil, récupération et dépense de calories sur la journée. L’application ne fait que lire ces données ; elle n’écrit rien dans ton compte Whoop.</li>
+    <li><b>La photo d’un repas, si tu utilises le bouton « Photo »</b> : elle est réduite sur ton téléphone, puis envoyée à l’intelligence artificielle d’Anthropic (Claude) pour reconnaître les aliments et estimer les quantités. Ton nom et ton adresse e-mail ne sont pas envoyés avec.</li>
   </ul>
 
   <h2>À quoi elles servent</h2>
@@ -45,6 +46,8 @@
   <h2>Où elles sont gardées</h2>
   <p>Les données sont enregistrées sur ton téléphone et, si tu as un compte, dans une base de données Supabase. Chaque compte ne peut lire et modifier que ses propres données.</p>
   <p>Les clés de connexion à Whoop sont gardées uniquement côté serveur, dans une table que l’application elle-même ne peut pas lire. Elles ne sont jamais affichées ni écrites dans les journaux techniques.</p>
+
+  <p>Les photos de repas ne sont gardées ni sur ton téléphone par l’application, ni dans Supabase, ni dans les journaux techniques : seul le nombre de photos analysées dans la journée est compté. Anthropic peut conserver les envois pendant une durée limitée, selon ses propres règles.</p>
 
   <h2>Supprimer tes données</h2>
   <ul>
