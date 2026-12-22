@@ -19,7 +19,7 @@ function libelleReel(reels, prevu) {
   const faite = reels.find((r) => r.statut === 'autre');
   if (!faite) return libelleCourt(prevu);
   if (faite.type === 'muscu') return { haut: 'Haut', bas: 'Bas' }[faite.zone] || 'Muscu';
-  return { footing: 'Footing', fractionne: 'Fract.', velo: 'Vélo', rameur: 'Rameur', padel: 'Padel', mobilite: 'Mobilité', marche: 'Marche' }[faite.type] || 'Autre';
+  return { footing: 'Footing', fractionne: 'Fract.', velo: 'Vélo', rameur: 'Rameur', padel: 'Padel', mobilite: 'Mobilité', marche: 'Marche' }[faite.type] || 'Sport';
 }
 
 // Le niveau qui règle les explications d'un exercice
@@ -143,7 +143,9 @@ function htmlPrevu(s, date) {
 function texteReel(r) {
   if (r.statut === 'pas-faite') return 'Pas faite';
   const morceaux = [];
-  const nom = r.statut === 'fait' ? 'Fait comme prévu' : (TYPES_REELS[r.type] || {}).nom || 'Séance';
+  const nom = r.statut === 'fait' ? 'Fait comme prévu'
+    : r.source === 'whoop' && r.whoop && r.type !== 'fractionne' ? nomSportWhoop(r.whoop.sport)
+    : (TYPES_REELS[r.type] || {}).nom || 'Séance';
   if (r.type === 'muscu' && r.zone && r.statut !== 'fait') morceaux.push({ haut: 'haut du corps', bas: 'bas du corps', complet: 'tout le corps' }[r.zone]);
   if (r.duree) morceaux.push(`${r.duree} min`);
   if (r.distance) morceaux.push(`${fmt(r.distance, r.distance % 1 ? 1 : 0)} km`);
@@ -151,12 +153,20 @@ function texteReel(r) {
   if (allure && (TYPES_REELS[r.type] || {}).course) morceaux.push(texteAllure(allure));
   if (r.resultats && r.resultats.distance) morceaux.push(`test : ${fmt(r.resultats.distance, 2)} km en 20 min (${texteAllure(allureDe(20, r.resultats.distance))})`);
   if (r.whoop) {
-    if (r.source === 'whoop' && r.statut !== 'fait' && r.type === 'autre') morceaux.unshift(nomSportWhoop(r.whoop.sport));
     if (r.whoop.kcal) morceaux.push(`${fmt(r.whoop.kcal)} kcal`);
     if (r.whoop.fcMoy) morceaux.push(`FC moy. ${r.whoop.fcMoy}`);
   }
   const debut = r.source === 'whoop' ? (r.statut === 'autre' ? 'Autre chose (Whoop) : ' : r.statut === 'ajoutee' ? 'En plus (Whoop) : ' : 'Whoop : ') : r.statut === 'autre' ? 'Autre chose : ' : r.statut === 'ajoutee' ? 'Ajoutée : ' : '';
   return `${debut}${nom}${morceaux.length ? ` · ${morceaux.join(' · ')}` : ''}`;
+}
+
+// Marche, petite activité Whoop : une simple ligne, sans ressenti ni bouton
+function htmlActivites(date) {
+  const liste = activitesDuJour(date);
+  if (!liste.length) return '';
+  return `<div class="activites-jour">Activité${liste.length > 1 ? 's' : ''} du jour : ${liste.map((a) => echapper([
+    nomSportWhoop(a.whoop.sport), a.duree ? `${a.duree} min` : '', a.whoop.kcal ? `${fmt(a.whoop.kcal)} kcal` : ''
+  ].filter(Boolean).join(' · '))).join('<br>')}</div>`;
 }
 
 function htmlReels(date) {
@@ -174,7 +184,7 @@ function htmlReels(date) {
       ${r.douleur ? `<div class="discret">Douleur : ${echapper((ZONES_DOULEUR[r.douleur.zone] || {}).nom || '')}${r.douleur.levee ? ' (passée)' : ''}</div>` : ''}
       ${(r.records || []).map((x) => `<div class="record">Record : ${echapper(x)}</div>`).join('')}
       ${r.charges ? `<div class="discret">${Object.entries(r.charges).map(([id, c]) => `${echapper((EXERCICES[id] || {}).nom || id)} ${fmt(c.kg, c.kg % 1 ? 1 : 0)} kg × ${c.reps}`).join(' · ')}</div>` : ''}
-      ${seanceRealisee(r) && r.type === 'muscu' ? `<button class="lien gauche-lien" type="button" data-action="charges">${r.charges ? 'Modifier mes charges' : 'Noter mes charges'}</button>` : ''}
+      ${seanceRealisee(r) && r.type === 'muscu' && exercicesACharger(r).length ? `<button class="lien gauche-lien" type="button" data-action="charges">${r.charges ? 'Modifier mes charges' : 'Noter mes charges'}</button>` : ''}
       ${seanceRealisee(r) ? `
       <div class="ressenti" role="group" aria-label="Ressenti">
         <span class="discret">Ressenti</span>
@@ -281,6 +291,7 @@ const ecranSport = {
           <div class="discret">${dateLongue(d)}${d === auj ? ' · aujourd’hui' : ''}</div>
           ${htmlPrevu(prevu, d)}
           ${htmlReels(d)}
+          ${htmlActivites(d)}
           ${actions}
         </section>
 
@@ -495,15 +506,21 @@ function ouvrirFormulaireReel(date, statut, prevu) {
 
 // ----- Le panneau « Noter mes charges » (séance de muscu) -----
 // Les charges notées deviennent tes références : les séances suivantes en tiennent compte.
-function ouvrirCharges(reel) {
-  const feuille = document.getElementById('feuille');
+// Les exercices avec une charge à noter (aucun pour un circuit au poids du corps : le bouton est alors caché)
+function exercicesACharger(reel) {
   const plan = etat.plansSport && etat.plansSport[lundiDe(reel.date)];
   const prevu = plan && plan.jours[reel.date];
-  if (prevu && prevu.mode === 'poids') { informer('Pas de charge à noter', 'C’était un circuit au poids du corps.'); return; }
+  if (prevu && prevu.mode === 'poids') return [];
   const source = prevu && prevu.type === 'muscu' ? prevu.exercices : EXERCICES_REFERENCE.map((id) => ({ id, reps: '8' }));
-  const lignes = source.map((e) => ({ e, v: exercicePourAffichage(e.id) }))
+  return source.map((e) => ({ e, v: exercicePourAffichage(e.id) }))
     .filter(({ e, v }) => v && v.lieu === 'salle' && v.id === e.id && ['haut', 'bas'].includes(EXERCICES[e.id].cat));
-  if (!lignes.length) { informer('Pas de charge à noter', 'Les exercices de cette séance se font au poids du corps.'); return; }
+}
+function ouvrirCharges(reel) {
+  const feuille = document.getElementById('feuille');
+  const lignes = exercicesACharger(reel);
+  if (!lignes.length) return;
+  const plan = etat.plansSport && etat.plansSport[lundiDe(reel.date)];
+  const prevu = plan && plan.jours[reel.date];
   const deja = reel.charges || {};
   feuille.innerHTML = `
     <div class="feuille-haut">

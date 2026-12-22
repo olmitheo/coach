@@ -76,7 +76,11 @@ function semaineDepuisDebut(lundi) {
 }
 
 // ----- Le réel -----
-function seancesDuJour(date) { return (etat.seances || []).filter((s) => s.date === date); }
+// Les vraies séances d'un jour. Une marche (ou une petite activité) enregistrée par Whoop n'en est pas une :
+// elle est rangée à part, dans les « activités du jour », et ne change rien à la semaine.
+function seancesDuJour(date) { return (etat.seances || []).filter((s) => s.date === date && !estActivite(s)); }
+function activitesDuJour(date) { return (etat.seances || []).filter((s) => s.date === date && estActivite(s)); }
+function estActivite(s) { return s.source === 'whoop' && !!s.whoop && activiteLegereWhoop(s.whoop.sport); }
 function seanceRealisee(s) { return s.statut !== 'pas-faite'; }
 
 // Allure en secondes par km, à partir de la durée (min) et de la distance (km)
@@ -275,12 +279,24 @@ const VOLUME_MUSCU = {
 const EXERCICES_LOURDS = ['developpe-couche', 'chest-press', 'developpe-incline', 'dips', 'tractions', 'tirage-vertical',
   'rowing-haltere', 'rowing-machine', 'developpe-militaire', 'squat-barre', 'goblet-squat', 'presse', 'squat-bulgare', 'sdt-roumain', 'hip-thrust'];
 const REPOS_AUTRES = 90;
-const REPOS_CIRCUIT = 30;        // entre deux exercices d'un circuit
+const REPOS_CIRCUIT = 60;        // entre deux exercices d'un circuit
 const REPOS_TOUR = 150;          // entre deux tours d'un circuit
 function reposExercice(id, niveau, style, court) {
   if (!EXERCICES_LOURDS.includes(id)) return REPOS_AUTRES;
   const repos = Math.max(120, Math.min(180, VOLUME_MUSCU[niveau].repos + REPOS_PHASE[style]));
   return court ? 120 : repos;
+}
+// Les séances déjà construites (aujourd'hui déjà noté, jours passés) prennent aussi les nouveaux repos
+function majRepos(plan) {
+  Object.values(plan.jours || {}).flatMap((s) => (s ? [s, s.normale] : [])).filter((s) => s && s.type === 'muscu').forEach((s) => {
+    (s.exercices || []).forEach((e) => {
+      e.repos = s.mode === 'poids' ? REPOS_CIRCUIT
+        : EXERCICES_LOURDS.includes(e.id) ? Math.max(120, Math.min(180, e.repos || 0)) : REPOS_AUTRES;
+    });
+    if (s.mode === 'poids' && s.description) {
+      s.description = s.description.replace(/avec [^,]+ de pause, puis .+? de repos entre les tours/, `avec ${texteRepos(REPOS_CIRCUIT)} de pause, puis ${texteRepos(REPOS_TOUR)} de repos entre les tours`);
+    }
+  });
 }
 // 30 -> « 30 s », 90 -> « 1 min 30 », 120 -> « 2 min »
 function texteRepos(s) {
@@ -645,7 +661,7 @@ function placerElements(jours, fixes, elements, avant, options = {}) {
   return meilleur;
 }
 
-const VERSION_PLAN = 10; // à augmenter quand la façon de construire la semaine change
+const VERSION_PLAN = 11; // à augmenter quand la façon de construire la semaine change
 
 // Construit (ou reconstruit) la semaine à partir du jour « depuis ».
 // Les jours d'avant ne changent pas : on tient compte de ce qui y a vraiment été fait.
@@ -887,8 +903,11 @@ function planDeLaSemaine(lundi) {
     if (ajouterJours(lundi, 6) < auj) return { jours: {} }; // semaine passée sans plan
     planifierSemaine(lundi, lundi > auj ? lundi : auj);
     sauver();
-  } else if (etat.plansSport[lundi].version !== VERSION_PLAN && ajouterJours(lundi, 6) >= auj) {
-    reorganiser(lundi); // semaine construite par une ancienne version de l'appli : on refait la suite
+  } else if (etat.plansSport[lundi].version !== VERSION_PLAN) {
+    // Semaine construite par une ancienne version de l'appli : les repos partout, puis on refait la suite
+    majRepos(etat.plansSport[lundi]);
+    etat.plansSport[lundi].version = VERSION_PLAN;
+    if (ajouterJours(lundi, 6) >= auj) reorganiser(lundi);
     sauver();
   }
   return etat.plansSport[lundi];

@@ -133,18 +133,35 @@ function rafraichirApresWhoop() {
 // Le sport Whoop -> le type de séance de l'appli
 function typeDepuisWhoop(sport) {
   const s = String(sport || '').toLowerCase().replace(/[_-]/g, ' ');
-  if (/padel|paddle/.test(s)) return 'padel';
+  if (/padel|paddle ?tennis|^tennis/.test(s)) return 'padel'; // le tennis compte comme du padel
+  if (/walk|hik|ruck|stroller/.test(s)) return 'marche'; // avant « track », « run »…
   if (/run|jog|track/.test(s)) return 'footing';
   if (/cycl|spin|bik|velo/.test(s)) return 'velo';
   if (/row/.test(s)) return 'rameur';
   if (/weight|strength|power|functional|crossfit|body ?build|calisthenics/.test(s)) return 'muscu';
   if (/yoga|stretch|pilates|mobility/.test(s)) return 'mobilite';
-  if (/walk|hik|ruck/.test(s)) return 'marche';
   return 'autre';
 }
+const NOMS_WHOOP = {
+  activity: 'Non précisée', other: 'Non précisée', walking: 'Marche', 'race walking': 'Marche rapide', 'dog walking': 'Promenade du chien', hiking: 'Randonnée', 'hiking rucking': 'Randonnée', rucking: 'Marche avec sac',
+  running: 'Course', 'trail running': 'Trail', 'track & field': 'Athlétisme', padel: 'Padel', 'paddle tennis': 'Padel', tennis: 'Padel', 'table tennis': 'Tennis de table', pickleball: 'Pickleball', squash: 'Squash', badminton: 'Badminton',
+  cycling: 'Vélo', 'mountain biking': 'VTT', spinning: 'Vélo en salle', spin: 'Vélo en salle', rowing: 'Rameur', weightlifting: 'Muscu', powerlifting: 'Force athlétique', 'functional fitness': 'Entraînement fonctionnel', 'strength trainer': 'Muscu', crossfit: 'CrossFit',
+  hiit: 'HIIT', soccer: 'Football', football: 'Football américain', basketball: 'Basket', volleyball: 'Volley', handball: 'Handball', rugby: 'Rugby', baseball: 'Baseball', golf: 'Golf', dance: 'Danse', swimming: 'Natation', surfing: 'Surf',
+  paddleboarding: 'Paddle', kayaking: 'Kayak', skiing: 'Ski', snowboarding: 'Snowboard', 'cross country skiing': 'Ski de fond', 'ice skating': 'Patinage', 'rock climbing': 'Escalade', climbing: 'Escalade', climber: 'Escalade',
+  boxing: 'Boxe', kickboxing: 'Kick-boxing', 'martial arts': 'Arts martiaux', 'jiu jitsu': 'Jiu-jitsu', wrestling: 'Lutte', gymnastics: 'Gymnastique', 'jumping rope': 'Corde à sauter', elliptical: 'Vélo elliptique', stairmaster: 'Escaliers', 'horseback riding': 'Équitation', triathlon: 'Triathlon', duathlon: 'Duathlon',
+  yoga: 'Yoga', 'hot yoga': 'Yoga', pilates: 'Pilates', stretching: 'Étirements', meditation: 'Méditation', sauna: 'Sauna', 'ice bath': 'Bain froid', breathwork: 'Respiration'
+};
 function nomSportWhoop(sport) {
-  const s = String(sport || 'activité').replace(/[_-]/g, ' ');
-  return s.charAt(0).toUpperCase() + s.slice(1);
+  const s = String(sport || 'activity').toLowerCase().replace(/[_-]/g, ' ').trim();
+  if (NOMS_WHOOP[s]) return NOMS_WHOOP[s];
+  const type = typeDepuisWhoop(s);
+  if (type === 'footing') return 'Course';
+  return type === 'autre' ? 'Autre sport' : TYPES_REELS[type].nom; // jamais de nom en anglais
+}
+// Les activités qui ne sont pas des séances de sport (« activity » : Whoop n'a pas reconnu le sport)
+function activiteLegereWhoop(sport) {
+  const s = String(sport || 'activity').toLowerCase().replace(/[_-]/g, ' ').trim();
+  return typeDepuisWhoop(s) === 'marche' || /^(activity|other|sauna|steam room|ice bath|cold plunge|meditation|breathwork|massage.*|commuting|driving|cooking|cleaning|household.*|yard ?work|gardening|gaming|shopping|childcare|napping|sleep)$/.test(s);
 }
 // La séance prévue ce jour-là correspond-elle à ce que Whoop a enregistré ?
 function correspondAuPrevu(type, prevu) {
@@ -230,6 +247,9 @@ function appliquerWhoop() {
     const deja = etat.seances.find((s) => s.whoop && s.whoop.id === id);
     if (deja) {
       if (JSON.stringify(deja.whoop) !== JSON.stringify(infos)) { deja.whoop = infos; change = true; }
+      if (estActivite(deja) && (deja.statut !== 'ajoutee' || deja.planId)) { // une marche ne remplit plus la séance prévue
+        deja.statut = 'ajoutee'; delete deja.planId; semainesTouchees.add(lundiDe(jour)); change = true;
+      }
       if (deja.source === 'whoop' && deja.type === 'autre' && type !== 'autre') { deja.type = type; change = true; } // la marche a maintenant son type
       return;
     }
@@ -251,9 +271,10 @@ function appliquerWhoop() {
       ...(distance && TYPES_REELS[type]?.course ? { distance, allure: Math.round(allureDe(w.minutes, distance)) } : {})
     };
     etat.seances.push(seance);
+    change = true;
+    if (estActivite(seance)) return; // une marche ne change rien à la semaine
     majReferencesDepuis(seance);
     semainesTouchees.add(lundiDe(jour));
-    change = true;
   });
 
   // 4. Un jour où une séance était prévue : la séance Whoop devient le « réel » de cette séance

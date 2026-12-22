@@ -85,6 +85,10 @@ html[data-theme="menthe"] {
 /* touch-action : pas de zoom quand on touche deux fois vite un bouton ; overflow-x : jamais de défilement de côté */
 html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
 html, body { overflow-x: clip; }
+body { overflow-wrap: break-word; }
+/* Dans une ligne, chaque morceau peut rétrécir : un texte long passe à la ligne au lieu de pousser l'écran */
+main > *, dialog > *, .titre-ligne > *, .ligne > *, .case > *, .champ-ligne > *, .deux-boutons > * { min-width: 0; }
+.titre-ligne > button, .ligne > button { flex: none; } /* « Annuler » reste en un seul mot */
 /* Un panneau ou un message est ouvert : l'écran derrière ne bouge plus */
 html:has(dialog[open]) { overflow: hidden; }
 body {
@@ -163,11 +167,11 @@ section { display: flex; flex-direction: column; gap: 10px; }
   height: 44px; background: transparent; color: var(--texte);
   border: 1px solid var(--bord); font-size: 15px; font-weight: 500;
 }
-.deux-boutons { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.deux-boutons { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
 
 /* ===== Formulaires ===== */
 .champ { display: flex; flex-direction: column; gap: 6px; font-size: 14px; color: var(--discret); }
-.champ-ligne { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.champ-ligne { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
 .saisie {
   height: 44px; width: 100%; border: 1px solid var(--bord); border-radius: 8px;
   background: transparent; padding: 0 12px; font-size: 16px; color: var(--texte);
@@ -184,7 +188,7 @@ fieldset { border: 0; margin: 0; padding: 0; display: flex; flex-direction: colu
 legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--discret); }
 
 /* Boutons à choix (segments) : de vrais boutons radio, cachés derrière une étiquette */
-.segments { display: grid; grid-auto-columns: 1fr; grid-auto-flow: column; border: 1px solid var(--bord); border-radius: 10px; overflow: hidden; }
+.segments { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; border: 1px solid var(--bord); border-radius: 10px; overflow: hidden; }
 .segments label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; font-size: 15px; color: var(--texte); cursor: pointer; }
 .segments label + label { border-left: 1px solid var(--bord); }
 .segments input, .choix-liste input { position: absolute; opacity: 0; width: 1px; height: 1px; }
@@ -290,12 +294,12 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .bouton-favori { align-self: flex-start; border: 0; background: transparent; padding: 6px 0; min-height: 44px; font-size: 15px; color: var(--accent-texte); }
 
 /* Jours d'entraînement : sept pastilles rondes sur une ligne */
-.pastilles.jours { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+.pastilles.jours { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .pastilles.jours label { justify-content: center; padding: 0; aspect-ratio: 1; min-height: 0; border-radius: 50%; font-weight: 600; }
 /* Texte lu par VoiceOver mais caché à l'écran */
 /* masque : bloc retiré de l'écran (cache : texte lu seulement par VoiceOver) */
 .masque { display: none !important; }
-.bloc-sport { display: grid; gap: 20px; }
+.bloc-sport { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; }
 .cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Détail du calcul, dans le profil */
@@ -304,39 +308,39 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .detail-calcul summary::-webkit-details-marker { display: none; }
 .detail-calcul summary::after { content: "+"; font-size: 20px; font-weight: 400; }
 .detail-calcul[open] summary::after { content: "−"; }
-.etapes-calcul { display: grid; gap: 14px; padding-bottom: 8px; }
-.etape-calcul { display: grid; gap: 2px; font-size: 14px; font-variant-numeric: tabular-nums; }
+.etapes-calcul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-bottom: 8px; }
+.etape-calcul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .etape-calcul b { font-weight: 600; }
 
 /* Poids d'une unité, modifiable (écran de quantité) */
 .poids-unite { display: flex; align-items: center; justify-content: space-between; gap: 12px; font-size: 14px; color: var(--discret); min-height: 44px; }
 .lien { border: 0; background: transparent; padding: 0 0 0 8px; min-height: 44px; font-size: 15px; font-weight: 600; color: var(--accent-texte); }
-.modifier-poids { display: grid; gap: 12px; padding: 12px; border: 1px solid var(--ligne); border-radius: 12px; }
+.modifier-poids { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; padding: 12px; border: 1px solid var(--ligne); border-radius: 12px; }
 .modifier-poids .bouton { width: 100%; }
 .rubrique-calcul { font-size: 14px; font-weight: 600; padding-top: 4px; }
 .proposition { border: 1px solid var(--accent); }
 .proposition .bouton { width: 100%; }
 
 /* Repas : progression de la journée (calories, puis protéines, glucides, lipides) */
-.progression { display: grid; gap: 10px; padding: 12px 0 14px; border-top: 1px solid var(--ligne); border-bottom: 1px solid var(--ligne); }
+.progression { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 0 14px; border-top: 1px solid var(--ligne); border-bottom: 1px solid var(--ligne); }
 .progression .titre-ligne { align-items: baseline; font-size: 15px; }
 .progression .titre-ligne b { font-size: 22px; font-weight: 600; }
 .progression .reste { color: var(--discret); }
 .progression .reste.plus { color: var(--depasse-texte); font-weight: 600; }
 .barre > div.trop { background: var(--depasse); }
 .macros-barres { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
-.macros-barres > div { display: grid; gap: 4px; font-size: 12px; }
+.macros-barres > div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 4px; font-size: 12px; }
 .macros-barres .haut { display: flex; justify-content: space-between; gap: 4px; color: var(--discret); }
 .macros-barres .haut b { font-weight: 600; color: var(--texte); }
 .macros-barres .haut b.plus { color: var(--depasse-texte); }
 
 /* Compte : écran de connexion */
-.formulaire-compte { display: grid; gap: 14px; }
+.formulaire-compte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
 .message-compte:empty { display: none; }
-.liens-compte { display: grid; justify-items: start; gap: 0; }
+.liens-compte { display: grid; grid-template-columns: minmax(0, 1fr); justify-items: start; gap: 0; }
 .liens-compte .texte { display: flex; align-items: center; flex-wrap: wrap; }
 .liens-compte > .lien { padding-left: 0; }
-.sans-compte { display: grid; gap: 8px; padding-top: 16px; border-top: 1px solid var(--ligne); }
+.sans-compte { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding-top: 16px; border-top: 1px solid var(--ligne); }
 
 /* Suivi V2 : compte à rebours, bilan, flamme */
 .entete-droite { display: flex; align-items: center; gap: 4px; }
@@ -349,7 +353,7 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .joker { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid var(--accent-texte); }
 .joker.plein { background: var(--accent-texte); }
 .acces-bilan { display: flex; align-items: center; justify-content: space-between; gap: 12px; color: var(--texte); text-decoration: none; }
-.acces-bilan > span { display: grid; gap: 2px; }
+.acces-bilan > span { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .acces-bilan.pret { border: 1px solid var(--accent); }
 .message-coach p { font-size: 16px; line-height: 1.45; }
 .legende-objectif { color: var(--accent-texte); }
@@ -370,14 +374,14 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .jour-sport.aujourdhui { border-color: var(--bord); }
 .jour-sport.choisi { background: var(--texte); border-color: var(--texte); }
 .jour-sport.choisi span { color: var(--fond); }
-.tournois { display: grid; gap: 8px; }
+.tournois { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .tournois .pastilles.jours label:has(input:disabled) { opacity: 0.4; }
-.seance-du-jour { display: grid; gap: 10px; }
+.seance-du-jour { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .etiquette { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; border: 1px solid var(--bord); color: var(--discret); }
 .etiquette.intense { border-color: var(--accent); color: var(--accent-texte); }
 .liste-exercices { border-top: 1px solid var(--ligne); }
 .exercice { border-bottom: 1px solid var(--ligne); }
-.exercice summary { display: grid; gap: 2px; padding: 10px 0; cursor: pointer; list-style: none; }
+.exercice summary { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; padding: 10px 0; cursor: pointer; list-style: none; }
 .exercice summary::-webkit-details-marker { display: none; }
 .exercice summary .nom { font-size: 15px; }
 .exercice summary .discret, .exercice-detail .discret { font-size: 13px; }
@@ -388,24 +392,24 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .etape-test p, .etapes-test { margin: 4px 0; font-size: 14px; line-height: 1.45; }
 .etapes-test { padding-left: 20px; }
 .etapes-test li + li { margin-top: 4px; }
-.actions-seance { display: grid; gap: 10px; }
+.actions-seance { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .reels { border-top: 1px solid var(--ligne); }
-.reel { padding: 8px 0; border-bottom: 1px solid var(--ligne); display: grid; gap: 6px; }
+.reel { padding: 8px 0; border-bottom: 1px solid var(--ligne); display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .reel .lien { min-height: 32px; }
 .reel .titre-ligne > span { text-align: left; }
 .ressenti { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ressenti .discret { font-size: 13px; margin-right: 2px; }
 .ressenti button { min-height: 32px; padding: 0 12px; border: 1px solid var(--bord); border-radius: 16px; background: transparent; color: var(--texte); font: inherit; font-size: 13px; }
 .ressenti button[aria-pressed="true"] { background: var(--texte); color: var(--fond); border-color: var(--texte); }
-.formulaire-reel { display: grid; gap: 14px; align-content: start; }
-.formulaire-reel fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
+.formulaire-reel { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; align-content: start; }
+.formulaire-reel fieldset { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .formulaire-reel legend { padding: 0; margin-bottom: 8px; font-size: 15px; }
 .formulaire-reel select.saisie { width: 100%; }
 
 /* Réglages du sport */
-.formulaire-sport { display: grid; gap: 24px; }
-.formulaire-sport section { display: grid; gap: 10px; }
-.cases { display: grid; border-top: 1px solid var(--ligne); }
+.formulaire-sport { display: grid; grid-template-columns: minmax(0, 1fr); gap: 24px; }
+.formulaire-sport section { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
+.cases { display: grid; grid-template-columns: minmax(0, 1fr); border-top: 1px solid var(--ligne); }
 .case { display: flex; align-items: center; gap: 12px; min-height: 48px; border-bottom: 1px solid var(--ligne); cursor: pointer; font-size: 15px; }
 .case input { width: 20px; height: 20px; accent-color: var(--accent); flex: none; margin: 0; }
 .case .nom { display: block; }
@@ -414,19 +418,19 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .groupe-exclus summary { display: flex; justify-content: space-between; align-items: center; min-height: 48px; cursor: pointer; font-size: 15px; }
 .groupe-exclus .cases { border-top: 0; padding-left: 4px; }
 .groupe-exclus .case:last-child { border-bottom: 0; }
-.seance-du-jour .titre-ligne > span { white-space: nowrap; }
+.seance-du-jour > .titre-ligne > .discret { white-space: nowrap; flex: none; } /* la durée seulement : le reste passe à la ligne */
 
 /* Références (profil sport) et charges */
-.references { display: grid; gap: 10px; }
+.references { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .references h3, .apercu-references h3 { margin: 8px 0 0; font-size: 15px; }
-.ligne-reference { display: grid; grid-template-columns: 1fr 96px auto 56px; align-items: center; gap: 6px; font-size: 14px; }
+.ligne-reference { display: grid; grid-template-columns: minmax(0, 1fr) 96px auto 56px; align-items: center; gap: 6px; font-size: 14px; }
 .ligne-reference .saisie { width: 100%; min-width: 0; }
 .apercu-references ul { margin: 6px 0 0; padding-left: 18px; font-size: 14px; line-height: 1.5; }
 .gauche-lien { padding-left: 0; justify-self: start; min-height: 32px; }
 
 /* Préférences d'entraînement */
-.preferences { display: grid; gap: 14px; }
-.preference { border: 0; padding: 0; margin: 0; display: grid; gap: 6px; }
+.preferences { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+.preference { border: 0; padding: 0; margin: 0; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .preference legend { padding: 0; margin-bottom: 6px; font-size: 15px; }
 .preference .segments label { font-size: 13px; text-align: center; padding: 0 4px; line-height: 1.2; }
 .pourquoi { margin: 0; padding: 8px 10px; border-left: 3px solid var(--bord); background: var(--fond); border-radius: 4px; font-size: 14px; line-height: 1.4; }
@@ -442,7 +446,7 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 
 /* Pendant la séance */
 .repos-prevu { font-size: 14px; padding: 8px 10px; border-radius: 8px; background: var(--carte); color: var(--texte); }
-.exo-seance { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--ligne); }
+.exo-seance { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--ligne); }
 .exo-seance .titre-ligne b { font-weight: 600; }
 .serie { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
 .serie .saisie { min-width: 0; }
@@ -450,24 +454,24 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .case-serie { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--bord); background: transparent; color: transparent; font-size: 20px; font-weight: 700; }
 .case-serie[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
 .record { color: var(--accent-texte); font-weight: 600; font-size: 14px; }
-.records { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 16px; }
+.records { margin: 0; padding-left: 20px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; font-size: 16px; }
 .carte.douleur { border-left: 3px solid var(--depasse); }
 .formulaire-reel .case { border-bottom: 0; }
 
 /* Whoop */
-.carte.recup-basse { border-left: 3px solid var(--depasse); display: grid; gap: 10px; }
+.carte.recup-basse { border-left: 3px solid var(--depasse); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .chiffres-whoop { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 12px; margin-bottom: 6px; }
-.chiffres-whoop div { display: grid; gap: 2px; }
+.chiffres-whoop div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .chiffres-whoop b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 .recup-haute { color: #1F9D55; }
 .recup-moyenne { color: #C98A00; }
 .recup-basse:not(.carte) { color: var(--depasse); }
 
 /* Parcours : phases, paliers, pause */
-.carte.parcours { display: grid; gap: 10px; }
+.carte.parcours { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .carte.parcours h2 { margin: 0; }
 .carte.bravo { border-left: 3px solid var(--accent); }
-.choix-suite { display: grid; gap: 8px; }
+.choix-suite { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .carte.palier { gap: 8px; }
 
 /* Les messages de l'appli (à la place des alertes de Safari) */
@@ -476,11 +480,11 @@ dialog.message {
   margin: auto; border: 0; border-radius: 16px; padding: 20px;
   background: var(--fond); color: var(--texte); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
 }
-dialog.message[open] { display: grid; gap: 12px; }
+dialog.message[open] { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
 dialog.message::backdrop { background: rgba(0, 0, 0, 0.45); }
-.message-boutons { display: grid; gap: 8px; margin-top: 4px; }
+.message-boutons { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; margin-top: 4px; }
 .bouton.danger { background: #B93A2B; color: #FFFFFF; }
-.seance-aujourdhui { display: grid; gap: 8px; }
+.seance-aujourdhui { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
 .seance-aujourdhui .texte { margin: 0; }
 
 /* Version de l'appli et bandeau de mise à jour */
@@ -491,13 +495,16 @@ dialog.message::backdrop { background: rgba(0, 0, 0, 0.45); }
 .bandeau-maj .bouton { width: auto; min-height: 40px; padding: 0 16px; }
 
 /* Notifications : la liste des rappels du Profil */
-.rappels { display: grid; gap: 10px; margin: 8px 0; }
+.rappels { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; margin: 8px 0; }
 .ligne-rappel { display: flex; align-items: center; justify-content: space-between; gap: 12px; }
 .ligne-rappel .case { flex: 1; align-items: flex-start; }
 .ligne-rappel .heure { width: 6.5em; flex: none; }
 .jours-pesee { border: 0; margin: -4px 0 0; padding: 0; }
 
 /* Ce qu'on remarque */
-.liens-perso { margin: 0 0 8px; padding-left: 18px; display: grid; gap: 10px; line-height: 1.45; }
+.liens-perso { margin: 0 0 8px; padding-left: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; line-height: 1.45; }
 .detail-liens summary { cursor: pointer; color: var(--accent); font-size: 15px; padding: 6px 0; }
-.detail-liens ul { margin: 6px 0 0; padding-left: 18px; display: grid; gap: 10px; font-size: 14px; line-height: 1.45; }
+.detail-liens ul { margin: 6px 0 0; padding-left: 18px; display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; font-size: 14px; line-height: 1.45; }
+
+/* Une marche ou une petite activité Whoop : en petit, ce n'est pas une séance de sport */
+.activites-jour { font-size: 13px; color: var(--discret); line-height: 1.45; }
