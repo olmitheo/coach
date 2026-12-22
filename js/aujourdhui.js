@@ -8,7 +8,7 @@ const ecranAujourdhui = {
   html() {
     const cle = cleDuJour();
     if (majParcours()) sauver(); // phases, paliers, fin de pause
-    const rappels = [htmlMessageFlamme(), htmlCartesParcours(), htmlAccesBilan(true), htmlProposition(), htmlRappelPesee()].join('');
+    const rappels = [htmlMessageFlamme(), htmlCartesParcours(), htmlAccesBilan(true), htmlProposition()].join('');
 
     return `
       <div class="sobre">
@@ -24,6 +24,7 @@ const ecranAujourdhui = {
         ${htmlCarteCalories(cle)}
         ${htmlSeanceAujourdhui()}
         ${rappels}
+        ${htmlCartePoids(cle)}
       </div>`;
   },
   brancher() {
@@ -91,10 +92,15 @@ function htmlBarresWhoop(cle) {
     </a>`;
 }
 
-// Aucune pesée depuis 7 jours : un petit rappel
-function htmlRappelPesee() {
-  if (poidsMoyen7j() !== null) return '';
-  return '<a class="carte carte-lien auj-ligne" href="#suivi"><span>Aucune pesée cette semaine</span><span class="lien-discret">Me peser</span></a>';
+// La carte Poids : la courbe des 4 dernières semaines (vide au début, avec l'objectif déjà tracé)
+function htmlCartePoids(cle) {
+  const moyenne = poidsMoyen7j(cle);
+  return `
+    <a class="carte carte-lien" href="#suivi" aria-label="Poids : ouvrir le suivi">
+      <div class="auj-ligne"><h2>Poids</h2><span class="lien-discret">Me peser</span></div>
+      ${moyenne !== null ? `<div><b class="auj-titre">${fmt(moyenne, 1)} kg</b> <span class="discret">en moyenne sur 7 jours</span></div>` : ''}
+      ${dessinerCourbe(ajouterJours(cle, -27), cle)}
+    </a>`;
 }
 
 // La carte « Nouvel objectif proposé », une fois par semaine au plus

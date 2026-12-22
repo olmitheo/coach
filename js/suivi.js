@@ -114,10 +114,18 @@ const ecranSuivi = {
 
 // Dessine la courbe : points gris = pesées, trait = moyenne 7 jours, pointillés = poids visé
 function htmlGraphique(debut, fin) {
+  const montrerVise = objectifAvecPoids(etat.profil) && etat.profil.poidsVise;
+  return `${dessinerCourbe(debut, fin)}
+    <div class="discret" style="display: flex; gap: 16px">
+      <span><span aria-hidden="true">●</span> Pesées</span>
+      <span><span aria-hidden="true">━</span> Moyenne 7 jours</span>
+      ${montrerVise ? '<span class="legende-objectif"><span aria-hidden="true">┅</span> Objectif</span>' : ''}
+    </div>`;
+}
+
+// La courbe seule. Sans pesée, le cadre et l'objectif sont dessinés autour du poids actuel.
+function dessinerCourbe(debut, fin) {
   const pesees = etat.pesees.filter((p) => p.date >= debut && p.date <= fin);
-  if (pesees.length === 0) {
-    return '<p class="discret">Ajoute une pesée pour voir apparaître ta courbe.</p>';
-  }
 
   const L = 350, H = 180;
   const gauche = 36, droite = 4, haut = 10, bas = 26;
@@ -131,6 +139,7 @@ function htmlGraphique(debut, fin) {
 
   // Les bornes du graphique
   const valeurs = pesees.map((p) => p.kg).concat(moyennes.filter((m) => m.kg !== null).map((m) => m.kg));
+  if (!valeurs.length) valeurs.push(poidsActuel().kg);
   let min = Math.min(...valeurs);
   let max = Math.max(...valeurs);
   // La ligne de l'objectif est toujours visible : le graphique s'agrandit pour la montrer
@@ -158,7 +167,7 @@ function htmlGraphique(debut, fin) {
   });
 
   const points = pesees.map((p) =>
-    `<circle cx="${x(p.date).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="${periodeSuivi > 91 ? 1.5 : 2.5}" style="fill: var(--bord)"/>`).join('');
+    `<circle cx="${x(p.date).toFixed(1)}" cy="${y(p.kg).toFixed(1)}" r="${nbJours > 91 ? 1.5 : 2.5}" style="fill: var(--bord)"/>`).join('');
 
   const ligneVise = montrerVise ? `
     <path d="M${gauche} ${y(vise).toFixed(1)}H${L}" stroke-dasharray="4 4" style="stroke: var(--accent-texte)"/>
@@ -175,10 +184,6 @@ function htmlGraphique(debut, fin) {
       <path d="${chemin}" fill="none" stroke-width="2" stroke-linejoin="round" stroke-linecap="round" style="stroke: var(--texte)"/>
       <text x="${gauche}" y="${H - 6}" font-size="12" style="fill: var(--discret)">${dateCourte(debut)}</text>
       <text x="${L}" y="${H - 6}" text-anchor="end" font-size="12" style="fill: var(--discret)">${dateCourte(fin)}</text>
-    </svg>
-    <div class="discret" style="display: flex; gap: 16px">
-      <span><span aria-hidden="true">●</span> Pesées</span>
-      <span><span aria-hidden="true">━</span> Moyenne 7 jours</span>
-      ${montrerVise ? '<span class="legende-objectif"><span aria-hidden="true">┅</span> Objectif</span>' : ''}
-    </div>`;
+      ${pesees.length ? '' : `<text x="${(gauche + L) / 2}" y="${(H - bas + haut) / 2 - 12}" text-anchor="middle" font-size="13" style="fill: var(--discret)">Aucune pesée pour l’instant</text>`}
+    </svg>`;
 }
