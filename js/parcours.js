@@ -252,7 +252,7 @@ function htmlCartesParcours() {
     return cartes.join('');
   }
   if (enReprise(auj)) {
-    cartes.push(`<p class="pourquoi">Semaine de reprise jusqu’au ${dateCourte(p.reprise.fin)} : une séance de moins, et des séances de muscu plus courtes.</p>`);
+    cartes.push(`<div class="titre-info discret"><span>Semaine de reprise jusqu’au ${dateCourte(p.reprise.fin)}</span>${boutonInfo('Semaine de reprise', 'Une séance de moins cette semaine, et des séances de muscu plus courtes.')}</div>`);
   }
   if (!parcoursActif(p)) return cartes.join('');
   const pc = p.parcours;
@@ -295,7 +295,7 @@ function htmlCartesParcours() {
         <button class="bouton secondaire" type="button" data-parcours="continuer">Non merci, je continue</button>
       </section>`);
   } else if (enMaintienPrevu(auj)) {
-    cartes.push(`<p class="pourquoi">Semaines de maintien jusqu’au ${dateCourte(pc.maintien.fin)} : calories à ta dépense, séances plus légères. La phase ${pc.phase.numero + 1} commence ensuite.</p>`);
+    cartes.push(`<div class="titre-info discret"><span>Maintien jusqu’au ${dateCourte(pc.maintien.fin)}</span>${boutonInfo('Semaines de maintien', `Calories à ta dépense, séances plus légères. La phase ${pc.phase.numero + 1} commence ensuite.`)}</div>`);
   } else if (!pc.nouvellePhaseVue && pc.phase.numero > 1) {
     const style = STYLES_PHASE[stylePhase(pc.phase.numero)];
     cartes.push(`

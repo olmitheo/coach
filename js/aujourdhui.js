@@ -2,7 +2,7 @@
 // aujourdhui.js : l'écran d'accueil, le résumé de la journée
 // ============================================================
 
-// Seulement l'essentiel du jour : calories, séance, récupération, et un rappel s'il y en a un.
+// Seulement l'essentiel du jour : récupération et effort, palier, calories, séance, et un rappel s'il y en a un.
 // Le détail des repas est dans Repas, le poids et les paliers dans Suivi.
 const ecranAujourdhui = {
   html() {
@@ -19,10 +19,10 @@ const ecranAujourdhui = {
           </div>
           <div class="entete-droite">${htmlBadgeFlamme()}${boutonProfil()}</div>
         </header>
+        ${htmlBarresWhoop(cle)}
         ${htmlPalierCourt()}
         ${htmlCarteCalories(cle)}
         ${htmlSeanceAujourdhui()}
-        ${htmlCarteRecuperation(cle)}
         ${rappels}
       </div>`;
   },
@@ -72,21 +72,23 @@ function htmlCarteCalories(cle) {
     </a>`;
 }
 
-// La carte Récupération : le score Whoop du matin et le sommeil (rien si Whoop n'est pas relié)
-function htmlCarteRecuperation(cle) {
+// Tout en haut : la récupération du matin et l'effort du jour, en deux barres (rien si Whoop n'est pas relié)
+function htmlBarresWhoop(cle) {
   if (!cacheWhoop.connecte) return '';
   const r = recuperationDu(cle);
   const s = sommeilDu(cle);
+  const effort = effortDu(cle);
+  const barre = (nom, valeur, pourcent, classe, detail) => `
+      <span>
+        <span class="auj-ligne"><span>${nom}</span><b class="${classe}">${valeur}</b></span>
+        <span class="barre epaisse"><span class="${classe}" style="width: ${Math.max(0, Math.min(100, Math.round(pourcent)))}%"></span></span>
+        <span class="discret">${detail}</span>
+      </span>`;
   return `
-    <section class="carte auj-recup">
-      <a class="carte-lien" href="#suivi" aria-label="Récupération : ouvrir le suivi">
-        <h2>Récupération</h2>
-        ${r || s ? `<div class="auj-deux">
-          <div>${r ? `<b class="recup-${couleurRecup(r.score)}">${fmt(r.score)} %</b>` : '<b>–</b>'}<span class="discret">score du matin</span></div>
-          <div><b>${s ? texteMinutes(s.minutes) : '–'}</b><span class="discret">de sommeil</span></div>
-        </div>` : '<div class="discret">Pas encore de données ce matin</div>'}
-      </a>
-    </section>`;
+    <a class="auj-whoop" href="#suivi">
+      ${barre('Récupération', r ? `${fmt(r.score)} %` : '–', r ? r.score : 0, r ? `recup-${couleurRecup(r.score)}` : '', s ? `${texteMinutes(s.minutes)} de sommeil` : 'Pas encore de données')}
+      ${barre('Effort', effort === null ? '–' : fmt(effort, 1), effort === null ? 0 : (effort / EFFORT_MAXIMUM) * 100, effort === null ? '' : 'effort-whoop', `sur ${EFFORT_MAXIMUM}`)}
+    </a>`;
 }
 
 // Aucune pesée depuis 7 jours : un petit rappel

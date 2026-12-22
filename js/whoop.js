@@ -63,6 +63,13 @@ function recuperationDu(date) {
   const r = whoopDe('recuperation').find((l) => l.jour === date);
   return r && r.donnees.etat === 'SCORED' && !r.donnees.calibrage && typeof r.donnees.score === 'number' ? r.donnees : null;
 }
+// L'effort de la journée (le « strain » de Whoop, de 0 à 21) : il monte au fil du jour
+const EFFORT_MAXIMUM = 21;
+function effortDu(date) {
+  const cycles = whoopDe('cycle').filter((l) => l.jour === date && typeof l.donnees.effort === 'number')
+    .sort((a, b) => String(b.donnees.debut).localeCompare(String(a.donnees.debut)));
+  return cycles.length ? cycles[0].donnees.effort : null;
+}
 function sommeilDu(date) {
   const nuits = whoopDe('sommeil').filter((l) => l.jour === date && !l.donnees.sieste && l.donnees.etat === 'SCORED');
   if (!nuits.length) return null;

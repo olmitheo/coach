@@ -463,7 +463,7 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .chiffres-whoop b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
 /* Les couleurs de Whoop, plus claires sur les thèmes sombres */
 .recup-haute { color: #1B7F47; }
-.recup-moyenne { color: #B45F00; }
+.recup-moyenne { color: #A65500; }
 .recup-basse { color: #C8321F; }
 html[data-theme="nuit"] .recup-haute, html[data-theme="sapin"] .recup-haute { color: #4CC98A; }
 html[data-theme="nuit"] .recup-moyenne, html[data-theme="sapin"] .recup-moyenne { color: #F0A04B; }
@@ -542,9 +542,6 @@ html[data-theme="blanc"] .sobre { --surface: #FFFFFF; } /* blanc sur blanc : une
 .auj-macros > div { display: flex; flex-direction: column; gap: 2px; }
 .auj-macros .barre { margin-top: 4px; }
 .auj-macros b { font-weight: 600; }
-.auj-deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-.auj-deux > div { display: flex; flex-direction: column; gap: 2px; }
-.auj-deux b { font-size: 20px; font-weight: 600; }
 .lien-discret { align-self: center; min-height: 44px; margin: -8px 0 -12px; padding: 0 8px; border: 0; background: transparent; font-size: 14px; color: var(--discret); text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--bord); }
 .auj-ligne > .lien-discret { margin: 0; display: inline-flex; align-items: center; min-height: 0; }
 /* La petite icône « i » : l'explication s'ouvre dans un message (zone de toucher de 44 px) */
@@ -604,3 +601,11 @@ html[data-theme="blanc"] .sobre { --surface: #FFFFFF; } /* blanc sur blanc : une
 .sobre h2.auj-titre { font-size: 20px; font-weight: 600; color: var(--texte); }
 .sobre .jour-sport.choisi .type, .sobre .jour-sport.choisi .marque { color: var(--fond); }
 .sobre .choix-semaine .lien { font-size: 26px; line-height: 1; }
+/* Récupération et effort, tout en haut d'Aujourd'hui */
+.auj-whoop { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; padding-top: 6px; font-size: 14px; color: var(--texte); text-decoration: none; }
+.auj-whoop > span { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.auj-whoop b { font-size: 16px; font-weight: 600; }
+.auj-whoop .barre, .auj-whoop .barre > span { display: block; }
+.auj-whoop .barre > span { background: currentColor; }
+.effort-whoop { color: #1F6FB8; }
+html[data-theme="nuit"] .effort-whoop, html[data-theme="sapin"] .effort-whoop { color: #6DB3F2; }
