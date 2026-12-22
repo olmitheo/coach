@@ -646,3 +646,25 @@ html[data-theme="nuit"] .effort-whoop, html[data-theme="sapin"] .effort-whoop { 
 .auj-haut h1, .auj-whoop b { white-space: nowrap; }
 .auj-haut .entete-droite { flex: none; }
 @media (max-width: 359px) { .bouton-coach span { display: none; } } /* petit écran : la bulle seule */
+
+/* ----- Menus, liste de courses, avec ce que j'ai ----- */
+.acces-menus { display: flex; gap: 8px; }
+.acces-menus button { flex: 1 1 auto; min-height: 44px; padding: 0 8px; border: 1px solid var(--bord); border-radius: 22px; background: transparent; color: var(--texte); font: inherit; font-size: 14px; }
+.plat-prevu { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.plat-prevu .lien-discret { flex: none; margin: 0 -8px 0 0; }
+.plat-nom { display: flex; flex-direction: column; gap: 2px; min-width: 0; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; font-size: 15px; text-align: left; overflow-wrap: anywhere; }
+.plat-nom b { font-weight: 600; }
+.plat-nom .discret { font-size: 13px; }
+.avis-plat { display: flex; align-items: center; justify-content: center; gap: 10px; }
+.avis-plat button { width: 52px; height: 44px; border: 1px solid var(--bord); border-radius: 22px; background: transparent; font-size: 20px; }
+.avis-plat button[aria-pressed="true"] { background: var(--texte); border-color: var(--texte); }
+.plat-prevu [hidden], .avis-plat[hidden], .carte > .bouton[hidden], .liens-discrets [hidden] { display: none; }
+.etapes-recette { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 10px; line-height: 1.45; }
+.courses .case { border-bottom: 1px solid var(--ligne); }
+.courses .case .nom { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.courses .case .valeur { flex: none; }
+.courses .case:has(input:checked) .valeur { color: var(--discret); }
+.jour-menu { display: flex; flex-direction: column; gap: 6px; width: 100%; padding: 14px 0; border: 0; border-bottom: 1px solid var(--ligne); background: transparent; color: inherit; font: inherit; font-size: 15px; text-align: left; }
+.plat-du-jour { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; font-size: 14px; }
+.bas-panneau { position: sticky; bottom: calc(-1 * (24px + env(safe-area-inset-bottom))); margin-bottom: calc(-1 * (24px + env(safe-area-inset-bottom))); padding: 10px 0 calc(24px + env(safe-area-inset-bottom)); background: var(--fond); }
+.total-repas[hidden] { display: none; }

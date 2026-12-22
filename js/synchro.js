@@ -67,7 +67,7 @@ function versLignes(e, uid) {
     donnees: {
       profil: e.profil, theme: e.theme, poidsUnites: e.poidsUnites,
       recents: e.recents, derniereProposition: e.derniereProposition,
-      flamme: e.flamme, bilanVu: e.bilanVu, tournois: e.tournois
+      flamme: e.flamme, bilanVu: e.bilanVu, tournois: e.tournois, menus: e.menus
     }
   });
   Object.keys(e.journal).forEach((jour) => {
@@ -95,7 +95,7 @@ function versLignes(e, uid) {
 function depuisLignes(t) {
   const e = etatVide();
   const d = (t.profils[0] && t.profils[0].donnees) || {};
-  ['profil', 'theme', 'poidsUnites', 'recents', 'derniereProposition', 'flamme', 'bilanVu', 'tournois'].forEach((cle) => {
+  ['profil', 'theme', 'poidsUnites', 'recents', 'derniereProposition', 'flamme', 'bilanVu', 'tournois', 'menus'].forEach((cle) => {
     if (d[cle] !== undefined && d[cle] !== null) e[cle] = d[cle];
   });
   const nombre = (v) => (v === null || v === undefined ? null : Number(v));

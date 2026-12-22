@@ -2,7 +2,8 @@
 // repas.js : le journal des repas, avec « Prévu » et « Mangé »
 // ============================================================
 // Chaque ligne du journal : { id, alimentId, mange: grammes, prevu: grammes ou null, portion: « 2 œufs » }
-// La colonne « Prévu » est cachée pour l'instant : on garde le champ pour plus tard.
+// Les aliments du menu (js/menus.js) s'affichent avec la quantité prévue ; ils entrent dans le journal
+// quand on tape la quantité mangée.
 
 let jourRepas = cleDuJour(); // le jour affiché (on peut passer à hier ou demain)
 
@@ -10,12 +11,12 @@ const ICONE_CROIX = '<svg width="18" height="18" viewBox="0 0 22 22" fill="none"
 
 const ecranRepas = {
   html() {
+    if (majMenus()) sauver();
     const cle = jourRepas;
-    const jour = journalDuJour(cle);
     const plan = planDuJour();
 
     const cartes = REPAS.map((r) => {
-      const liste = jour[r.id];
+      const liste = lignesDuRepas(cle, r.id);
       const lignes = liste.map((ligne) => htmlLigneAliment(ligne)).join('');
       // Repas vide : une petite carte ; sinon la liste, un bouton et deux liens discrets
       if (!liste.length) {
@@ -28,19 +29,22 @@ const ecranRepas = {
           <div class="liens-discrets">
             <button class="lien-discret" type="button" data-action="photo">Photo</button>
             <button class="lien-discret" type="button" data-action="scanner">Scanner</button>
+            ${menusActifs() && (menus().semaines[lundiDe(cle)] || {})[cle] && cle >= cleDuJour() ? '<button class="lien-discret" type="button" data-action="changer-plat">Idée de plat</button>' : ''}
           </div>
         </section>`;
       }
       return `
         <section class="carte" data-repas="${r.id}">
           <div class="auj-ligne"><h2 class="grand">${r.nom}</h2><b id="total-${r.id}"></b></div>
+          ${htmlPlatPrevu(cle, r.id)}
           <div>${lignes}</div>
           <div class="total-repas" id="macros-${r.id}"></div>
+          ${htmlAvisPlat(cle, r.id)}
           <button class="bouton secondaire" type="button" data-action="ajouter">Ajouter</button>
           <div class="liens-discrets">
             <button class="lien-discret" type="button" data-action="photo">Photo</button>
             <button class="lien-discret" type="button" data-action="scanner">Scanner</button>
-            <button class="lien-discret" type="button" data-action="enregistrer-plat">Enregistrer le plat</button>
+            <button class="lien-discret" type="button" data-action="enregistrer-plat" data-si-mange>Enregistrer le plat</button>
           </div>
         </section>`;
     }).join('');
@@ -74,6 +78,7 @@ const ecranRepas = {
           </div>
         </section>
 
+        ${htmlAccesMenus(cle)}
         ${cartes}
 
       </div>`;
@@ -87,8 +92,20 @@ const ecranRepas = {
     zone.addEventListener('input', (e) => {
       const champ = e.target.dataset.champ;
       if (!champ) return;
-      const ligne = trouverLigne(e.target.closest('[data-ligne]').dataset.ligne);
+      const id = e.target.closest('[data-ligne]').dataset.ligne;
+      const repasId = e.target.closest('[data-repas]').dataset.repas;
       const valeur = lireNombre(e.target.value);
+      let ligne = trouverLigne(id);
+      const duMenu = lignesDuRepas(jourRepas, repasId).find((l) => l.id === id && id.startsWith('m-'));
+      if (duMenu && valeur === null) { // quantité effacée : l'aliment redevient seulement « prévu »
+        const jour = jourEnregistre(jourRepas);
+        jour[repasId] = jour[repasId].filter((l) => l.id !== id);
+        sauver();
+        mettreAJourChiffres();
+        return;
+      }
+      if (!ligne && duMenu) ligne = noterLignePrevue(jourRepas, repasId, duMenu.alimentId, 0);
+      if (!ligne) return;
       ligne[champ] = valeur === null ? null : Math.max(0, Math.round(valeur * 10) / 10);
       delete ligne.portion;
       sauver();
@@ -102,6 +119,7 @@ const ecranRepas = {
       const carte = bouton.closest('[data-repas]');
       const repasId = carte ? carte.dataset.repas : null;
 
+      if (actionMenus(action, repasId, bouton)) return;
       if (action === 'jour-precedent') jourRepas = ajouterJours(jourRepas, -1);
       if (action === 'jour-suivant') jourRepas = ajouterJours(jourRepas, 1);
       if (action === 'ajouter') return ouvrirFeuilleAjout(repasId);
@@ -112,6 +130,14 @@ const ecranRepas = {
         const id = bouton.closest('[data-ligne]').dataset.ligne;
         const jour = jourEnregistre(jourRepas);
         jour[repasId] = jour[repasId].filter((l) => l.id !== id);
+        // Un aliment du menu : il est aussi retiré du plat prévu (et de la liste de courses)
+        const prevu = repasPrevu(jourRepas, repasId);
+        const enleve = prevu && prevu.lignes.find((l) => idLignePrevue(jourRepas, repasId, l.a) === id);
+        if (enleve) {
+          prevu.lignes = prevu.lignes.filter((l) => l !== enleve);
+          prevu.sans = (prevu.sans || []).concat(enleve.a);
+          if (!prevu.lignes.length) delete menus().semaines[lundiDe(jourRepas)][jourRepas].repas[repasId];
+        }
         sauver();
       }
       afficher();
@@ -148,7 +174,7 @@ function htmlLigneAliment(ligne) {
   return `
     <div class="aliment" data-ligne="${ligne.id}">
       <div class="nom"><span>${nom}</span><span class="discret" data-info></span><span class="discret macros-ligne" data-macros></span></div>
-      <span class="avec-unite"><input class="saisie mange" data-champ="mange" inputmode="decimal" value="${valeur(ligne.mange)}" placeholder="${ligne.prevu ?? '0'}" aria-label="${nom}, mangé en grammes"><span class="unite" aria-hidden="true">g</span></span>
+      <span class="avec-unite"><input class="saisie mange" data-champ="mange" inputmode="decimal" value="${valeur(ligne.mange)}" placeholder="${ligne.prevu ? '–' : '0'}" aria-label="${nom}, mangé en grammes"><span class="unite" aria-hidden="true">g</span></span>
       <button class="retirer" type="button" data-action="retirer" aria-label="Retirer ${nom}">${ICONE_CROIX}</button>
     </div>`;
 }
@@ -157,8 +183,12 @@ function htmlLigneAliment(ligne) {
 function texteInfo(ligne) {
   const aliment = trouverAliment(ligne.alimentId);
   if (!aliment) return '';
-  // Ancienne ligne prévue mais pas encore mangée (avant que la colonne « Prévu » soit cachée)
-  if (ligne.mange === null) return ligne.prevu ? `Prévu ${fmt(ligne.prevu)} g : tape ce que tu as mangé` : '';
+  // Prévu au menu, pas encore mangé
+  if (ligne.mange === null) return ligne.prevu ? `Prévu ${fmt(ligne.prevu)} g · ${fmt(Math.round(nutriments(aliment, ligne.prevu).kcal))} kcal` : '';
+  if (ligne.prevu) {
+    const ecart = Math.round(ligne.mange - ligne.prevu);
+    return `Prévu ${fmt(ligne.prevu)} g · ${ecart ? `<b>${ecart > 0 ? '+' : '−'}${fmt(Math.abs(ecart))} g</b>` : '✓'} · ${fmt(Math.round(nutriments(aliment, ligne.mange).kcal))} kcal`;
+  }
   return `${ligne.portion ? `${echapper(ligne.portion)} · ` : ''}${fmt(Math.round(nutriments(aliment, ligne.mange).kcal))} kcal`;
 }
 
@@ -204,14 +234,22 @@ function texteMacros(n) {
 
 // Recalcule tous les nombres de l'écran
 function mettreAJourChiffres() {
-  const jour = journalDuJour(jourRepas);
   const plan = planDuJour();
 
   REPAS.forEach((r) => {
-    const liste = jour[r.id];
+    const liste = lignesDuRepas(jourRepas, r.id);
+    const prevu = repasPrevu(jourRepas, r.id);
     const total = document.getElementById(`total-${r.id}`);
     if (!liste.length) { total.textContent = ''; return; }
     total.textContent = `${fmt(Math.round(totalAliments(liste, 'mange').kcal))} kcal`;
+    // Selon que le plat prévu est commencé ou pas : changer de plat, « comme prévu », 👍 👎
+    const carte = document.querySelector(`[data-repas="${r.id}"]`);
+    const entame = repasEntame(jourRepas, r.id);
+    const montrer = (selecteur, oui) => { const x = carte.querySelector(selecteur); if (x) x.hidden = !oui; };
+    montrer('[data-si-pas-entame]', !entame);
+    montrer('[data-si-entame]', entame);
+    montrer('[data-si-mange]', liste.some((l) => l.mange > 0));
+    montrer('[data-action="comme-prevu"]', !!prevu && liste.some((l) => l.mange === null && l.prevu));
     liste.forEach((ligne) => {
       const info = document.querySelector(`[data-ligne="${ligne.id}"] [data-info]`);
       if (info) info.innerHTML = texteInfo(ligne);
@@ -222,6 +260,7 @@ function mettreAJourChiffres() {
     });
     // Le total du repas : kcal et macros de ce qui est mangé
     const t = totalAliments(liste, 'mange');
+    document.getElementById(`macros-${r.id}`).hidden = !!prevu && !entame && !t.kcal;
     document.getElementById(`macros-${r.id}`).innerHTML =
       `<span>Total</span><span>${texteMacros(t)}</span>`;
   });

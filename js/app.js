@@ -7,7 +7,7 @@
 
 // ----- La version de l'appli -----
 // À chaque nouvelle version : ce numéro, celui de version.json et les « ?v= » de index.html changent ensemble.
-const VERSION_APPLI = 35;
+const VERSION_APPLI = 36;
 const VERIFIER_VERSION_MIN = 5; // on regarde au plus toutes les 5 minutes s'il y a une nouvelle version
 let derniereVerification = 0;
 

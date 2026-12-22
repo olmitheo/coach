@@ -191,6 +191,8 @@ const ecranBilan = {
               : `En moyenne ${fmt(ecartKcal)} kcal au-dessus de ton objectif, les jours notés.`}</p>` : ''}
         </section>
 
+        ${decalageBilan === 0 ? htmlPropositionsMenus() : ''}
+
         <section>
           <h2>Semaine prochaine</h2>
           <div class="gros-chiffre">${fmt(plan.cible)} <small>kcal par jour</small></div>
@@ -206,6 +208,7 @@ const ecranBilan = {
       etat.bilanVu = cleDuJour();
       sauver();
     }
+    brancherPropositionsMenus();
     document.getElementById('ecran-bilan').addEventListener('click', (e) => {
       const bouton = e.target.closest('[data-semaine]');
       if (!bouton) return;

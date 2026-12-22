@@ -57,7 +57,7 @@ function contexteCoach({ seance = null } = {}) {
     L.push(`Phase ${numeroPhase(p)}.${c ? ` Palier ${c.numero} : ${fmt(c.cible, 1)} kg, ${c.pourcent} % atteint, reste ${fmt(c.reste, 1)} kg.` : ''}`);
   }
   const notes = p.coachNotes || {};
-  L.push(`Aliments refusés : ${notes.refus || 'aucun indiqué'}. Écarts prévus : ${notes.ecarts || 'aucun indiqué'}.`);
+  L.push(`Allergies : ${notes.allergies || 'aucune indiquée'}. Aliments refusés : ${notes.refus || 'aucun indiqué'}. Écarts prévus : ${notes.ecarts || 'aucun indiqué'}.`);
   const gouts = etat.favoris.concat(etat.recents.map((r) => r.alimentId)).filter((id, i, t) => t.indexOf(id) === i)
     .map(trouverAliment).filter(Boolean).slice(0, 10).map((a) => a.nom);
   if (gouts.length) L.push(`Aliments favoris ou récents : ${gouts.join(' ; ')}.`);
@@ -70,6 +70,8 @@ function contexteCoach({ seance = null } = {}) {
     const l = jour[r.id].filter((x) => x.mange > 0 && trouverAliment(x.alimentId));
     if (l.length) L.push(`${r.nom} (${Math.round(totalAliments(l, 'mange').kcal)} kcal) : ${l.map((x) => `${trouverAliment(x.alimentId).nom} ${Math.round(x.mange)} g`).join(', ')}`);
   });
+  const auMenu = REPAS.map((r) => [r, repasEntame(auj, r.id) ? null : repasPrevu(auj, r.id)]).filter((x) => x[1]);
+  if (auMenu.length) L.push(`Au menu, pas encore mangé : ${auMenu.map(([r, x]) => `${r.nom} ${RECETTE_PAR_ID.get(x.r).nom} (${Math.round(kcalLignes(x.lignes))} kcal)`).join(' ; ')}`);
   L.push(`Total : ${Math.round(mange.kcal)} kcal, protéines ${Math.round(mange.p)} g, glucides ${Math.round(mange.g)} g, lipides ${Math.round(mange.l)} g. Reste ${Math.round(plan.cible - mange.kcal)} kcal et ${Math.round(plan.proteines - mange.p)} g de protéines.`);
   const passes = [1, 2, 3, 4, 5, 6, 7].map((i) => ajouterJours(auj, -i)).map((d) => ({ d, t: totalJour(d, 'mange') })).filter((x) => x.t.kcal > 0);
   if (passes.length) L.push(`Jours d’avant : ${passes.map((x) => `${x.d.slice(5)} ${Math.round(x.t.kcal)} kcal, ${Math.round(x.t.p)} g prot.`).join(' ; ')}`);
@@ -762,14 +764,15 @@ function htmlCoachProfil() {
   return `
     <section>
       <h2>Coach</h2>
-      <label class="champ"><span>Aliments que je refuse</span><input class="saisie" data-note-coach="refus" maxlength="300" value="${echapper(n.refus || '')}" placeholder="Champignons, poisson…"></label>
       <label class="champ"><span>Mes écarts prévus</span><input class="saisie" data-note-coach="ecarts" maxlength="300" value="${echapper(n.ecarts || '')}" placeholder="Un restaurant le samedi soir…"></label>
-      <p class="discret">Le coach en tient compte dans ses idées de repas.</p>
+      <p class="discret">Le coach en tient compte dans ses idées de repas, comme de tes allergies et de tes aliments refusés.</p>
     </section>`;
 }
 function brancherCoachProfil() {
   document.querySelectorAll('[data-note-coach]').forEach((c) => c.addEventListener('change', () => {
     etat.profil.coachNotes = { ...(etat.profil.coachNotes || {}), [c.dataset.noteCoach]: c.value.trim() };
+    majMenus(); // les recettes concernées sont remplacées
     sauver();
+    document.getElementById('texte-exclusions').innerHTML = texteExclusions();
   }));
 }

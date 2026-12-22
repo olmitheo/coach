@@ -475,6 +475,7 @@ function htmlResume() {
     </section>
 
     ${htmlResumeSport()}
+    ${htmlMenusProfil()}
     ${htmlCoachProfil()}
     ${htmlPauseProfil()}
     ${htmlNotificationsProfil()}
@@ -501,6 +502,7 @@ function brancherResume() {
   brancherCompte();
   brancherWhoop();
   brancherPauseProfil();
+  brancherMenusProfil();
   brancherCoachProfil();
   brancherNotificationsProfil();
 

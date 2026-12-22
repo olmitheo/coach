@@ -8,7 +8,7 @@ const ecranAujourdhui = {
   html() {
     const cle = cleDuJour();
     if (majParcours()) sauver(); // phases, paliers, fin de pause
-    const rappels = [htmlMessageFlamme(), htmlCartesParcours(), htmlAccesBilan(true), htmlProposition()].join('');
+    const rappels = [htmlMessageFlamme(), htmlCartesParcours(), htmlAccesBilan(true), htmlCarteCourses(), htmlProposition()].join('');
 
     return `
       <div class="sobre">
