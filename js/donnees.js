@@ -21,6 +21,7 @@ function etatVide() {
     flamme: null,      // { serie, record, jokers, dernier: date, message } : les jours d'affilée
     bilanVu: null,     // le dimanche où le bilan a été ouvert (la carte disparaît d'Aujourd'hui)
     tournois: [],      // les jours de tournoi de padel : ['2026-12-19', ...]
+    creatine: null,    // { suivie: true, jours: ['2026-12-21', ...] } : les jours où elle a été prise
     menus: null,       // les menus de la semaine, les avis, les courses (voir menus.js)
     plansSport: {},    // les semaines prévues : { lundi: { jours: { date: séance }, genere } }
     seances: []        // le réel : ce qui a vraiment été fait [{ id, date, statut, type, duree, ... }]
@@ -66,15 +67,20 @@ function alimentCiqual(code, nom) {
 
 // La liste courte proposée dans la recherche (js/aliments.js) : nom court + valeurs Ciqual
 // Les unités s'écrivent 'cas 13, cac 4' : la clé de l'unité, puis son poids pour cet aliment
-const ALIMENTS_LISTE = LISTE_ALIMENTS.map(([nom, code, unites]) => {
+// densite : pour une boisson, les grammes d'1 ml (ses unités sont alors écrites en ml)
+function alimentListe([nom, code, unites], densite = null, zero = false) {
   const a = alimentCiqual('c' + code, nom);
+  if (densite) a.boisson = densite;
+  if (zero) { a.kcal = 0; a.p = 0; a.g = 0; a.l = 0; }
   a.unites = (unites || '').split(',').map((x) => x.trim()).filter(Boolean).map((morceau) => {
     const [cle, poids] = morceau.split(/\s+/);
     const [un, plusieurs, g, affichage] = UNITES[cle];
-    return { cle, un, plusieurs, affichage, g: poids ? Number(poids) : g };
+    return { cle, un, plusieurs, affichage, g: Math.round((poids ? Number(poids) : g) * (densite || 1) * 10) / 10 };
   });
   return a;
-});
+}
+const BOISSONS = LISTE_BOISSONS.map((b) => ({ nom: b.groupe, liste: b.liste.map((x) => alimentListe(x, b.densite || 1, b.zero)) }));
+const ALIMENTS_LISTE = LISTE_ALIMENTS.map((x) => alimentListe(x)).concat(BOISSONS.flatMap((b) => b.liste));
 
 // Les 32 aliments de la première version renvoient vers leur équivalent Ciqual,
 // pour que les repas déjà enregistrés s'affichent avec les valeurs officielles.
@@ -105,13 +111,29 @@ function trouverAliment(id) {
 function portionsPour(aliment) {
   return (aliment.unites || []).map((u) => {
     const perso = etat.poidsUnites[`${aliment.id}|${u.cle}`];
-    return { ...u, gDefaut: u.g, g: perso || u.g };
+    return { ...u, gDefaut: u.g, g: perso || u.g, densite: aliment.boisson || null };
   });
 }
 
 // « 1 œuf ≈ 50 g », « 1 pincée ≈ 0,5 g »
 function textePoidsUnite(u) {
-  return `${u.affichage || `1 ${u.un}`} ≈ ${fmt(u.g, u.g % 1 ? 1 : 0)} g`;
+  return `${u.affichage || `1 ${u.un}`} ≈ ${texteMesure(u.g, u.densite)}`;
+}
+
+// ----- Grammes ou millilitres -----
+// Tout est enregistré en grammes ; une boisson s'affiche et se tape en ml.
+function enMesure(g, densite) { return Math.round((g / (densite || 1)) * 10) / 10; }
+function enGrammes(valeur, densite) { return Math.round(valeur * (densite || 1) * 10) / 10; }
+// « 50 g », « 20 cl », « 15 ml »
+function texteMesure(g, densite) {
+  const v = enMesure(g, densite);
+  if (!densite) return `${fmt(v, v % 1 ? 1 : 0)} g`;
+  return v >= 40 ? `${fmt(v / 10, v % 10 ? 1 : 0)} cl` : `${fmt(v, v % 1 ? 1 : 0)} ml`;
+}
+// « 180 g » ou « 250 ml », pour une ligne de repas
+function texteQuantite(aliment, g) {
+  const v = Math.round(enMesure(g, aliment && aliment.boisson));
+  return `${fmt(v)} ${aliment && aliment.boisson ? 'ml' : 'g'}`;
 }
 
 // « 2 œufs », « 1 banane », « 1,5 tranche »

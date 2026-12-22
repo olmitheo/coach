@@ -108,6 +108,8 @@ const SYNONYMES = [
   [/^beurre$/, 'beurre doux'],
   [/^fromage$/, 'emmental'],
   [/^lasagnes?$/, 'lasagnes viande bolognaise'],
+  [/^lait$/, 'lait demi ecreme'],
+  [/^the$/, 'the sans sucre'],
   [/^pain$|\bbaguette\b/, 'pain blanc baguette'],
   [/\bskyr\b/, 'specialite laitiere skyr'],
   [/^soupe( de legumes)?$/, 'soupe legumes varies rechauffer']
@@ -188,7 +190,7 @@ function ajouterLignesRepas(jour, repasId, lignes) {
     jourEnregistre(jour)[repasId].push({ id: nouvelId(), alimentId: l.alimentId, mange: l.g, prevu: null });
   });
   // Dans les récents, comme un ajout à la main
-  const nouveaux = lignes.map((l) => ({ alimentId: l.alimentId, unite: 'g', nombre: l.g }))
+  const nouveaux = lignes.map((l) => ({ alimentId: l.alimentId, unite: 'g', nombre: enMesure(l.g, (trouverAliment(l.alimentId) || {}).boisson) }))
     .filter((r, i, tous) => tous.findIndex((x) => x.alimentId === r.alimentId) === i);
   etat.recents = nouveaux.concat(etat.recents.filter((r) => !nouveaux.some((n) => n.alimentId === r.alimentId))).slice(0, 12);
 }

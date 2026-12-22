@@ -451,7 +451,7 @@ function preparerAction(a) {
     const reste = Math.round(planDuJour().cible - totalJour(auj, 'mange').kcal - t.kcal);
     return {
       titre: `Ajouter ${{ petitdej: 'au petit-déjeuner', dejeuner: 'au déjeuner', collation: 'à la collation', diner: 'au dîner' }[a.repas]}${a.date !== auj ? ` du ${dateCourte(a.date)}` : ''}`,
-      lignes: connus.map((l) => (l.a ? `${l.a.nom} · ${fmt(l.g)} g · ${fmt(Math.round(nutriments(l.a, l.g).kcal))} kcal` : `${l.vu} · ${fmt(l.g)} g`))
+      lignes: connus.map((l) => (l.a ? `${l.a.nom} · ${texteQuantite(l.a, l.g)} · ${fmt(Math.round(nutriments(l.a, l.g).kcal))} kcal` : `${l.vu} · ${fmt(l.g)} g`))
         .concat([`Total : ${fmt(Math.round(t.kcal))} kcal · ${texteMacros(t)}`])
         .concat(a.date === auj && !manque.length ? [reste >= 0 ? `Il te restera ${fmt(reste)} kcal.` : `${fmt(-reste)} kcal au-dessus de l’objectif du jour.`] : []),
       alerte: manque.length ? `À choisir dans la liste : ${manque.join(', ')}.` : '',

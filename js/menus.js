@@ -418,11 +418,12 @@ function fermerPanneauMenus() {
 // « 6 œufs (300 g) », « 1,2 kg », « 180 g »
 function texteCourses(a, g) {
   if (a === OEUF) { const n = Math.ceil(g / poidsOeuf() - 0.01); return `${n} œuf${n > 1 ? 's' : ''}`; }
-  return g >= 1000 ? `${fmt(g / 1000, 2)} kg` : `${fmt(Math.round(g))} g`;
+  const boisson = trouverAliment(a).boisson;
+  return g >= 1000 ? `${fmt(g / 1000, 2)} ${boisson ? 'L' : 'kg'}` : texteQuantite(trouverAliment(a), g);
 }
 
 function htmlIngredients(lignes) {
-  return `<div class="liste">${lignes.map((l) => `<div class="ligne"><span>${echapper(trouverAliment(l.a).nom)}</span><span class="valeur">${l.a === OEUF ? `${texteCourses(l.a, l.g)} (${fmt(l.g)} g)` : `${fmt(l.g)} g`}</span></div>`).join('')}</div>`;
+  return `<div class="liste">${lignes.map((l) => `<div class="ligne"><span>${echapper(trouverAliment(l.a).nom)}</span><span class="valeur">${l.a === OEUF ? `${texteCourses(l.a, l.g)} (${fmt(l.g)} g)` : texteQuantite(trouverAliment(l.a), l.g)}</span></div>`).join('')}</div>`;
 }
 function texteTotalRecette(r, lignes) {
   const t = totalAliments(lignes.map((l) => ({ alimentId: l.a, mange: l.g })), 'mange');

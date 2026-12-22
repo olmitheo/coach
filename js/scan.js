@@ -62,7 +62,7 @@ function alimentParCode(code) {
 // La fiche d'Open Food Facts, ramenée à ce dont l'appli a besoin.
 // Renvoie null si le produit n'y est pas ; lève une erreur si le réseau ne répond pas.
 async function produitOpenFoodFacts(code) {
-  const champs = 'code,product_name,product_name_fr,brands,image_front_small_url,image_front_url,nutriments,serving_size,serving_quantity';
+  const champs = 'code,product_name,product_name_fr,brands,image_front_small_url,image_front_url,nutriments,serving_size,serving_quantity,quantity,categories_tags';
   const reponse = await fetch(`https://world.openfoodfacts.org/api/v2/product/${code}.json?fields=${champs}`);
   if (reponse.status === 404) return null;
   if (!reponse.ok) throw new Error('reseau');
@@ -74,9 +74,11 @@ async function produitOpenFoodFacts(code) {
   let kcal = nombre(n['energy-kcal_100g']);
   let depuisKj = false;
   if (kcal === null && nombre(n['energy-kj_100g']) !== null) { kcal = Math.round(nombre(n['energy-kj_100g']) / 4.184); depuisKj = true; }
-  const portionG = nombre(p.serving_quantity);
+  const type = typeProduit(p);
+  // Une boisson sans portion indiquée : la canette ou la petite bouteille entière
+  const portionG = nombre(p.serving_quantity) || (type === 'boisson' ? volumePaquet(p.quantity) : null);
   return {
-    code,
+    code, type,
     nom: (p.product_name_fr || p.product_name || '').trim(),
     marque: (p.brands || '').split(',')[0].trim(),
     image: p.image_front_small_url || p.image_front_url || '',
@@ -87,6 +89,22 @@ async function produitOpenFoodFacts(code) {
     depuisKj,
     portion: portionG > 0 ? { g: portionG, texte: (p.serving_size || '').trim() } : null
   };
+}
+
+// Boisson, complément ou aliment ? D'après les catégories d'Open Food Facts (modifiable ensuite)
+function typeProduit(p) {
+  const c = p.categories_tags || [];
+  if (c.some((x) => /^en:(.*-)?(dietary-supplements|bodybuilding-supplements|protein-powders|protein-bars|whey-proteins?|creatine)/.test(x))) return 'complement';
+  const enPoids = /\d\s*(g|kg)\b/i.test(p.quantity || ''); // une poudre à diluer se pèse
+  if (!enPoids && c.some((x) => /^en:(beverages|milks|plant-based-milk-alternatives|plant-milks)$/.test(x))) return 'boisson';
+  return null;
+}
+// « 33 cl » -> 330 ; rien au-delà de 50 cl, ni pour un lot (« 6 x 33 cl »)
+function volumePaquet(texte) {
+  const m = /^\s*(\d+(?:[.,]\d+)?)\s*(ml|cl|l)\b/i.exec(texte || '');
+  if (!m) return null;
+  const ml = Number(m[1].replace(',', '.')) * { ml: 1, cl: 10, l: 1000 }[m[2].toLowerCase()];
+  return ml > 0 && ml <= 500 ? ml : null;
 }
 
 // La portion du paquet devient une unité : « 1 barre (40 g) » -> une barre de 40 g
@@ -100,7 +118,7 @@ function unitePortion(g, texte) {
 
 // Les contrôles avant d'enregistrer : valeurs manquantes ou incohérentes.
 // Renvoie la liste des remarques (vide si tout paraît juste).
-function remarquesValeurs(v) {
+function remarquesValeurs(v, type) {
   const r = [];
   const noms = { kcal: 'les calories', p: 'les protéines', g: 'les glucides', l: 'les lipides' };
   const manquent = Object.keys(noms).filter((k) => v[k] === null || v[k] === undefined);
@@ -110,7 +128,8 @@ function remarquesValeurs(v) {
   if (!manquent.length) {
     const calcul = v.p * 4 + v.g * 4 + v.l * 9;
     const ecart = Math.abs(v.kcal - calcul);
-    if (ecart > Math.max(25, 0.15 * Math.max(v.kcal, calcul))) {
+    // Dans une boisson, les kcal en plus peuvent venir de l'alcool : ce n'est pas une erreur
+    if (ecart > Math.max(25, 0.15 * Math.max(v.kcal, calcul)) && !(type === 'boisson' && v.kcal > calcul)) {
       r.push(`Les calories (${fmt(v.kcal)} kcal) ne collent pas avec protéines × 4 + glucides × 4 + lipides × 9 (environ ${fmt(Math.round(calcul))} kcal).`);
     }
     if (v.p + v.g + v.l > 101) r.push('Protéines, glucides et lipides font plus de 100 g pour 100 g.');

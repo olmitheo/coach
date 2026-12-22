@@ -79,6 +79,7 @@ const ecranRepas = {
         </section>
 
         ${htmlAccesMenus(cle)}
+        ${htmlCreatineRepas(cle)}
         ${cartes}
 
       </div>`;
@@ -106,10 +107,15 @@ const ecranRepas = {
       }
       if (!ligne && duMenu) ligne = noterLignePrevue(jourRepas, repasId, duMenu.alimentId, 0);
       if (!ligne) return;
-      ligne[champ] = valeur === null ? null : Math.max(0, Math.round(valeur * 10) / 10);
+      const mesure = trouverAliment(ligne.alimentId);
+      ligne[champ] = valeur === null ? null : Math.max(0, enGrammes(valeur, mesure && mesure.boisson)); // une boisson se tape en ml
       delete ligne.portion;
       sauver();
       mettreAJourChiffres();
+    });
+
+    zone.addEventListener('change', (e) => {
+      if (e.target.matches('[data-creatine]')) noterCreatine(jourRepas, e.target.checked);
     });
 
     zone.addEventListener('click', (e) => {
@@ -170,11 +176,12 @@ function trouverLigne(id) {
 function htmlLigneAliment(ligne) {
   const aliment = trouverAliment(ligne.alimentId);
   const nom = aliment ? echapper(aliment.nom) : 'Aliment supprimé';
-  const valeur = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
+  const boisson = aliment && aliment.boisson;
+  const valeur = (v) => (v === null || v === undefined ? '' : String(enMesure(v, boisson)).replace('.', ','));
   return `
     <div class="aliment" data-ligne="${ligne.id}">
       <div class="nom"><span>${nom}</span><span class="discret" data-info></span><span class="discret macros-ligne" data-macros></span></div>
-      <span class="avec-unite"><input class="saisie mange" data-champ="mange" inputmode="decimal" value="${valeur(ligne.mange)}" placeholder="${ligne.prevu ? '–' : '0'}" aria-label="${nom}, mangé en grammes"><span class="unite" aria-hidden="true">g</span></span>
+      <span class="avec-unite"><input class="saisie mange" data-champ="mange" inputmode="decimal" value="${valeur(ligne.mange)}" placeholder="${ligne.prevu ? '–' : '0'}" aria-label="${nom}, ${boisson ? 'bu en millilitres' : 'mangé en grammes'}"><span class="unite" aria-hidden="true">${boisson ? 'ml' : 'g'}</span></span>
       <button class="retirer" type="button" data-action="retirer" aria-label="Retirer ${nom}">${ICONE_CROIX}</button>
     </div>`;
 }
@@ -184,20 +191,21 @@ function texteInfo(ligne) {
   const aliment = trouverAliment(ligne.alimentId);
   if (!aliment) return '';
   // Prévu au menu, pas encore mangé
-  if (ligne.mange === null) return ligne.prevu ? `Prévu ${fmt(ligne.prevu)} g · ${fmt(Math.round(nutriments(aliment, ligne.prevu).kcal))} kcal` : '';
+  if (ligne.mange === null) return ligne.prevu ? `Prévu ${texteQuantite(aliment, ligne.prevu)} · ${fmt(Math.round(nutriments(aliment, ligne.prevu).kcal))} kcal` : '';
   if (ligne.prevu) {
     const ecart = Math.round(ligne.mange - ligne.prevu);
-    return `Prévu ${fmt(ligne.prevu)} g · ${ecart ? `<b>${ecart > 0 ? '+' : '−'}${fmt(Math.abs(ecart))} g</b>` : '✓'} · ${fmt(Math.round(nutriments(aliment, ligne.mange).kcal))} kcal`;
+    return `Prévu ${texteQuantite(aliment, ligne.prevu)} · ${ecart ? `<b>${ecart > 0 ? '+' : '−'}${texteQuantite(aliment, Math.abs(ecart))}</b>` : '✓'} · ${fmt(Math.round(nutriments(aliment, ligne.mange).kcal))} kcal`;
   }
   return `${ligne.portion ? `${echapper(ligne.portion)} · ` : ''}${fmt(Math.round(nutriments(aliment, ligne.mange).kcal))} kcal`;
 }
 
 // Le haut de la recherche, avant de taper : plats enregistrés, favoris, récents
 function htmlRaccourcis() {
-  const liste = (aliments) => `<div class="resultats">${aliments.map((a) => boutonAliment(a)).join('')}</div>`;
+  const liste = (aliments) => `<div class="resultats">${aliments.map((a) => ligneRapide(a)).join('')}</div>`;
   // Seulement les aliments encore proposés (pas les anciens plats de restaurant)
   const existe = (id) => { const a = trouverAliment(id); return a && a.source !== 'restaurant'; };
   let html = '';
+  const categories = `<div class="categories"><button type="button" data-categorie="boissons">Boissons</button><button type="button" data-categorie="complements">Compléments</button></div>`;
 
   if (etat.plats.length) {
     html += `<div class="rubrique">Mes plats</div><div class="resultats">${etat.plats.map((p) => {
@@ -213,15 +221,49 @@ function htmlRaccourcis() {
   const recents = etat.recents.map((r) => r.alimentId).filter((id) => existe(id) && !etat.favoris.includes(id)).map(trouverAliment);
   if (recents.length) html += `<div class="rubrique">Récents</div>${liste(recents)}`;
   if (!html) html = `<p class="discret" style="padding: 12px 0">Tape au moins deux lettres pour chercher parmi ${ALIMENTS_LISTE.length} aliments courants (valeurs de la table Ciqual). Tes aliments récents et favoris apparaîtront ici.</p>`;
-  return html;
+  return categories + html;
 }
+
+// La quantité ajoutée en un geste : la dernière utilisée, sinon une dose ou une portion. Null si on ne sait pas.
+function quantiteRapide(a) {
+  const dernier = etat.recents.find((r) => r.alimentId === a.id);
+  const unites = portionsPour(a);
+  const u = (dernier && unites.find((x) => x.cle === dernier.unite)) || null;
+  if (dernier && dernier.nombre > 0 && u) return { g: Math.round(dernier.nombre * u.g * 10) / 10, texte: texteUnite(dernier.nombre, u), portion: true, unite: u.cle, nombre: dernier.nombre };
+  if (dernier && dernier.nombre > 0 && dernier.unite === 'g') { const g = enGrammes(dernier.nombre, a.boisson); return { g, texte: texteQuantite(a, g), unite: 'g', nombre: dernier.nombre }; }
+  return unites.length ? { g: unites[0].g, texte: texteUnite(1, unites[0]), portion: true, unite: unites[0].cle, nombre: 1 } : null;
+}
+// Boissons et compléments : le nom ouvre la fiche, le bouton « + 1 dose » ajoute tout de suite
+function ligneRapide(a) {
+  const q = a.boisson || a.type === 'complement' ? quantiteRapide(a) : null;
+  if (!q) return boutonAliment(a);
+  return `<div class="ligne-plat ligne-rapide">
+    <button type="button" data-aliment="${a.id}"><span>${echapper(a.nom)}<span class="discret" style="display: block">${fmt(Math.round(nutriments(a, q.g).kcal))} kcal${a.type === 'complement' ? ` · ${fmt(nutriments(a, q.g).p, 0)} g de protéines` : ''}</span></span></button>
+    <button type="button" class="ajout-rapide" data-rapide="${a.id}" aria-label="Ajouter ${echapper(q.texte)} de ${echapper(a.nom)}">+ ${echapper(q.texte)}</button>
+  </div>`;
+}
+
+// ----- La créatine : 0 kcal, on coche juste les jours où elle est prise -----
+function creatinePrise(cle) { return !!etat.creatine && (etat.creatine.jours || []).includes(cle); }
+function noterCreatine(cle, prise) {
+  const jours = ((etat.creatine && etat.creatine.jours) || []).filter((j) => j !== cle);
+  etat.creatine = { suivie: true, jours: (prise ? jours.concat(cle) : jours).sort().slice(-400) };
+  sauver();
+}
+function htmlCreatineRepas(cle) {
+  if (!etat.creatine || !etat.creatine.suivie || cle > cleDuJour()) return '';
+  return `<label class="case case-creatine"><input type="checkbox" data-creatine ${creatinePrise(cle) ? 'checked' : ''}><span class="nom">Créatine${cle === cleDuJour() ? ', prise aujourd’hui' : ', prise ce jour-là'}</span></label>`;
+}
+
+// Les sortes de compléments proposées à la création
+const COMPLEMENTS = { whey: 'Whey', caseine: 'Caséine', gainer: 'Gainer', barre: 'Barre protéinée', bcaa: 'BCAA', autre: 'Autre' };
 
 // Un aliment dans une liste de résultats
 function boutonAliment(a) {
   // Pour les aliments à l'unité (œuf, banane…), les kcal d'une unité ; sinon pour 100 g
   const u = portionsPour(a)[0];
   const info = u && !['cas', 'cac', 'pincee'].includes(u.cle)
-    ? `${fmt(Math.round(a.kcal * u.g / 100))} kcal / ${u.un}` : `${fmt(a.kcal)} kcal / 100 g`;
+    ? `${fmt(Math.round(a.kcal * u.g / 100))} kcal / ${u.un}` : a.boisson ? `${fmt(Math.round(a.kcal * a.boisson))} kcal / 100 ml` : `${fmt(a.kcal)} kcal / 100 g`;
   const origine = a.origine === 'off' ? '<span class="discret" style="display: block">Open Food Facts</span>' : '';
   return `<button type="button" data-aliment="${a.id}"><span>${echapper(a.nom)}${origine}</span><span class="discret">${info}</span></button>`;
 }
@@ -299,6 +341,7 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
     diner: 'Ajouter au dîner'
   };
   const titreAjout = titres[repasId];
+  let typeVoulu = null; // 'boisson' ou 'complement' quand on vient de cette catégorie
 
   const fermer = () => feuille.close();
   let arreterCamera = null;
@@ -329,6 +372,7 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
   // Étape 1 : la liste des aliments, avec la recherche en haut.
   // Sans recherche, on montre les raccourcis : plats enregistrés, favoris, récents.
   function etapeListe() {
+    typeVoulu = null;
     remplirPanneau(titreAjout,
       `<input class="saisie" type="search" id="recherche" autocomplete="off" enterkeyhint="search" placeholder="Rechercher : riz, poulet, œuf…" aria-label="Rechercher un aliment">`,
       `<div id="resultats"></div>
@@ -360,6 +404,10 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
         }
         return;
       }
+      const categorie = e.target.closest('[data-categorie]');
+      if (categorie) return categorie.dataset.categorie === 'boissons' ? etapeBoissons() : etapeComplements();
+      const rapide = e.target.closest('[data-rapide]');
+      if (rapide) return ajouterRapide(rapide.dataset.rapide);
       const plat = e.target.closest('[data-plat]');
       if (plat) return ajouterPlat(plat.dataset.plat);
       const choix = e.target.closest('[data-aliment]');
@@ -367,6 +415,87 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
     });
     document.getElementById('creer-aliment').addEventListener('click', () => etapeCreer(recherche.value));
     document.getElementById('scanner-aliment').addEventListener('click', () => etapeScan(etapeListe));
+  }
+
+  // Enregistre une quantité dans le repas, et la retient dans les récents (les 12 derniers, sans doublon)
+  function enregistrerLigne(aliment, g, portion, unite, nombre) {
+    const ligne = { id: nouvelId(), alimentId: aliment.id, mange: g, prevu: null };
+    if (portion) ligne.portion = portion; // ex. « 2 œufs », pour l'affichage
+    jourEnregistre(jourRepas)[repasId].push(ligne);
+    etat.recents = [{ alimentId: aliment.id, unite, nombre }]
+      .concat(etat.recents.filter((r) => r.alimentId !== aliment.id)).slice(0, 12);
+    sauver();
+    fermer();
+    afficher();
+  }
+  function ajouterRapide(id) {
+    const a = trouverAliment(id);
+    const q = a && quantiteRapide(a);
+    if (q) enregistrerLigne(a, q.g, q.portion ? q.texte : null, q.unite, q.nombre);
+  }
+
+  // Les boissons, par groupe (js/aliments.js), avec les tiennes en premier
+  function etapeBoissons() {
+    typeVoulu = 'boisson';
+    remplirPanneau('Boissons',
+      '<input class="saisie" type="search" id="recherche-boisson" autocomplete="off" enterkeyhint="search" placeholder="Rechercher : café, cola, bière…" aria-label="Rechercher une boisson">',
+      `<div id="liste-boissons"></div>
+       <div class="deux-boutons">
+         <button class="bouton secondaire" type="button" id="scanner-boisson">Scanner</button>
+         <button class="bouton secondaire" type="button" id="creer-boisson">Créer une boisson</button>
+       </div>`, etapeListe);
+    const zone = document.getElementById('liste-boissons');
+    const champ = document.getElementById('recherche-boisson');
+    const miennes = etat.aliments.filter((a) => a.boisson);
+    const montrer = () => {
+      const texte = champ.value;
+      if (sansAccents(texte).length >= 2) {
+        const trouves = chercherAliments(texte, 500).filter((a) => a.boisson);
+        zone.innerHTML = trouves.length ? `<div class="resultats">${trouves.map(ligneRapide).join('')}</div>` : '<p class="discret">Aucune boisson trouvée. Tu peux la scanner ou la créer.</p>';
+        return;
+      }
+      zone.innerHTML = (miennes.length ? [{ nom: 'Mes boissons', liste: miennes }] : []).concat(BOISSONS)
+        .map((b) => `<div class="rubrique">${b.nom}</div><div class="resultats">${b.liste.map(ligneRapide).join('')}</div>`).join('');
+    };
+    montrer();
+    champ.addEventListener('input', montrer);
+    zone.addEventListener('click', choisirDansListe(etapeBoissons));
+    document.getElementById('scanner-boisson').addEventListener('click', () => etapeScan(etapeBoissons));
+    document.getElementById('creer-boisson').addEventListener('click', () => etapeProduit({ nom: champ.value.trim() }, 'etiquette', etapeBoissons));
+  }
+  function choisirDansListe(retour) {
+    return (e) => {
+      const rapide = e.target.closest('[data-rapide]');
+      if (rapide) return ajouterRapide(rapide.dataset.rapide);
+      const choix = e.target.closest('[data-aliment]');
+      if (choix) etapeQuantite(trouverAliment(choix.dataset.aliment), retour);
+    };
+  }
+
+  // Les compléments : les valeurs changent selon la marque, on les recopie de l'étiquette ou on scanne
+  function etapeComplements() {
+    typeVoulu = 'complement';
+    const miens = etat.aliments.filter((a) => a.type === 'complement');
+    const suivie = etat.creatine && etat.creatine.suivie;
+    remplirPanneau('Compléments', '',
+      `${miens.length ? `<div class="rubrique">Mes compléments</div><div class="resultats" id="mes-complements">${miens.map(ligneRapide).join('')}</div>` : ''}
+       <div class="rubrique">Créatine</div>
+       <label class="case"><input type="checkbox" id="creatine-jour" ${creatinePrise(jourRepas) ? 'checked' : ''}><span class="nom">${jourRepas === cleDuJour() ? 'Prise aujourd’hui' : `Prise le ${dateCourte(jourRepas)}`}<span class="discret" style="display: block">0 kcal, à cocher chaque jour</span></span></label>
+       ${suivie ? '<button class="lien-discret" type="button" id="creatine-stop">Ne plus l’afficher dans Repas</button>' : ''}
+       <div class="rubrique">Nouveau complément</div>
+       <p class="discret">Les valeurs changent selon la marque : scanne le code-barres ou recopie l’étiquette.</p>
+       <div class="categories">${Object.entries(COMPLEMENTS).map(([id, nom]) => `<button type="button" data-sorte="${id}">${nom}</button>`).join('')}</div>
+       <button class="bouton secondaire" type="button" id="scanner-complement">Scanner</button>`, etapeListe);
+    const zone = document.getElementById('mes-complements');
+    if (zone) zone.addEventListener('click', choisirDansListe(etapeComplements));
+    document.getElementById('creatine-jour').addEventListener('change', (e) => { noterCreatine(jourRepas, e.target.checked); afficher(); });
+    const stop = document.getElementById('creatine-stop');
+    if (stop) stop.addEventListener('click', () => { etat.creatine.suivie = false; sauver(); afficher(); etapeComplements(); });
+    feuille.querySelectorAll('[data-sorte]').forEach((b) => b.addEventListener('click', () => {
+      const sorte = b.dataset.sorte;
+      etapeProduit({ nom: sorte === 'autre' ? '' : COMPLEMENTS[sorte], sorte }, 'etiquette', etapeComplements);
+    }));
+    document.getElementById('scanner-complement').addEventListener('click', () => etapeScan(etapeComplements));
   }
 
   // Un plat enregistré : tous ses aliments sont ajoutés d'un coup
@@ -394,7 +523,7 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
          <input class="saisie" id="nom-plat" value="Mon ${echapper(nomRepas)}" maxlength="60">
        </label>
        <div class="liste">${lignes.map((l) => `
-         <div class="ligne"><span>${echapper(trouverAliment(l.alimentId).nom)}</span><span class="valeur">${l.portion ? echapper(l.portion) : `${fmt(l.mange)} g`}</span></div>`).join('')}
+         <div class="ligne"><span>${echapper(trouverAliment(l.alimentId).nom)}</span><span class="valeur">${l.portion ? echapper(l.portion) : texteQuantite(trouverAliment(l.alimentId), l.mange)}</span></div>`).join('')}
        </div>
        <p class="discret">Total : ${fmt(Math.round(total.kcal))} kcal · ${texteMacros(total)}. Tu le retrouveras en haut de la recherche.</p>
        <div class="erreurs" id="erreur-plat" role="alert"></div>
@@ -414,14 +543,16 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
 
   // Étape 2 : la quantité. Un nombre d'unités (3 œufs, 1 cuillère à soupe, 1 pincée…)
   // ou des grammes. Le poids de chaque unité est affiché et modifiable.
-  function etapeQuantite(aliment) {
+  function etapeQuantite(aliment, retour = etapeListe) {
+    const d = aliment.boisson || null; // une boisson se compte en ml
+    const mesure = d ? 'ml' : 'g';
     const unites = portionsPour(aliment);
     const pastille = (u) => `<label><input type="radio" name="unite" value="${u.cle}">${echapper(textePoidsUnite(u))}</label>`;
-    const choixUnites = unites.map(pastille).concat(['<label><input type="radio" name="unite" value="g">Grammes</label>']).join('');
+    const choixUnites = unites.map(pastille).concat([`<label><input type="radio" name="unite" value="g">${d ? 'Millilitres' : 'Grammes'}</label>`]).join('');
 
     remplirPanneau(echapper(aliment.nom), '',
-      `${aliment.code ? `<p class="discret">${aliment.marque ? `${echapper(aliment.marque)} · ` : ''}${aliment.origine === 'off' ? 'Open Food Facts' : 'Recopié de l’étiquette'} · <button type="button" class="lien" id="corriger-produit">Corriger les valeurs</button></p>` : ''}
-       <p class="discret">Pour 100 g : ${fmt(aliment.kcal)} kcal, ${fmt(aliment.p, 1)} g de protéines, ${fmt(aliment.g, 1)} g de glucides, ${fmt(aliment.l, 1)} g de lipides.</p>
+      `${aliment.origine ? `<p class="discret">${aliment.marque ? `${echapper(aliment.marque)} · ` : ''}${aliment.origine === 'off' ? 'Open Food Facts' : 'Recopié de l’étiquette'} · <button type="button" class="lien" id="corriger-produit">Corriger les valeurs</button></p>` : ''}
+       <p class="discret">Pour 100 ${mesure} : ${fmt(Math.round(aliment.kcal * (d || 1)))} kcal, ${fmt(aliment.p * (d || 1), 1)} g de protéines, ${fmt(aliment.g * (d || 1), 1)} g de glucides, ${fmt(aliment.l * (d || 1), 1)} g de lipides.</p>
        <button class="bouton-favori" type="button" id="favori" aria-pressed="false"></button>
        <div class="champ${unites.length ? '' : ' masque'}"><span>Unité</span><div class="pastilles" id="unites">${choixUnites}</div></div>
        <div class="poids-unite masque" id="poids-unite">
@@ -430,7 +561,7 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
        </div>
        <div class="modifier-poids masque" id="zone-modifier-poids">
          <label class="champ"><span id="libelle-poids-unite">Poids d’une unité</span>
-           <span class="avec-unite"><input class="saisie" id="nouveau-poids" inputmode="decimal"><span class="unite">g</span></span>
+           <span class="avec-unite"><input class="saisie" id="nouveau-poids" inputmode="decimal"><span class="unite">${mesure}</span></span>
          </label>
          <div class="champ-ligne">
            <button class="bouton secondaire" type="button" id="poids-defaut"></button>
@@ -441,12 +572,12 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
          <span class="avec-unite"><input class="saisie" id="quantite" inputmode="decimal" value="100"><span class="unite" id="unite-quantite">g</span></span>
        </label>
        <p class="discret" id="apercu-quantite"></p>
-       ${unites.length ? '<p class="discret">Poids moyens estimés, pour la partie mangée. Pèse si tu veux être précis.</p>' : ''}
+       ${!unites.length || aliment.type === 'complement' ? '' : `<p class="discret">${d ? 'Contenances habituelles. Tu peux les modifier.' : 'Poids moyens estimés, pour la partie mangée. Pèse si tu veux être précis.'}</p>`}
        <button class="bouton" type="button" id="valider">Ajouter</button>`,
-      etapeListe);
+      retour);
 
     const corriger = document.getElementById('corriger-produit');
-    if (corriger) corriger.addEventListener('click', () => etapeProduit(aliment, aliment.origine === 'off' ? 'off' : 'etiquette', () => etapeQuantite(aliment), aliment));
+    if (corriger) corriger.addEventListener('click', () => etapeProduit(aliment, aliment.origine === 'off' ? 'off' : 'etiquette', () => etapeQuantite(aliment, retour), aliment));
     const champ = document.getElementById('quantite');
     const radio = (cle) => document.querySelector(`input[name="unite"][value="${cle}"]`);
 
@@ -484,21 +615,21 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
     const grammes = () => {
       const n = lireNombre(champ.value) || 0;
       const u = uniteChoisie();
-      return Math.round((u ? n * u.g : n) * 10) / 10;
+      return u ? Math.round(n * u.g * 10) / 10 : enGrammes(n, d);
     };
     const apercu = () => {
       const u = uniteChoisie();
       const n = lireNombre(champ.value) || 0;
-      document.getElementById('unite-quantite').textContent = u ? (n > 1 ? u.plusieurs : u.un) : 'g';
+      document.getElementById('unite-quantite').textContent = u ? (n > 1 ? u.plusieurs : u.un) : mesure;
       const g = grammes();
       document.getElementById('apercu-quantite').textContent =
-        `${u ? `${fmt(g, g % 1 ? 1 : 0)} g, soit ` : ''}${fmt(nutriments(aliment, g).kcal)} kcal`;
+        `${u ? `${texteMesure(g, d)}, soit ` : ''}${fmt(nutriments(aliment, g).kcal)} kcal`;
       // « 1 œuf ≈ 50 g · Modifier » sous les unités
       document.getElementById('poids-unite').classList.toggle('masque', !u);
       document.getElementById('zone-modifier-poids').classList.add('masque');
       if (u) {
         document.getElementById('texte-poids-unite').textContent =
-          `${textePoidsUnite(u)}${u.g !== u.gDefaut ? ' (ton poids)' : ''}`;
+          `${textePoidsUnite(u)}${u.g !== u.gDefaut ? (d ? ' (ta mesure)' : ' (ton poids)') : ''}`;
       }
     };
     apercu();
@@ -513,9 +644,9 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
     const nouveauPoids = document.getElementById('nouveau-poids');
     document.getElementById('modifier-poids').addEventListener('click', () => {
       const u = uniteChoisie();
-      document.getElementById('libelle-poids-unite').textContent = `Poids d’1 ${u.un}`;
-      document.getElementById('poids-defaut').textContent = `Remettre ${fmt(u.gDefaut, u.gDefaut % 1 ? 1 : 0)} g`;
-      nouveauPoids.value = String(u.g).replace('.', ',');
+      document.getElementById('libelle-poids-unite').textContent = `${d ? 'Contenance' : 'Poids'} d’1 ${u.un}`;
+      document.getElementById('poids-defaut').textContent = `Remettre ${texteMesure(u.gDefaut, d)}`;
+      nouveauPoids.value = String(enMesure(u.g, d)).replace('.', ',');
       zone.classList.remove('masque');
       nouveauPoids.focus();
     });
@@ -531,7 +662,7 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
     document.getElementById('enregistrer-poids').addEventListener('click', () => {
       const g = lireNombre(nouveauPoids.value);
       if (!(g > 0 && g <= 2000)) { nouveauPoids.focus(); return; }
-      changerPoids(g);
+      changerPoids(enGrammes(g, d));
     });
     document.getElementById('poids-defaut').addEventListener('click', () => changerPoids(uniteChoisie().gDefaut));
 
@@ -539,15 +670,8 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
       const g = grammes();
       if (!(g > 0)) { champ.focus(); return; }
       const u = uniteChoisie();
-      const ligne = { id: nouvelId(), alimentId: aliment.id, mange: g, prevu: null };
-      if (u) ligne.portion = texteUnite(lireNombre(champ.value), u); // ex. « 2 œufs », pour l'affichage
-      jourEnregistre(jourRepas)[repasId].push(ligne);
-      // On le retient dans les récents (les 12 derniers, sans doublon)
-      etat.recents = [{ alimentId: aliment.id, unite: cleChoisie(), nombre: lireNombre(champ.value) }]
-        .concat(etat.recents.filter((r) => r.alimentId !== aliment.id)).slice(0, 12);
-      sauver();
-      fermer();
-      afficher();
+      const n = lireNombre(champ.value);
+      enregistrerLigne(aliment, g, u ? texteUnite(n, u) : null, cleChoisie(), n);
     });
   }
 
@@ -661,17 +785,21 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
   // origine : 'off' (Open Food Facts) ou 'etiquette' (recopié à la main). existant : l'aliment à corriger.
   function etapeProduit(f, origine, retour, existant = null, inconnu = false) {
     const val = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ','));
-    const portion = existant ? (existant.unites || [])[0] : f.portion;
+    const portion = existant ? (existant.unites || []).find((u) => u.cle === 'portion') : f.portion;
+    let type = existant ? (existant.type || (existant.boisson ? 'boisson' : 'aliment')) : typeVoulu || f.type || 'aliment';
     const titre = existant ? 'Corriger le produit' : origine === 'off' ? 'Produit trouvé' : 'Nouveau produit';
     remplirPanneau(titre, '',
       `${inconnu ? '<p class="texte">Ce produit n’est pas sur Open Food Facts. Recopie l’étiquette : il sera gardé dans tes aliments.</p>' : ''}
        <div class="produit-entete">
          ${f.image ? `<img src="${echapper(f.image)}" alt="" referrerpolicy="no-referrer">` : ''}
-         <div class="discret">Code ${echapper(f.code)}${origine === 'off' ? '<br>Source : Open Food Facts' : ''}</div>
+         <div class="discret">${f.code ? `Code ${echapper(f.code)}` : ''}${origine === 'off' ? '<br>Source : Open Food Facts' : ''}</div>
        </div>
        <label class="champ">Nom<input class="saisie" id="p-nom" value="${echapper(f.nom || '')}" maxlength="80"></label>
        <label class="champ">Marque<input class="saisie" id="p-marque" value="${echapper(f.marque || '')}" maxlength="60"></label>
-       <p class="discret">Pour 100 g. Compare avec l’étiquette et corrige si besoin.</p>
+       <div class="pastilles" role="radiogroup" aria-label="Type de produit" id="p-type">
+         ${[['aliment', 'Aliment'], ['boisson', 'Boisson'], ['complement', 'Complément']].map(([id, nom]) => `<label><input type="radio" name="p-type" value="${id}" ${type === id ? 'checked' : ''}>${nom}</label>`).join('')}
+       </div>
+       <p class="discret"><span id="p-pour"></span>. Compare avec l’étiquette et corrige si besoin.</p>
        <div class="champ-ligne">
          <label class="champ">Calories<span class="avec-unite"><input class="saisie" id="p-kcal" inputmode="decimal" value="${val(f.kcal)}"><span class="unite">kcal</span></span></label>
          <label class="champ">Protéines<span class="avec-unite"><input class="saisie" id="p-p" inputmode="decimal" value="${val(f.p)}"><span class="unite">g</span></span></label>
@@ -680,8 +808,8 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
          <label class="champ">Glucides<span class="avec-unite"><input class="saisie" id="p-g" inputmode="decimal" value="${val(f.g)}"><span class="unite">g</span></span></label>
          <label class="champ">Lipides<span class="avec-unite"><input class="saisie" id="p-l" inputmode="decimal" value="${val(f.l)}"><span class="unite">g</span></span></label>
        </div>
-       <label class="champ">Une portion (facultatif)${portion && f.portion && f.portion.texte ? ` <span class="discret">· sur le paquet : ${echapper(f.portion.texte)}</span>` : ''}
-         <span class="avec-unite"><input class="saisie" id="p-portion" inputmode="decimal" value="${val(portion && portion.g)}" placeholder="ex. 40"><span class="unite">g</span></span>
+       <label class="champ"><span id="p-nom-portion"></span>${portion && f.portion && f.portion.texte ? ` <span class="discret">· sur le paquet : ${echapper(f.portion.texte)}</span>` : ''}
+         <span class="avec-unite"><input class="saisie" id="p-portion" inputmode="decimal" value="${val(portion && portion.g)}" placeholder="ex. 40"><span class="unite" id="p-unite">g</span></span>
        </label>
        <div class="verif-etiquette masque" id="p-remarques" role="status"></div>
        <div class="erreurs" id="p-erreur" role="alert"></div>
@@ -693,11 +821,25 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
     // Les remarques se mettent à jour pendant qu'on corrige
     let depuisKj = !!f.depuisKj;
     const controler = () => {
-      const r = remarquesValeurs({ ...valeurs(), depuisKj });
+      const r = remarquesValeurs({ ...valeurs(), depuisKj }, type);
       const zone = document.getElementById('p-remarques');
       zone.classList.toggle('masque', !r.length);
       zone.innerHTML = r.length ? `<b>Vérifie avec l’étiquette</b><ul>${r.map((x) => `<li>${echapper(x)}</li>`).join('')}</ul>` : '';
     };
+    // Aliment, boisson (en ml) ou complément (en doses) : les mots changent
+    const adapter = () => {
+      const ml = type === 'boisson';
+      document.getElementById('p-pour').textContent = ml ? 'Pour 100 ml' : 'Pour 100 g';
+      document.getElementById('p-unite').textContent = ml ? 'ml' : 'g';
+      document.getElementById('p-nom-portion').textContent = type === 'complement' ? 'Taille d’une dose' : ml ? 'Une portion ou une canette (facultatif)' : 'Une portion (facultatif)';
+      document.getElementById('p-portion').placeholder = type === 'complement' ? 'ex. 30' : ml ? 'ex. 330' : 'ex. 40';
+    };
+    adapter();
+    document.getElementById('p-type').addEventListener('change', (e) => {
+      type = e.target.value;
+      adapter();
+      if (Object.values(valeurs()).some((x) => x !== null)) controler();
+    });
     // Pour une fiche vide (étiquette à recopier), pas de remarque avant d'avoir commencé à taper
     if (Object.values(valeurs()).some((x) => x !== null)) controler();
     ['p-kcal', 'p-p', 'p-g', 'p-l'].forEach((id) => document.getElementById(id).addEventListener('input', () => {
@@ -711,10 +853,15 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
       const marque = document.getElementById('p-marque').value.trim();
       const g = lire('p-portion');
       const erreur = document.getElementById('p-erreur');
-      if (!nom || v.kcal === null || v.kcal < 0 || v.kcal > 900) { erreur.textContent = 'Indique au moins le nom et des calories pour 100 g (entre 0 et 900).'; return; }
-      if (['p', 'g', 'l'].some((k) => v[k] !== null && (v[k] < 0 || v[k] > 100))) { erreur.textContent = 'Protéines, glucides et lipides : entre 0 et 100 g pour 100 g.'; return; }
-      if (g !== null && !(g > 0 && g <= 2000)) { erreur.textContent = 'La portion doit être entre 1 et 2000 g.'; return; }
+      if (!nom || v.kcal === null || v.kcal < 0 || v.kcal > 900) { erreur.textContent = 'Indique au moins le nom et les calories (entre 0 et 900).'; return; }
+      if (['p', 'g', 'l'].some((k) => v[k] !== null && (v[k] < 0 || v[k] > 100))) { erreur.textContent = 'Protéines, glucides et lipides : entre 0 et 100 g.'; return; }
+      if (g !== null && !(g > 0 && g <= 2000)) { erreur.textContent = 'La portion doit être entre 1 et 2000.'; return; }
+      if (type === 'complement' && g === null) { erreur.textContent = 'Indique la taille d’une dose, écrite sur l’étiquette.'; return; }
       const unite = g ? unitePortion(g, f.portion && f.portion.g === g ? f.portion.texte : (portion && portion.un ? `1 ${portion.un}` : '')) : null;
+      if (unite && type === 'complement') {
+        const barre = f.sorte === 'barre' || /\bbarres?\b/i.test(`${unite.un} ${nom}`);
+        Object.assign(unite, barre ? { un: 'barre', plusieurs: 'barres' } : { un: 'dose', plusieurs: 'doses' });
+      }
       const aliment = existant || { id: 'u' + nouvelId() };
       Object.assign(aliment, {
         nom: marque && !sansAccents(nom).includes(sansAccents(marque)) ? `${nom} (${marque})` : nom,
@@ -722,11 +869,24 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
         code: f.code, marque, origine
       });
       if (f.image) aliment.image = f.image;
-      if (unite) aliment.unites = [unite]; else delete aliment.unites;
+      if (existant) delete etat.poidsUnites[`${aliment.id}|portion`]; // la taille corrigée ici remplace l'ancienne
+      if (type === 'boisson') aliment.boisson = 1; else delete aliment.boisson; // l'étiquette est déjà pour 100 ml
+      if (type === 'complement') aliment.type = 'complement'; else delete aliment.type;
+      let unites = unite ? [unite] : [];
+      if (type === 'boisson') {
+        if (unite && unite.g === 330) Object.assign(unite, { un: 'canette', plusieurs: 'canettes' });
+        // Toutes les contenances habituelles ; un alcool fort (beaucoup de kcal, presque sans macros) commence par le shot
+        const fort = v.kcal >= 150 && (v.p || 0) + (v.g || 0) + (v.l || 0) < 5;
+        const cles = fort ? ['shot', 'verre'] : ['verre', 'canette', 'demi', 'pinte', 'verreVin', 'tasse', 'shot'];
+        unites = unites.concat(cles.map((cle) => ({ cle, un: UNITES[cle][0], plusieurs: UNITES[cle][1], g: UNITES[cle][2] }))
+          .filter((u) => !unite || u.g !== unite.g));
+      }
+      if (unites.length) aliment.unites = unites; else delete aliment.unites;
+      if (type === 'complement' && !existant) etat.favoris = [aliment.id].concat(etat.favoris); // toujours sous la main
       delete aliment.nomSimple; delete aliment.nomComplet; // le nom a pu changer : la recherche le relira
       if (!existant) etat.aliments.push(aliment);
       sauver();
-      etapeQuantite(aliment);
+      etapeQuantite(aliment, typeVoulu === 'boisson' ? etapeBoissons : typeVoulu === 'complement' ? etapeComplements : etapeListe);
     });
   }
 

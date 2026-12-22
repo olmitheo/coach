@@ -668,3 +668,11 @@ html[data-theme="nuit"] .effort-whoop, html[data-theme="sapin"] .effort-whoop { 
 .plat-du-jour { display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 8px; font-size: 14px; }
 .bas-panneau { position: sticky; bottom: calc(-1 * (24px + env(safe-area-inset-bottom))); margin-bottom: calc(-1 * (24px + env(safe-area-inset-bottom))); padding: 10px 0 calc(24px + env(safe-area-inset-bottom)); background: var(--fond); }
 .total-repas[hidden] { display: none; }
+
+/* ----- Boissons et compléments ----- */
+.categories { display: flex; flex-wrap: wrap; gap: 8px; padding: 4px 0; }
+.categories button { flex: 1 1 auto; min-height: 44px; padding: 0 14px; border: 1px solid var(--bord); border-radius: 22px; background: transparent; color: var(--texte); font: inherit; font-size: 15px; }
+.ligne-rapide { gap: 10px; }
+.resultats .ligne-rapide button[data-aliment] { flex: 1; min-width: 0; border-bottom: 0; }
+.resultats .ligne-rapide .ajout-rapide { flex: none; width: auto; max-width: 45%; min-height: 40px; padding: 0 12px; border: 1px solid var(--bord); border-radius: 20px; font-size: 14px; }
+.case-creatine { border: 0; }

@@ -50,7 +50,15 @@ const UNITES = {
   steakHache: ['steak haché', 'steaks hachés', 100],
   carre:      ['carré', 'carrés', 5],
   morceau:    ['morceau', 'morceaux', 5],
-  noisette:   ['noisette', 'noisettes', 10]
+  noisette:   ['noisette', 'noisettes', 10],
+  // Boissons : ici le nombre est en millilitres
+  verre:      ['verre', 'verres', 200],
+  canette:    ['canette', 'canettes', 330],
+  demi:       ['demi', 'demis', 250],
+  pinte:      ['pinte', 'pintes', 500],
+  verreVin:   ['verre de vin', 'verres de vin', 125],
+  shot:       ['shot', 'shots', 40],
+  tasse:      ['tasse', 'tasses', 150]
 };
 
 const LISTE_ALIMENTS = [
@@ -84,7 +92,6 @@ const LISTE_ALIMENTS = [
   ['Œuf, cru', 22000, 'oeuf'], ['Œuf dur', 22010, 'oeuf'], ['Blanc d’œuf, cru', 22001, 'blancOeuf'],
 
   // ----- Produits laitiers -----
-  ['Lait demi-écrémé', 19041, 'cas 15'], ['Lait entier', 19023, 'cas 15'], ['Lait écrémé', 19050, 'cas 15'],
   ['Yaourt nature', 19593, 'pot'], ['Yaourt nature 0 %', 19594, 'pot'],
   ['Yaourt à la grecque, nature', 19860, 'pot 150, cas 20'],
   ['Spécialité laitière riche en protéines (type skyr), nature', 19724, 'pot 150, cas 20'],
@@ -96,7 +103,6 @@ const LISTE_ALIMENTS = [
   ['Comté', 12110, 'portion'], ['Parmesan (en morceau ou râpé)', 12120, 'cas 5, cac 2, pincee 1'],
   ['Mozzarella', 19590, 'portion 125'], ['Camembert', 12001, 'portion'], ['Feta', 12066, 'portion'],
   ['Fromage de chèvre, bûche', 12812, 'portion'],
-  ['Boisson au soja, nature', 18900], ['Boisson à l’amande', 18111], ['Boisson à l’avoine, nature', 18899],
 
   // ----- Féculents -----
   ['Riz blanc, cru', 9100], ['Riz blanc, cuit', 9104],
@@ -175,11 +181,6 @@ const LISTE_ALIMENTS = [
   ['Biscuit petit beurre', 24015, 'biscuit'],
   ['Glace, en bac', 39515, 'cas 20'],
 
-  // ----- Boissons -----
-  ['Eau', 18066], ['Café, sans sucre', 18004], ['Thé, sans sucre', 18020],
-  ['Jus d’orange, pur jus', 2070], ['Cola', 18018], ['Cola sans sucres', 18060],
-  ['Bière', 5001], ['Vin rouge', 5214],
-
   // ----- Sauces, condiments et assaisonnements -----
   ['Ketchup', 11008, 'cas 15, cac 5'], ['Mayonnaise', 11054, 'cas 15, cac 5'],
   ['Mayonnaise allégée', 11079, 'cas 15, cac 5'],
@@ -191,4 +192,50 @@ const LISTE_ALIMENTS = [
   ['Lait de coco', 18041, 'cas 15'],
   ['Houmous', 25621, 'cas 15'], ['Olives vertes', 13033, 'cas 10'],
   ['Sel', 11058, 'pincee 0.5, cac 6'], ['Poivre noir', 11015, 'pincee 0.2, cac 2']
+];
+
+// ----- Les boissons, par groupe -----
+// Même écriture : [nom, code Ciqual, unités]. Les unités sont en millilitres.
+// Ciqual donne ses valeurs pour 100 g. « densite » (grammes pour 1 ml) sert à passer des ml aux grammes :
+// environ 1 pour l'eau, le lait, la bière et le vin, 1,04 pour les boissons sucrées, 0,95 pour les alcools forts.
+// « zero » : comptées 0 kcal (eau, café et thé sans sucre ni lait), même si Ciqual indique quelques kcal.
+const LISTE_BOISSONS = [
+  { groupe: 'Eau, café, thé', zero: true, liste: [
+    ['Eau', 18066, 'verre'], ['Eau gazeuse', 18046, 'verre'],
+    ['Café, sans sucre', 18004, 'tasse'], ['Café expresso, sans sucre', 18071, 'tasse 50'], ['Café décaféiné, sans sucre', 18070, 'tasse'],
+    ['Thé, sans sucre', 18020, 'tasse'], ['Thé vert, sans sucre', 18155, 'tasse'], ['Infusion, sans sucre', 18022, 'tasse']] },
+  { groupe: 'Lait et boissons chaudes au lait', liste: [
+    ['Lait demi-écrémé', 19041, 'verre, tasse, cas 15'], ['Lait entier', 19023, 'verre, tasse, cas 15'], ['Lait écrémé', 19050, 'verre, tasse, cas 15'],
+    ['Café au lait ou cappuccino, sans sucre', 18151, 'tasse'], ['Chocolat chaud', 18104, 'tasse'],
+    ['Boisson au soja, nature', 18900, 'verre, tasse'], ['Boisson à l’amande', 18111, 'verre, tasse'], ['Boisson à l’avoine, nature', 18899, 'verre, tasse']] },
+  { groupe: 'Sodas', densite: 1.04, liste: [
+    ['Cola', 18018, 'canette, verre'], ['Soda aux fruits', 18019, 'canette, verre'], ['Soda sans fruit, sucré', 18026, 'canette, verre'],
+    ['Limonade', 18010, 'canette, verre'], ['Tonic', 18344, 'canette, verre'], ['Diabolo', 18039, 'verre, canette'],
+    ['Thé glacé', 18075, 'canette, verre'], ['Sirop dilué dans l’eau', 18058, 'verre']] },
+  { groupe: 'Sodas zéro', liste: [
+    ['Cola sans sucres', 18060, 'canette, verre'], ['Soda aux fruits sans sucres', 18340, 'canette, verre'], ['Limonade sans sucres', 18035, 'canette, verre'],
+    ['Tonic sans sucres', 18013, 'canette, verre'], ['Thé glacé sans sucres', 18065, 'canette, verre']] },
+  { groupe: 'Boissons énergisantes et pour le sport', densite: 1.04, liste: [
+    ['Boisson énergisante', 18352, 'canette 250, verre'], ['Boisson pour le sport', 18348, 'verre']] },
+  { groupe: 'Boissons énergisantes zéro', liste: [['Boisson énergisante sans sucres', 18353, 'canette 250, verre']] },
+  { groupe: 'Jus de fruits', densite: 1.04, liste: [
+    ['Jus d’orange, pur jus', 2070, 'verre'], ['Jus de pomme, pur jus', 2074, 'verre'], ['Jus de raisin, pur jus', 2016, 'verre'],
+    ['Jus d’ananas, pur jus', 2073, 'verre'], ['Jus de pamplemousse, pur jus', 2027, 'verre'], ['Jus multifruit, pur jus', 2035, 'verre'],
+    ['Nectar multifruit', 2061, 'verre'], ['Nectar d’abricot', 2043, 'verre'], ['Smoothie', 2500, 'verre'],
+    ['Jus de tomate', 2053, 'verre'], ['Eau de coco', 18011, 'verre']] },
+  { groupe: 'Bières et cidres', liste: [
+    ['Bière', 5001, 'demi, pinte, canette'], ['Bière spéciale (5-6°)', 5010, 'demi, pinte, canette'], ['Bière forte (plus de 8°)', 5002, 'demi, pinte, canette'],
+    ['Bière blanche', 5009, 'demi, pinte, canette'], ['Bière brune', 5000, 'demi, pinte, canette'], ['Bière sans alcool', 5030, 'demi, pinte, canette'],
+    ['Panaché', 5004, 'demi, pinte, canette'],
+    ['Cidre brut', 5006, 'verre, tasse, canette'], ['Cidre doux', 5007, 'verre, tasse, canette']] },
+  { groupe: 'Vins', liste: [
+    ['Vin rouge', 5214, 'verreVin'], ['Vin blanc sec', 5215, 'verreVin'], ['Vin rosé', 5216, 'verreVin'],
+    ['Champagne', 5207, 'verreVin'], ['Vin mousseux', 5201, 'verreVin'], ['Vin doux', 1006, 'verreVin']] },
+  { groupe: 'Alcools forts', densite: 0.95, liste: [
+    ['Rhum', 1004, 'shot'], ['Vodka', 1008, 'shot'], ['Whisky', 1005, 'shot'], ['Gin', 1002, 'shot'], ['Pastis, pur', 1000, 'shot 20'],
+    ['Cognac ou armagnac', 1023, 'shot'], ['Eau-de-vie de fruits', 1001, 'shot']] },
+  { groupe: 'Liqueurs, cocktails et apéritifs', liste: [
+    ['Liqueur', 1003, 'shot'], ['Cocktail au rhum', 1012, 'verre'], ['Cocktail au whisky', 1013, 'verre'], ['Punch', 1022, 'verre'],
+    ['Sangria', 1017, 'verre'], ['Kir', 1018, 'verreVin'], ['Kir royal', 1019, 'verreVin'],
+    ['Vermouth ou apéritif à base de vin', 1007, 'verreVin 60'], ['Cocktail sans alcool', 2008, 'verre']] }
 ];
