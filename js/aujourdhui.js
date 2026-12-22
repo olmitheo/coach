@@ -16,10 +16,10 @@ const ecranAujourdhui = {
           <div>
             <div class="discret">${dateLongue(cle)}</div>
             <h1>Aujourd’hui</h1>
-            ${htmlPalierCourt()}
           </div>
           <div class="entete-droite">${htmlBadgeFlamme()}${boutonProfil()}</div>
         </header>
+        ${htmlPalierCourt()}
         ${htmlCarteCalories(cle)}
         ${htmlSeanceAujourdhui()}
         ${htmlCarteRecuperation(cle)}
@@ -56,12 +56,14 @@ function htmlCarteCalories(cle) {
   const restant = Math.round(plan.cible - mange.kcal);
   const pourcent = Math.max(0, Math.min(100, Math.round((mange.kcal / plan.cible) * 100)));
   const macro = (nom, valeur, objectif) => `
-    <div><span class="discret">${nom}</span><span><b>${Math.round(valeur)}</b><span class="discret"> / ${objectif} g</span></span></div>`;
+    <div><span class="discret">${nom}</span><span><b>${Math.round(valeur)}</b><span class="discret"> / ${objectif} g</span></span>
+      <div class="barre"><div style="width: ${objectif ? Math.max(0, Math.min(100, Math.round((valeur / objectif) * 100))) : 0}%"></div></div></div>`;
   return `
     <a class="carte carte-lien" href="#repas" aria-label="Calories : ouvrir les repas">
       <div class="auj-ligne"><h2>Calories</h2>${plan.modeCalories === 'pause' || plan.modeCalories === 'maintien' ? '<span class="discret">au maintien</span>' : ''}</div>
       <div class="auj-chiffre">${fmt(Math.abs(restant))} <small>${restant >= 0 ? 'kcal restantes' : 'kcal en trop'}</small></div>
       <div class="barre epaisse" role="img" aria-label="${pourcent} % de l’objectif du jour"><div class="accent" style="width: ${pourcent}%"></div></div>
+      <div class="discret auj-sous-barre">${fmt(Math.round(mange.kcal))} / ${fmt(plan.cible)} kcal</div>
       <div class="auj-macros">
         ${macro('Protéines', mange.p, plan.proteines)}
         ${macro('Glucides', mange.g, plan.glucides)}
@@ -75,19 +77,15 @@ function htmlCarteRecuperation(cle) {
   if (!cacheWhoop.connecte) return '';
   const r = recuperationDu(cle);
   const s = sommeilDu(cle);
-  // Récupération basse : la version légère de la séance se choisit dans l'onglet Sport
-  const plan = reglagesSport() ? planDeLaSemaine(lundiDe(cle)) : null;
-  const legere = plan && htmlRecuperationBasse(plan, cle).includes('data-recup="legere"');
   return `
     <section class="carte auj-recup">
       <a class="carte-lien" href="#suivi" aria-label="Récupération : ouvrir le suivi">
         <h2>Récupération</h2>
         ${r || s ? `<div class="auj-deux">
-          <div><b>${r ? `${fmt(r.score)} %` : '–'}</b><span class="discret">score du matin</span></div>
+          <div>${r ? `<b class="recup-${couleurRecup(r.score)}">${fmt(r.score)} %</b>` : '<b>–</b>'}<span class="discret">score du matin</span></div>
           <div><b>${s ? texteMinutes(s.minutes) : '–'}</b><span class="discret">de sommeil</span></div>
         </div>` : '<div class="discret">Pas encore de données ce matin</div>'}
       </a>
-      ${legere ? '<button class="lien-discret" type="button" data-voir-seance>Récupération basse : voir la version légère</button>' : ''}
     </section>`;
 }
 

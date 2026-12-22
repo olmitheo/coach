@@ -16,6 +16,9 @@ const SYNCHRO_WHOOP_MIN = 15;     // au plus une synchro Whoop toutes les 15 min
 const JOURS_DEPENSE_WHOOP = 14;   // la dépense : moyenne des 14 derniers jours complets…
 const JOURS_DEPENSE_MINIMUM = 7;  // …s'il y en a au moins 7
 const RECUP_BASSE = 34;           // sous 34 %, Whoop affiche la récupération en rouge
+const RECUP_HAUTE = 67;           // à partir de 67 %, en vert ; entre les deux, en orange
+const RECUP_ALLEGER = 50;         // sous 50 %, on propose la version légère d'une séance intense
+function couleurRecup(score) { return score >= RECUP_HAUTE ? 'haute' : score >= RECUP_BASSE ? 'moyenne' : 'basse'; }
 const SEANCE_WHOOP_MIN = 10;      // les activités de moins de 10 minutes sont ignorées
 
 function lireCacheWhoop() {
@@ -346,26 +349,16 @@ function appliquerChoixRecup(plan, date) {
   const s = plan.jours[date];
   if (choix === 'legere' && seanceAAlleger(s) && !seancesDuJour(date).length) { plan.jours[date] = versionLegere(s, date); sauver(); }
 }
-function htmlRecuperationBasse(plan, date) {
+// Le lien discret « Version légère », dans la carte de la séance du jour
+function htmlVersionLegere(plan, date) {
   if (date !== cleDuJour() || seancesDuJour(date).length) return '';
-  const recup = recuperationDu(date);
-  if (!recup || recup.score >= RECUP_BASSE) return '';
   const s = plan.jours[date];
-  if (s && s.legere) {
-    return `<section class="carte recup-basse"><p class="texte"><b>Récupération ${fmt(recup.score)} %</b> : version légère choisie.</p>
-      <button class="lien gauche-lien" type="button" data-recup="normale">Revenir à la séance normale</button></section>`;
-  }
-  if (!seanceAAlleger(s) || (plan.choixRecup || {})[date] === 'normale') return '';
-  return `
-    <section class="carte recup-basse">
-      <p class="texte"><b>Récupération basse : ${fmt(recup.score)} %.</b> Ton corps n’a pas fini de récupérer. On te propose une version plus légère de la séance du jour.</p>
-      <div class="deux-boutons">
-        <button class="bouton" type="button" data-recup="legere">Version légère</button>
-        <button class="bouton secondaire" type="button" data-recup="normale">Garder la normale</button>
-      </div>
-    </section>`;
+  if (s && s.legere) return '<button class="lien-discret" type="button" data-recup="normale">Revenir à la séance normale</button>';
+  const recup = recuperationDu(date);
+  if (!recup || recup.score >= RECUP_ALLEGER || !seanceAAlleger(s)) return '';
+  return '<button class="lien-discret" type="button" data-recup="legere">Version légère</button>';
 }
-function brancherRecuperationBasse(plan, date) {
+function brancherVersionLegere(plan, date) {
   document.querySelectorAll('[data-recup]').forEach((b) => b.addEventListener('click', () => {
     plan.choixRecup = plan.choixRecup || {};
     plan.choixRecup[date] = b.dataset.recup;
@@ -472,19 +465,18 @@ function htmlSommeilRecuperation() {
   const lignes = jours.map((d) => ({ d, s: sommeilDu(d), r: recuperationDu(d) })).filter((x) => x.s || x.r);
   if (!lignes.length) return `<section><h2>Sommeil et récupération</h2><p class="discret">Pas encore de données Whoop sur les 7 derniers jours.</p></section>`;
   const dernier = lignes[0];
-  const couleur = (score) => (score >= 67 ? 'haute' : score >= RECUP_BASSE ? 'moyenne' : 'basse');
   return `
     <section>
       <h2>Sommeil et récupération</h2>
       <div class="chiffres-whoop">
-        ${dernier.r ? `<div><span class="discret">Récupération</span><b class="recup-${couleur(dernier.r.score)}">${fmt(dernier.r.score)} %</b></div>` : ''}
+        ${dernier.r ? `<div><span class="discret">Récupération</span><b class="recup-${couleurRecup(dernier.r.score)}">${fmt(dernier.r.score)} %</b></div>` : ''}
         ${dernier.s ? `<div><span class="discret">Sommeil</span><b>${texteMinutes(dernier.s.minutes)}</b></div>` : ''}
         ${dernier.r && dernier.r.vfc ? `<div><span class="discret">VFC</span><b>${fmt(Math.round(dernier.r.vfc))} ms</b></div>` : ''}
         ${dernier.r && dernier.r.fcRepos ? `<div><span class="discret">FC repos</span><b>${fmt(dernier.r.fcRepos)}</b></div>` : ''}
       </div>
       <p class="discret">${dernier.d === auj ? 'Cette nuit' : dateCourte(dernier.d)}, d’après ton Whoop.</p>
       <div class="liste">
-        ${lignes.map(({ d, s, r }) => `<div class="ligne"><span>${d === auj ? 'Aujourd’hui' : dateCourte(d)}</span><span class="valeur">${s ? texteMinutes(s.minutes) : '–'} · ${r ? `<span class="recup-${couleur(r.score)}">${fmt(r.score)} %</span>` : '–'}</span></div>`).join('')}
+        ${lignes.map(({ d, s, r }) => `<div class="ligne"><span>${d === auj ? 'Aujourd’hui' : dateCourte(d)}</span><span class="valeur">${s ? texteMinutes(s.minutes) : '–'} · ${r ? `<span class="recup-${couleurRecup(r.score)}">${fmt(r.score)} %</span>` : '–'}</span></div>`).join('')}
       </div>
     </section>`;
 }

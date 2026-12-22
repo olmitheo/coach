@@ -122,7 +122,7 @@ function htmlPrevu(s, date) {
       <h2 class="grand">${echapper(s.titre)}</h2>
       ${s.duree ? `<span class="discret">${s.duree} min</span>` : ''}
     </div>
-    ${s.intensite && s.type !== 'repos' ? `<div><span class="etiquette ${s.intensite}">${{ intense: 'Intense', modere: 'Modérée', leger: 'Légère', test: 'Test', repos: '' }[s.intensite] || ''}</span></div>` : ''}
+    ${s.intensite && s.type !== 'repos' ? `<div><span class="etiquette ${s.legere ? 'leger' : s.intensite}">${s.legere ? 'Allégée' : { intense: 'Intense', modere: 'Modérée', leger: 'Légère', test: 'Test', repos: '' }[s.intensite] || ''}</span></div>` : ''}
     ${s.pourquoi ? `<p class="pourquoi">${echapper(s.pourquoi)}</p>` : ''}
     ${s.styleTexte ? `<p class="discret">${echapper(s.styleTexte)}</p>` : ''}
     ${s.nouveaute ? `<p class="discret">${echapper(s.nouveaute)}</p>` : ''}
@@ -247,6 +247,7 @@ const ecranSport = {
           <button class="bouton secondaire" type="button" data-action="pas-faite">Pas faite</button>
         </div>
         ${prevu.type === 'muscu' || estCourse ? '<button class="lien" type="button" data-action="autre">J’ai fait autre chose</button>' : ''}
+        ${htmlVersionLegere(plan, d)}
       </div>` : (prevu && !passe && prevu.type !== 'repos' ? `<p class="discret">À faire ${d === ajouterJours(auj, 1) ? 'demain' : `le ${dateLongue(d).toLowerCase()}`}.</p>` : '');
 
     return `
@@ -276,7 +277,6 @@ const ecranSport = {
           <div class="pastilles jours" role="group" aria-label="Jours de tournoi de padel">${tournois}</div>
         </section>
 
-        ${htmlRecuperationBasse(plan, d)}
         ${plan.allegee ? `<p class="pourquoi">${{
           reprise: 'Semaine de reprise après ta pause : une séance de moins, et des séances de muscu plus courtes.',
           maintien: 'Semaine de maintien entre deux phases : une séance de moins, et des séances de muscu plus courtes.'
@@ -304,7 +304,7 @@ const ecranSport = {
     const zone = document.getElementById('ecran-sport');
     if (!zone) return;
     const auj = cleDuJour();
-    if (jourSportChoisi) brancherRecuperationBasse(planDeLaSemaine(lundiDe(jourSportChoisi)), jourSportChoisi);
+    if (jourSportChoisi) brancherVersionLegere(planDeLaSemaine(lundiDe(jourSportChoisi)), jourSportChoisi);
 
     zone.addEventListener('change', (e) => {
       const date = e.target.dataset.tournoi;

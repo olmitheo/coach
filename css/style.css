@@ -149,8 +149,8 @@ section { display: flex; flex-direction: column; gap: 10px; }
 /* ===== Barres de progression ===== */
 .barre { height: 4px; border-radius: 2px; background: var(--piste); overflow: hidden; }
 .barre.epaisse { height: 8px; border-radius: 4px; }
-.barre > div { height: 100%; background: var(--remplissage); border-radius: inherit; }
-.barre > div.accent, .barre > div.depasse { background: var(--accent); }
+.barre > div, .barre > span { height: 100%; background: var(--remplissage); border-radius: inherit; }
+.barre > .accent, .barre > div.depasse { background: var(--accent); }
 .macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
 .macros .haut { display: flex; flex-direction: column; gap: 2px; font-size: 13px; margin-bottom: 6px; white-space: nowrap; }
 .macros .haut span:last-child { font-size: 15px; font-weight: 600; }
@@ -459,13 +459,16 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .formulaire-reel .case { border-bottom: 0; }
 
 /* Whoop */
-.carte.recup-basse { border-left: 3px solid var(--depasse); display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .chiffres-whoop { display: grid; grid-template-columns: repeat(auto-fit, minmax(72px, 1fr)); gap: 12px; margin-bottom: 6px; }
 .chiffres-whoop div { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; }
 .chiffres-whoop b { font-size: 22px; font-weight: 600; font-variant-numeric: tabular-nums; }
-.recup-haute { color: #1F9D55; }
-.recup-moyenne { color: #C98A00; }
-.recup-basse:not(.carte) { color: var(--depasse); }
+/* Les couleurs de Whoop, plus claires sur les thèmes sombres */
+.recup-haute { color: #1B7F47; }
+.recup-moyenne { color: #B45F00; }
+.recup-basse { color: #C8321F; }
+html[data-theme="nuit"] .recup-haute, html[data-theme="sapin"] .recup-haute { color: #4CC98A; }
+html[data-theme="nuit"] .recup-moyenne, html[data-theme="sapin"] .recup-moyenne { color: #F0A04B; }
+html[data-theme="nuit"] .recup-basse, html[data-theme="sapin"] .recup-basse { color: #FF7A6B; }
 
 /* Parcours : phases, paliers, pause */
 .carte.parcours { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
@@ -515,10 +518,14 @@ dialog.message::backdrop { background: rgba(0, 0, 0, 0.45); }
 .auj { display: flex; flex-direction: column; gap: 16px; --surface: var(--carte); }
 html[data-theme="blanc"] .auj { --surface: #FFFFFF; } /* blanc sur blanc : une fine bordure suffit */
 .auj > * { min-width: 0; }
-.auj-haut { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; margin-bottom: 8px; }
+.auj-haut { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .auj-haut > :first-child { min-width: 0; }
 .auj-haut h1 { font-size: 28px; margin-top: 2px; }
-.auj-palier { display: inline-flex; align-items: center; min-height: 44px; margin-bottom: -10px; font-size: 14px; font-weight: 500; color: var(--discret); text-decoration: none; }
+.auj-palier { display: flex; flex-direction: column; gap: 8px; padding: 6px 0 8px; font-size: 14px; color: var(--texte); text-decoration: none; }
+.auj-palier b { font-weight: 600; }
+.auj-palier .discret { flex: none; }
+.auj-palier .barre, .auj-palier .barre > span { display: block; }
+.auj-sous-barre { margin-top: 0; }
 .auj .carte, .auj .carte.parcours, .auj .carte.bravo {
   display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 20px;
   background: var(--surface); border: 1px solid var(--ligne); border-radius: 16px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
@@ -534,6 +541,7 @@ html[data-theme="blanc"] .auj { --surface: #FFFFFF; } /* blanc sur blanc : une f
 .auj-chiffre small { font-size: 15px; font-weight: 400; letter-spacing: 0; color: var(--discret); }
 .auj-macros { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; font-size: 14px; }
 .auj-macros > div { display: flex; flex-direction: column; gap: 2px; }
+.auj-macros .barre { margin-top: 4px; }
 .auj-macros b { font-weight: 600; }
 .auj-deux { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
 .auj-deux > div { display: flex; flex-direction: column; gap: 2px; }

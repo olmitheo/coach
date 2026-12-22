@@ -308,11 +308,30 @@ function htmlCartesParcours() {
   return cartes.join('');
 }
 
-// « Palier 2 sur 5 · Phase 1 », sous le titre d'Aujourd'hui (le détail est dans Suivi)
+// Le chemin parcouru dans le palier en cours, d'après le poids moyen sur 7 jours
+function chiffresPalier() {
+  const pc = etat.profil.parcours;
+  const numero = Math.min(pc.palierAtteint + 1, pc.paliers.length);
+  const depart = numero > 1 ? pc.paliers[numero - 2] : pc.poidsDepart; // le palier précédent, ou le départ
+  const cible = pc.paliers[numero - 1];
+  const actuel = poidsActuel().kg;
+  return {
+    numero, cible,
+    perdu: Math.max(0, depart - actuel),
+    reste: Math.max(0, actuel - cible),
+    pourcent: depart > cible ? Math.max(0, Math.min(100, Math.round(((depart - actuel) / (depart - cible)) * 100))) : 0
+  };
+}
+// « 1,8 kg perdus · encore 2,2 kg » et la barre, sous le titre d'Aujourd'hui (le détail est dans Suivi)
 function htmlPalierCourt() {
   if (!parcoursActif() || enPause() || etat.profil.parcours.atteint) return '';
-  const pc = etat.profil.parcours;
-  return `<a class="auj-palier" href="#suivi">Palier ${Math.min(pc.palierAtteint + 1, pc.paliers.length)} sur ${pc.paliers.length} · ${enMaintienPrevu() ? 'Maintien' : `Phase ${pc.phase.numero}`}</a>`;
+  const c = chiffresPalier();
+  const perdu = Math.round(c.perdu * 10) / 10;
+  return `
+    <a class="auj-palier" href="#suivi">
+      <span class="auj-ligne"><span><b>${fmt(perdu, perdu ? 1 : 0)} kg perdu${perdu > 1 ? 's' : ''}</b> · encore ${fmt(c.reste, 1)} kg</span><span class="discret">Palier ${c.numero} sur ${etat.profil.parcours.paliers.length}</span></span>
+      <span class="barre epaisse" role="img" aria-label="${c.pourcent} % du palier"><span class="accent" style="width: ${c.pourcent}%"></span></span>
+    </a>`;
 }
 // La carte détaillée du palier, dans Suivi
 function htmlCartePalier() {
@@ -320,15 +339,9 @@ function htmlCartePalier() {
   const pc = etat.profil.parcours;
   if (pc.atteint) return ''; // la carte « Objectif atteint » s'affiche déjà
   const auj = cleDuJour();
-  const numero = Math.min(pc.palierAtteint + 1, pc.paliers.length);
+  const { numero, cible, reste, pourcent } = chiffresPalier();
   const semaine = Math.min(pc.phase.semaines, Math.floor(Math.max(0, ecartEnJours(pc.phase.debut, auj)) / 7) + 1);
   const maintien = enMaintienPrevu(auj);
-  // Le chemin parcouru entre le palier précédent (ou le départ) et celui-ci
-  const depart = numero > 1 ? pc.paliers[numero - 2] : pc.poidsDepart;
-  const cible = pc.paliers[numero - 1];
-  const actuel = poidsActuel().kg;
-  const pourcent = depart > cible ? Math.max(0, Math.min(100, Math.round(((depart - actuel) / (depart - cible)) * 100))) : 0;
-  const reste = Math.max(0, actuel - cible);
   return `
     <section class="carte palier" id="carte-palier">
       <h2 class="grand">Palier ${numero} sur ${pc.paliers.length} · ${maintien ? 'Maintien' : `Phase ${pc.phase.numero}`}</h2>
@@ -408,10 +421,11 @@ function htmlSeanceAujourdhui() {
       <a class="carte-lien" href="#sport" data-voir-seance>
         <h2>Séance du jour</h2>
         <div class="auj-titre">${echapper(prevu.titre)}</div>
-        <div class="discret">${dejaNote ? (faite ? 'Séance notée' : 'Pas faite, semaine réorganisée') : [prevu.duree ? `${prevu.duree} min` : '', { intense: 'Intense', modere: 'Modérée', leger: 'Légère' }[prevu.intensite] || ''].filter(Boolean).join(' · ')}</div>
+        <div class="discret">${dejaNote ? (faite ? 'Séance notée' : 'Pas faite, semaine réorganisée') : [prevu.duree ? `${prevu.duree} min` : '', prevu.legere ? 'Allégée' : { intense: 'Intense', modere: 'Modérée', leger: 'Légère' }[prevu.intensite] || ''].filter(Boolean).join(' · ')}</div>
       </a>
       ${dejaNote ? '' : `
       <button class="bouton" type="button" id="commencer-aujourdhui">${enCours ? 'Reprendre' : 'Commencer'}</button>
+      ${htmlVersionLegere(plan, auj)}
       <button class="lien-discret" type="button" id="seance-pas-faite">Je n’ai pas fait ma séance</button>`}
     </section>`;
 }
@@ -422,6 +436,7 @@ function voirSeanceDuJour() {
   location.hash = '#sport';
 }
 function brancherSeanceAujourdhui() {
+  if (reglagesSport()) brancherVersionLegere(planDeLaSemaine(lundiDe(cleDuJour())), cleDuJour());
   document.querySelectorAll('[data-voir-seance]').forEach((x) => x.addEventListener('click', (e) => { e.preventDefault(); voirSeanceDuJour(); }));
   const c = document.getElementById('commencer-aujourdhui');
   // Muscu et circuit : la séance s'ouvre tout de suite ; course, padel… : le détail est dans Sport
