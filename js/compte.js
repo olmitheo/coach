@@ -119,11 +119,13 @@ const ecranConnexion = {
           if (error) throw error;
           messageConnexion = '';
           await apresConnexion(data.user);
+          verifierWhoopApresConnexion(); // le Whoop déjà relié au compte apparaît tout de suite ici
         } else if (modeConnexion === 'inscription') {
           const { data, error } = await client.auth.signUp({ email, password: motdepasse, options: { emailRedirectTo: adresseAppli() } });
           if (error) throw error;
           if (data.session) {
             await apresConnexion(data.user);
+          verifierWhoopApresConnexion(); // le Whoop déjà relié au compte apparaît tout de suite ici
           } else {
             modeConnexion = 'connexion';
             messageConnexion = `Un email de confirmation a été envoyé à ${echapper(email)}. Clique sur le lien qu’il contient, puis reviens ici pour te connecter.`;
@@ -138,6 +140,7 @@ const ecranConnexion = {
           if (error) throw error;
           modeConnexion = 'connexion';
           await apresConnexion(data.user);
+          verifierWhoopApresConnexion(); // le Whoop déjà relié au compte apparaît tout de suite ici
         }
       } catch (err) {
         erreur.textContent = texteErreurCompte(err);
@@ -189,13 +192,13 @@ const ecranRecuperation = {
 
   brancher() {
     const c = choixRecuperation;
-    document.getElementById('envoyer-telephone').addEventListener('click', () => {
-      if (!c.compteVide && !confirm('Garder les données du téléphone ?\n\nLes données actuelles de ton compte seront remplacées par celles de ce téléphone. Cette action est définitive.')) return;
+    document.getElementById('envoyer-telephone').addEventListener('click', async () => {
+      if (!c.compteVide && !await demander('Garder les données du téléphone ?', 'Les données actuelles de ton compte seront remplacées par celles de ce téléphone. Cette action est définitive.', { oui: 'Remplacer', danger: true })) return;
       envoyerDonneesTelephone();
     });
     const garder = document.getElementById('garder-compte');
-    if (garder) garder.addEventListener('click', () => {
-      if (!confirm('Garder les données du compte ?\n\nLes données de ce téléphone seront remplacées par celles de ton compte. Cette action est définitive.')) return;
+    if (garder) garder.addEventListener('click', async () => {
+      if (!await demander('Garder les données du compte ?', 'Les données de ce téléphone seront remplacées par celles de ton compte. Cette action est définitive.', { oui: 'Remplacer', danger: true })) return;
       garderDonneesCompte();
     });
     document.getElementById('annuler-recuperation').addEventListener('click', async () => {

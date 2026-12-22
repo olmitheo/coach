@@ -86,14 +86,14 @@ const ecranSuivi = {
   brancher() {
     const zone = document.getElementById('ecran-suivi');
 
-    zone.addEventListener('click', (e) => {
+    zone.addEventListener('click', async (e) => {
       const boutonPeriode = e.target.closest('[data-periode]');
       if (boutonPeriode) {
         periodeSuivi = Number(boutonPeriode.dataset.periode);
         afficher();
       }
       const boutonSupprimer = e.target.closest('[data-supprimer]');
-      if (boutonSupprimer && confirm('Supprimer cette pesée ?')) {
+      if (boutonSupprimer && await demander('Supprimer cette pesée ?', '', { oui: 'Supprimer', danger: true })) {
         etat.pesees = etat.pesees.filter((p) => p.date !== boutonSupprimer.dataset.supprimer);
         sauver();
         afficher();

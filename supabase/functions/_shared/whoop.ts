@@ -34,6 +34,11 @@ export function secretClient(): string {
 
 export type Jetons = { access_token: string; refresh_token?: string; expires_in: number };
 
+// Refus de Whoop : on garde le code HTTP (400 ou 401 = autorisation retirée ou périmée)
+export class RefusJetons extends Error {
+  constructor(public code: number) { super(`jetons refusés par Whoop (code ${code})`); }
+}
+
 // Demande de jetons à Whoop (premier échange ou renouvellement). Jamais de log du contenu.
 export async function demanderJetons(params: Record<string, string>): Promise<Jetons> {
   const corps = new URLSearchParams({ ...params, client_id: WHOOP_CLIENT_ID, client_secret: secretClient() });
@@ -44,7 +49,7 @@ export async function demanderJetons(params: Record<string, string>): Promise<Je
   });
   if (!r.ok) {
     await r.body?.cancel();
-    throw new Error(`jetons refusés par Whoop (code ${r.status})`);
+    throw new RefusJetons(r.status);
   }
   const j = await r.json();
   if (!j || typeof j.access_token !== 'string') throw new Error('réponse de jetons inattendue');

@@ -19,9 +19,21 @@ const RECUP_BASSE = 34;           // sous 34 %, Whoop affiche la récupération 
 const SEANCE_WHOOP_MIN = 10;      // les activités de moins de 10 minutes sont ignorées
 
 function lireCacheWhoop() {
-  try { return Object.assign({ connecte: false, lignes: [] }, JSON.parse(localStorage.getItem(CLE_WHOOP)) || {}); } catch (e) { return { connecte: false, lignes: [] }; }
+  // connecte : true, false, ou null (« pas encore vérifié » sur cet appareil)
+  try { return Object.assign({ connecte: null, lignes: [] }, JSON.parse(localStorage.getItem(CLE_WHOOP)) || {}); } catch (e) { return { connecte: null, lignes: [] }; }
 }
 let cacheWhoop = lireCacheWhoop();
+// La connexion Whoop est rangée dans le compte (Supabase), pas sur l'appareil. Ici, il n'y a qu'une copie
+// pour l'affichage : l'effacer (déconnexion du compte, autre compte) ne déconnecte pas le Whoop.
+function oublierWhoopIci() {
+  cacheWhoop = { connecte: null, lignes: [] };
+  messageWhoop = null;
+  localStorage.removeItem(CLE_WHOOP);
+}
+// Juste après la connexion au compte sur un appareil : le Whoop y est-il déjà relié ?
+function verifierWhoopApresConnexion() {
+  if (whoopPossible() && !choixRecuperation) return synchroniserWhoop(true);
+}
 function ecrireCacheWhoop() { localStorage.setItem(CLE_WHOOP, JSON.stringify(cacheWhoop)); }
 let messageWhoop = null;   // { texte, erreur } affiché dans le Profil
 let whoopOccupe = false;
@@ -60,28 +72,30 @@ function sommeilDu(date) {
 // ============================================================
 async function synchroniserWhoop(forcer = false) {
   if (!whoopPossible() || whoopOccupe) return;
-  if (!forcer && cacheWhoop.essai && Date.now() - cacheWhoop.essai < SYNCHRO_WHOOP_MIN * 60000) return;
+  if (!forcer && cacheWhoop.connecte && cacheWhoop.essai && Date.now() - cacheWhoop.essai < SYNCHRO_WHOOP_MIN * 60000) return;
   whoopOccupe = true;
+  const compte = synchro.compte.id;
   cacheWhoop.essai = Date.now();
   ecrireCacheWhoop();
   try {
     const r = await appelerWhoop('synchroniser');
+    if (!synchro.compte || synchro.compte.id !== compte) return; // on a changé de compte entre-temps
     if (!r.connecte) {
-      const etaitConnecte = cacheWhoop.connecte;
+      // Pas de Whoop dans ce compte (ou déconnecté depuis un autre appareil, qui a déjà retiré les séances)
       cacheWhoop = { connecte: false, lignes: [], essai: cacheWhoop.essai };
       ecrireCacheWhoop();
-      if (r.reconnecter) messageWhoop = { texte: 'Whoop ne reconnaît plus la connexion. Reconnecte ton Whoop.', erreur: true };
-      if (etaitConnecte) { retirerDonneesWhoop(false); rafraichirApresWhoop(); }
+      rafraichirApresWhoop();
       return;
     }
     const depuis = ajouterJours(cleDuJour(), -45);
     const { data, error } = await client.from('whoop_donnees').select('type, whoop_id, jour, donnees').gte('jour', depuis).order('jour');
     if (error) throw new Error('Lecture des données Whoop impossible.');
-    cacheWhoop = { connecte: true, derniereSynchro: r.derniereSynchro, essai: cacheWhoop.essai, lignes: data || [] };
+    if (!synchro.compte || synchro.compte.id !== compte) return;
+    cacheWhoop = { connecte: true, reconnecter: !!r.reconnecter, derniereSynchro: r.derniereSynchro, essai: cacheWhoop.essai, lignes: data || [] };
     ecrireCacheWhoop();
     if (appliquerWhoop()) sauver();
     rafraichirApresWhoop();
-    importerHistoriqueWhoop(); // une seule fois : les 6 mois d'avant (pour « Ce qu'on remarque »)
+    if (!r.reconnecter) importerHistoriqueWhoop(); // une seule fois : les 6 mois d'avant (pour « Ce qu'on remarque »)
   } catch (e) {
     messageWhoop = { texte: e.base ? `La base n’est pas prête : lance le script whoop.sql dans Supabase${e.code ? ` (code ${e.code})` : ''}.` : e.message, erreur: true };
     rafraichirApresWhoop();
@@ -125,6 +139,7 @@ function typeDepuisWhoop(sport) {
   if (/row/.test(s)) return 'rameur';
   if (/weight|strength|power|functional|crossfit|body ?build|calisthenics/.test(s)) return 'muscu';
   if (/yoga|stretch|pilates|mobility/.test(s)) return 'mobilite';
+  if (/walk|hik|ruck/.test(s)) return 'marche';
   return 'autre';
 }
 function nomSportWhoop(sport) {
@@ -136,7 +151,7 @@ function correspondAuPrevu(type, prevu) {
   if (!prevu) return false;
   if (type === 'padel') return prevu.type === 'padel';
   if (type === 'muscu') return prevu.type === 'muscu';
-  if (type === 'mobilite') return ['leger', 'recup'].includes(prevu.type);
+  if (type === 'mobilite' || type === 'marche') return ['leger', 'recup'].includes(prevu.type);
   if (prevu.type !== 'cardio') return false;
   if (type === 'footing') return ['footing', 'longue', 'fractionne', 'agilite'].includes(prevu.sorte);
   if (type === 'velo') return /^velo/.test(prevu.sorte);
@@ -149,22 +164,73 @@ function memeFamille(a, b) {
   return famille(a) === famille(b);
 }
 
+// Remplit la séance prévue d'un jour avec ce que Whoop a enregistré :
+//  - la séance Whoop qui correspond au prévu devient « fait comme prévu » ;
+//  - sinon la plus importante devient « j'ai fait autre chose » (son type, sa durée) ;
+//  - les autres séances du jour restent « ajoutées ». Rien n'est touché si tu as noté toi-même.
+const POIDS_TYPE = { marche: 0, autre: 1, mobilite: 1 }; // à choisir en dernier ; les vrais sports : 2
+function remplirPrevu(jour) {
+  const plan = etat.plansSport && etat.plansSport[lundiDe(jour)];
+  const prevu = plan && plan.jours[jour];
+  if (!prevu || prevu.type === 'repos') return false;
+  const duJour = seancesDuJour(jour);
+  // Noté à la main (fait, autre chose) : on garde. « Pas faite » : Whoop peut montrer le contraire.
+  if (duJour.some((s) => s.source !== 'whoop' && s.statut !== 'ajoutee' && s.statut !== 'pas-faite')) return false;
+  const candidates = duJour.filter((s) => s.source === 'whoop' && !s.enPlus);
+  if (!candidates.length) return false;
+  const poids = (s) => POIDS_TYPE[s.type] ?? 2;
+  const correspond = (s) => correspondAuPrevu(s.type === 'fractionne' ? 'footing' : s.type, prevu);
+  const choisie = candidates.slice().sort((a, b) => correspond(b) - correspond(a) || poids(b) - poids(a) || (b.duree || 0) - (a.duree || 0))[0];
+  const comme = correspond(choisie);
+  const pasFaite = duJour.find((s) => s.statut === 'pas-faite');
+  if (pasFaite && !comme) return false; // la séance prévue reste « pas faite », le reste est en plus
+  let change = false;
+  if (pasFaite) { etat.seances = etat.seances.filter((s) => s !== pasFaite); change = true; }
+  candidates.forEach((s) => {
+    const avant = `${s.statut}|${s.type}|${s.planId}`;
+    if (s === choisie) {
+      s.statut = comme ? 'fait' : 'autre';
+      s.planId = prevu.id;
+      if (comme) {
+        if (s.type === 'footing' && prevu.sorte === 'fractionne') s.type = 'fractionne';
+        if (prevu.sorte) s.sorte = prevu.sorte;
+        if (s.type === 'muscu') { s.focus = prevu.focus; s.zone = prevu.focus; }
+      }
+    } else { s.statut = 'ajoutee'; delete s.planId; }
+    if (`${s.statut}|${s.type}|${s.planId}` !== avant) change = true;
+  });
+  return change;
+}
+
 function appliquerWhoop() {
   let change = false;
   etat.seances = etat.seances || [];
   const auj = cleDuJour();
+  planDeLaSemaine(lundiDe(auj)); // la semaine doit exister pour savoir ce qui était prévu
   const semainesTouchees = new Set();
+  const ignorees = new Set((etat.profil && etat.profil.whoopIgnorees) || []); // annulées par toi
+  // Deux appareils ont pu importer la même séance : on n'en garde qu'une
+  const vues = new Set();
+  const nombre = etat.seances.length;
+  etat.seances = etat.seances.filter((s) => {
+    if (s.source !== 'whoop' || !s.whoop) return true;
+    if (vues.has(s.whoop.id)) return false;
+    vues.add(s.whoop.id);
+    return true;
+  });
+  if (etat.seances.length !== nombre) change = true;
 
   whoopDe('seance').forEach(({ whoop_id: id, jour, donnees: w }) => {
-    if (jour > auj || (w.minutes || 0) < SEANCE_WHOOP_MIN) return;
+    if (jour > auj || (w.minutes || 0) < SEANCE_WHOOP_MIN || ignorees.has(id)) return;
     const infos = { id, sport: w.sport, kcal: w.kcal, fcMoy: w.fcMoy, fcMax: w.fcMax, effort: w.effort };
-    let type = typeDepuisWhoop(w.sport);
+    const type = typeDepuisWhoop(w.sport);
     const distance = w.distance ? Math.round(w.distance / 10) / 100 : null;
 
     // 1. Déjà importée : on met à jour les chiffres Whoop (sans toucher à ce que tu as noté)
     const deja = etat.seances.find((s) => s.whoop && s.whoop.id === id);
     if (deja) {
       if (JSON.stringify(deja.whoop) !== JSON.stringify(infos)) { deja.whoop = infos; change = true; }
+      if (deja.source === 'whoop' && deja.type === 'autre' && type !== 'autre') { deja.type = type; change = true; } // la marche a maintenant son type
       return;
     }
     // 2. Une séance notée à la main le même jour, de la même famille : on la complète
@@ -178,14 +244,10 @@ function appliquerWhoop() {
       change = true;
       return;
     }
-    // 3. Une nouvelle séance réelle : « comme prévu » si elle correspond au plan du jour
-    if (type === 'footing' && prevu && prevu.sorte === 'fractionne' && correspondAuPrevu(type, prevu)) type = 'fractionne';
-    const prevue = correspondAuPrevu(type, prevu) && !seancesDuJour(jour).some((s) => s.planId === prevu.id);
+    // 3. Une nouvelle séance réelle (l'étape 4 dit si elle remplit la séance prévue)
     const seance = {
-      id: nouvelId(), date: jour, statut: prevue ? 'fait' : 'ajoutee', type, duree: w.minutes, source: 'whoop', whoop: infos,
-      ...(prevue ? { planId: prevu.id } : {}),
-      ...(type === 'muscu' ? { focus: prevue ? prevu.focus : undefined, zone: prevue ? prevu.focus : 'complet' } : {}),
-      ...(prevue && prevu.sorte ? { sorte: prevu.sorte } : {}),
+      id: nouvelId(), date: jour, statut: 'ajoutee', type, duree: w.minutes, source: 'whoop', whoop: infos,
+      ...(type === 'muscu' ? { zone: 'complet' } : {}),
       ...(distance && TYPES_REELS[type]?.course ? { distance, allure: Math.round(allureDe(w.minutes, distance)) } : {})
     };
     etat.seances.push(seance);
@@ -194,8 +256,15 @@ function appliquerWhoop() {
     change = true;
   });
 
+  // 4. Un jour où une séance était prévue : la séance Whoop devient le « réel » de cette séance
+  new Set(etat.seances.filter((s) => s.source === 'whoop').map((s) => s.date)).forEach((jour) => {
+    if (remplirPrevu(jour)) { semainesTouchees.add(lundiDe(jour)); change = true; }
+  });
+
   // La suite de la semaine en cours se réorganise avec ce qui a vraiment été fait
-  if (semainesTouchees.size) reorganiser(lundiDe(auj));
+  // (la semaine dernière compte aussi : fatigue du dimanche)
+  const lundi = lundiDe(auj);
+  if (semainesTouchees.has(lundi) || semainesTouchees.has(ajouterJours(lundi, -7))) reorganiser(lundi);
 
   // La dépense mesurée par Whoop : moyenne des journées complètes récentes
   const debut = ajouterJours(auj, -JOURS_DEPENSE_WHOOP);
@@ -212,13 +281,13 @@ function appliquerWhoop() {
 }
 
 // À la déconnexion : on retire tout ce qui vient de Whoop (promis dans la politique de confidentialité)
-function retirerDonneesWhoop(sauvegarder = true) {
+function retirerDonneesWhoop() {
   const avant = (etat.seances || []).length;
   etat.seances = (etat.seances || []).filter((s) => s.source !== 'whoop');
   etat.seances.forEach((s) => { delete s.whoop; });
   if (etat.profil) delete etat.profil.depenseWhoop;
   if (etat.seances.length !== avant) reorganiser(lundiDe(cleDuJour()));
-  if (sauvegarder) sauver();
+  sauver();
 }
 
 // ============================================================
@@ -314,9 +383,20 @@ function htmlWhoop() {
           ${d ? `<div class="ligne"><span>Dépense mesurée</span><span class="valeur">${fmt(d.kcal)} kcal par jour</span></div>` : ''}
         </div>
         <p class="discret">Tes séances, ton sommeil, ta récupération et ta dépense arrivent tout seuls.${d ? '' : ' La dépense remplacera la formule dès qu’il y aura 7 jours complets.'}</p>
+        ${cacheWhoop.reconnecter ? `<p class="erreurs">Whoop demande une nouvelle autorisation. Tes données sont gardées : il suffit de l’accepter à nouveau.</p>
+        <button class="bouton" type="button" id="whoop-connecter">Renouveler l’autorisation</button>` : ''}
         ${message}
         <button class="bouton secondaire" type="button" id="whoop-maj"${whoopOccupe ? ' disabled' : ''}>${whoopOccupe ? 'Mise à jour…' : 'Mettre à jour maintenant'}</button>
         <button class="lien" type="button" id="whoop-deconnecter">Déconnecter mon Whoop</button>
+      </section>`;
+  }
+  if (cacheWhoop.connecte === null) { // pas encore vérifié sur cet appareil
+    return `
+      <section>
+        <h2>Whoop</h2>
+        <p class="discret">${whoopOccupe || !messageWhoop ? 'Vérification de ta connexion Whoop…' : 'La connexion Whoop de ton compte n’a pas pu être vérifiée.'}</p>
+        ${message}
+        ${whoopOccupe || !messageWhoop ? '' : '<button class="bouton secondaire" type="button" id="whoop-maj">Réessayer</button>'}
       </section>`;
   }
   return `
@@ -344,12 +424,13 @@ function brancherWhoop() {
   if (maj) maj.addEventListener('click', () => { messageWhoop = null; synchroniserWhoop(true); afficher(); });
   const deconnecter = document.getElementById('whoop-deconnecter');
   if (deconnecter) deconnecter.addEventListener('click', async () => {
-    if (!confirm('Déconnecter ton Whoop ?\n\nLes clés Whoop et toutes les données Whoop seront effacées de ton compte, y compris les séances ajoutées par Whoop. Tu pourras le reconnecter plus tard.')) return;
+    if (!await demander('Déconnecter ton Whoop ?', 'Les clés Whoop et toutes les données Whoop seront effacées de ton compte, sur tous tes appareils, y compris les séances ajoutées par Whoop. Tu pourras le reconnecter plus tard.', { oui: 'Déconnecter', danger: true })) return;
     deconnecter.disabled = true;
     try {
       await appelerWhoop('deconnecter');
       cacheWhoop = { connecte: false, lignes: [] };
       ecrireCacheWhoop();
+      if (etat.profil) delete etat.profil.whoopHistorique; // à redemander si tu le reconnectes
       retirerDonneesWhoop();
       messageWhoop = { texte: 'Whoop déconnecté. Ses données ont été effacées.' };
     } catch (e) {
@@ -402,7 +483,7 @@ function demarrerWhoop() {
       erreur: { texte: 'Whoop n’a pas pu finir la connexion. Réessaie dans un moment.', erreur: true }
     }[retour] || null;
     history.replaceState(null, '', location.pathname + location.hash);
-    if (retour === 'connecte') { cacheWhoop.connecte = true; ecrireCacheWhoop(); }
+    if (retour === 'connecte') { cacheWhoop.connecte = true; cacheWhoop.reconnecter = false; ecrireCacheWhoop(); }
     afficher();
   }
   document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') synchroniserWhoop(); });

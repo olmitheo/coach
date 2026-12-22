@@ -82,6 +82,11 @@ html[data-theme="menthe"] {
 
 /* ===== Base ===== */
 * { box-sizing: border-box; }
+/* touch-action : pas de zoom quand on touche deux fois vite un bouton ; overflow-x : jamais de défilement de côté */
+html { touch-action: manipulation; -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+html, body { overflow-x: clip; }
+/* Un panneau ou un message est ouvert : l'écran derrière ne bouge plus */
+html:has(dialog[open]) { overflow: hidden; }
 body {
   margin: 0;
   background: var(--fond);
@@ -92,7 +97,9 @@ body {
   -webkit-tap-highlight-color: transparent;
 }
 a { color: var(--accent-texte); }
-button, input, select { font: inherit; color: inherit; }
+button, input, select, textarea { font: inherit; color: inherit; touch-action: manipulation; }
+/* Safari zoome sur les cases dont le texte fait moins de 16 px : 16 px partout, sans exception */
+input, select, textarea { font-size: 16px !important; }
 button { cursor: pointer; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
@@ -181,10 +188,10 @@ legend { padding: 0; margin-bottom: 6px; font-size: 14px; color: var(--discret);
 .segments label { position: relative; display: flex; align-items: center; justify-content: center; min-height: 44px; font-size: 15px; color: var(--texte); cursor: pointer; }
 .segments label + label { border-left: 1px solid var(--bord); }
 .segments input, .choix-liste input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.segments label:has(input:checked) { background: var(--texte); color: var(--fond); font-weight: 600; }
+.segments label:has(input:checked) { background: var(--texte); color: var(--fond); }
 .segments label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: -2px; }
 .choix-liste { border-top: 1px solid var(--ligne); }
-.choix-liste label { display: flex; align-items: center; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--ligne); cursor: pointer; }
+.choix-liste label { position: relative; display: flex; align-items: center; gap: 12px; min-height: 56px; border-bottom: 1px solid var(--ligne); cursor: pointer; }
 .choix-liste label:last-child { border-bottom: 0; }
 .choix-liste .rond { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--bord); flex: none; display: flex; align-items: center; justify-content: center; }
 .choix-liste label:has(input:checked) .rond { border-color: var(--accent); }
@@ -228,7 +235,7 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
   border-bottom: 1px solid var(--ligne);
 }
 .feuille-corps {
-  flex: 1; min-height: 0; overflow-y: auto; -webkit-overflow-scrolling: touch;
+  flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch;
   padding: 4px 20px calc(env(safe-area-inset-bottom) + 24px);
   display: flex; flex-direction: column; gap: 14px;
 }
@@ -266,7 +273,7 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .pastilles { display: flex; flex-wrap: wrap; gap: 8px; }
 .pastilles label { position: relative; display: flex; align-items: center; min-height: 40px; padding: 0 14px; border: 1px solid var(--bord); border-radius: 20px; font-size: 15px; color: var(--texte); cursor: pointer; }
 .pastilles input { position: absolute; opacity: 0; width: 1px; height: 1px; }
-.pastilles label:has(input:checked) { background: var(--texte); color: var(--fond); border-color: var(--texte); font-weight: 600; }
+.pastilles label:has(input:checked) { background: var(--texte); color: var(--fond); border-color: var(--texte); }
 .pastilles label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
 
 /* Macros sous chaque aliment, et total en bas de chaque repas */
@@ -353,7 +360,7 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .choix-semaine .lien:disabled { opacity: 0.3; }
 
 /* ===== V2 : l'écran Sport ===== */
-.bandeau-semaine { display: grid; grid-template-columns: repeat(7, 1fr); gap: 4px; }
+.bandeau-semaine { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; }
 .jour-sport { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 8px 0 6px; min-height: 72px; border: 1px solid var(--ligne); border-radius: 12px; background: transparent; color: var(--texte); font: inherit; cursor: pointer; }
 .jour-sport .lettre { font-size: 11px; color: var(--discret); }
 .jour-sport .numero { font-size: 16px; font-weight: 600; }
@@ -389,7 +396,7 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .ressenti { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
 .ressenti .discret { font-size: 13px; margin-right: 2px; }
 .ressenti button { min-height: 32px; padding: 0 12px; border: 1px solid var(--bord); border-radius: 16px; background: transparent; color: var(--texte); font: inherit; font-size: 13px; }
-.ressenti button[aria-pressed="true"] { background: var(--texte); color: var(--fond); border-color: var(--texte); font-weight: 600; }
+.ressenti button[aria-pressed="true"] { background: var(--texte); color: var(--fond); border-color: var(--texte); }
 .formulaire-reel { display: grid; gap: 14px; align-content: start; }
 .formulaire-reel fieldset { border: 0; padding: 0; margin: 0; display: grid; gap: 8px; }
 .formulaire-reel legend { padding: 0; margin-bottom: 8px; font-size: 15px; }
@@ -434,17 +441,14 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .verif-etiquette ul { margin: 6px 0 0; padding-left: 18px; }
 
 /* Pendant la séance */
-.seance-en-cours { padding-bottom: 90px; }
+.repos-prevu { font-size: 14px; padding: 8px 10px; border-radius: 8px; background: var(--carte); color: var(--texte); }
 .exo-seance { display: grid; gap: 8px; padding: 12px 0; border-bottom: 1px solid var(--ligne); }
 .exo-seance .titre-ligne b { font-weight: 600; }
-.serie { display: grid; grid-template-columns: 52px 1fr 1fr 44px; gap: 8px; align-items: center; }
+.serie { display: grid; grid-template-columns: 52px minmax(0, 1fr) minmax(0, 1fr) 44px; gap: 8px; align-items: center; }
 .serie .saisie { min-width: 0; }
 .serie.faite .saisie { opacity: 0.7; }
 .case-serie { width: 44px; height: 44px; border-radius: 50%; border: 1.5px solid var(--bord); background: transparent; color: transparent; font-size: 20px; font-weight: 700; }
 .case-serie[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--sur-accent); }
-.minuteur { position: sticky; bottom: 0; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 12px 16px calc(12px + env(safe-area-inset-bottom)); background: var(--carte); border-top: 1px solid var(--ligne); font-size: 18px; }
-.minuteur b { font-variant-numeric: tabular-nums; font-size: 24px; }
-.minuteur .bouton { width: auto; padding: 0 18px; }
 .record { color: var(--accent-texte); font-weight: 600; font-size: 14px; }
 .records { margin: 0; padding-left: 20px; display: grid; gap: 8px; font-size: 16px; }
 .carte.douleur { border-left: 3px solid var(--depasse); }
@@ -464,7 +468,18 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .carte.parcours h2 { margin: 0; }
 .carte.bravo { border-left: 3px solid var(--accent); }
 .choix-suite { display: grid; gap: 8px; }
-.palier { font-size: 15px; margin-top: 6px; }
+.carte.palier { gap: 8px; }
+
+/* Les messages de l'appli (à la place des alertes de Safari) */
+dialog.message {
+  width: calc(100% - 40px); max-width: 380px; max-height: calc(100dvh - 80px); overflow-y: auto; overscroll-behavior: contain;
+  margin: auto; border: 0; border-radius: 16px; padding: 20px;
+  background: var(--fond); color: var(--texte); box-shadow: 0 12px 40px rgba(0, 0, 0, 0.25);
+}
+dialog.message[open] { display: grid; gap: 12px; }
+dialog.message::backdrop { background: rgba(0, 0, 0, 0.45); }
+.message-boutons { display: grid; gap: 8px; margin-top: 4px; }
+.bouton.danger { background: #B93A2B; color: #FFFFFF; }
 .seance-aujourdhui { display: grid; gap: 8px; }
 .seance-aujourdhui .texte { margin: 0; }
 

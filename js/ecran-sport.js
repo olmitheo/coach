@@ -14,6 +14,14 @@ function libelleCourt(s) {
   return COURTS[s.type] || '';
 }
 
+// Le jour est noté : on montre ce qui a vraiment été fait (« Padel »), pas ce qui était prévu
+function libelleReel(reels, prevu) {
+  const faite = reels.find((r) => r.statut === 'autre');
+  if (!faite) return libelleCourt(prevu);
+  if (faite.type === 'muscu') return { haut: 'Haut', bas: 'Bas' }[faite.zone] || 'Muscu';
+  return { footing: 'Footing', fractionne: 'Fract.', velo: 'Vélo', rameur: 'Rameur', padel: 'Padel', mobilite: 'Mobilité', marche: 'Marche' }[faite.type] || 'Autre';
+}
+
 // Le niveau qui règle les explications d'un exercice
 function niveauPourExercice(id) {
   const r = reglagesSport();
@@ -38,7 +46,7 @@ function htmlExercices(s) {
     const charge = c && c.kg;
     const parHaltere = charge && /halt[eè]re/i.test(v.nom) ? ' par haltère' : '';
     const prescription = e.series
-      ? `${e.series} × ${e.reps}${charge ? ` à ${fmt(charge, charge % 1 ? 1 : 0)} kg${parHaltere}${c.estimee ? ' (charge estimée)' : ''}` : ''}${e.repos ? ` · repos ${e.repos >= 120 ? `${e.repos / 60} min` : `${e.repos} s`}` : ''}`
+      ? `${e.series} × ${e.reps}${charge ? ` à ${fmt(charge, charge % 1 ? 1 : 0)} kg${parHaltere}${c.estimee ? ' (charge estimée)' : ''}` : ''}${e.repos ? ` · repos ${texteRepos(e.repos)}` : ''}`
       : (e.duree ? `${e.duree} min` : '');
     const raison = v.raison === 'bloque' ? 'exercice bloqué' : 'selon ton matériel';
     return `
@@ -147,7 +155,7 @@ function texteReel(r) {
     if (r.whoop.kcal) morceaux.push(`${fmt(r.whoop.kcal)} kcal`);
     if (r.whoop.fcMoy) morceaux.push(`FC moy. ${r.whoop.fcMoy}`);
   }
-  const debut = r.source === 'whoop' ? 'Whoop : ' : r.statut === 'ajoutee' ? 'Ajoutée : ' : '';
+  const debut = r.source === 'whoop' ? (r.statut === 'autre' ? 'Autre chose (Whoop) : ' : r.statut === 'ajoutee' ? 'En plus (Whoop) : ' : 'Whoop : ') : r.statut === 'autre' ? 'Autre chose : ' : r.statut === 'ajoutee' ? 'Ajoutée : ' : '';
   return `${debut}${nom}${morceaux.length ? ` · ${morceaux.join(' · ')}` : ''}`;
 }
 
@@ -160,6 +168,7 @@ function htmlReels(date) {
         <span class="${r.statut === 'pas-faite' ? 'discret' : 'fort'}">${echapper(texteReel(r))}</span>
         <button class="lien" type="button" data-action="annuler-reel">Annuler</button>
       </div>
+      ${r.source === 'whoop' && r.statut === 'autre' ? '<button class="lien gauche-lien" type="button" data-action="en-plus">Ce n’était pas ma séance prévue</button>' : ''}
       ${r.series ? `<div class="discret">${Object.values(r.series).flat().filter((x) => x.fait).length} série(s) cochée(s)</div>` : ''}
       ${r.repsTenues !== undefined ? `<div class="discret">${r.repsTenues ? 'Toutes les répétitions tenues' : 'Pas toutes les répétitions tenues'}</div>` : ''}
       ${r.douleur ? `<div class="discret">Douleur : ${echapper((ZONES_DOULEUR[r.douleur.zone] || {}).nom || '')}${r.douleur.levee ? ' (passée)' : ''}</div>` : ''}
@@ -206,7 +215,7 @@ const ecranSport = {
         <button type="button" class="jour-sport${j === d ? ' choisi' : ''}${j === auj ? ' aujourdhui' : ''}${s && s.intensite === 'intense' ? ' intense' : ''}" data-jour="${j}" aria-pressed="${j === d}" aria-label="${dateLongue(j)} : ${s ? echapper(s.titre) : 'rien de prévu'}${rl.length ? ', noté' : ''}">
           <span class="lettre">${lettres[i]}</span>
           <span class="numero">${Number(j.slice(8))}</span>
-          <span class="type">${libelleCourt(s)}</span>
+          <span class="type">${libelleReel(rl, s)}</span>
           <span class="marque" aria-hidden="true">${marque}</span>
         </button>`;
     }).join('');
@@ -297,7 +306,7 @@ const ecranSport = {
       afficher();
     });
 
-    zone.addEventListener('click', (e) => {
+    zone.addEventListener('click', async (e) => {
       const b = e.target.closest('button');
       if (!b) return;
       if (b.dataset.jour) { jourSportChoisi = b.dataset.jour; afficher(); return; }
@@ -341,12 +350,30 @@ const ecranSport = {
         case 'charges':
           return ouvrirCharges(etat.seances.find((x) => x.id === reelId));
         case 'annuler-reel':
-          if (!confirm('Annuler ce qui a été noté pour cette séance ?')) return;
+          if (!await demander('Annuler cette séance ?', 'Ce qui a été noté sera effacé, et la suite de la semaine se réorganisera.', { oui: 'Effacer', non: 'Garder', danger: true })) return;
+          {
+            const s = etat.seances.find((x) => x.id === reelId);
+            // Une séance venue de Whoop : on retient qu'elle est annulée, sinon elle reviendrait à la prochaine synchro
+            if (s && s.source === 'whoop' && s.whoop) etat.profil.whoopIgnorees = (etat.profil.whoopIgnorees || []).concat([s.whoop.id]).slice(-100);
+          }
           etat.seances = etat.seances.filter((x) => x.id !== reelId);
+          remplirPrevu(d);
           reorganiser(lundiDe(d));
           sauver();
           afficher();
           return;
+        case 'en-plus': {
+          // Une marche ou autre activité Whoop en plus : la séance prévue reste à faire
+          const s = etat.seances.find((x) => x.id === reelId);
+          s.enPlus = true;
+          s.statut = 'ajoutee';
+          delete s.planId;
+          remplirPrevu(d);
+          reorganiser(lundiDe(d));
+          sauver();
+          afficher();
+          return;
+        }
         case 'niveau-accepter': {
           const p = propositionNiveau();
           etat.profil.sportReglages[p.cle] = p.suivant;
@@ -369,6 +396,7 @@ const ecranSport = {
 
 // Enregistre le réel, puis réorganise le reste de la semaine
 function noterSeance(donnees) {
+  const avant = donnees.statut === 'fait' ? null : photoPlan();
   etat.seances = etat.seances || [];
   const seance = { id: nouvelId(), ...donnees };
   etat.seances.push(seance);
@@ -377,6 +405,13 @@ function noterSeance(donnees) {
   sauver();
   document.getElementById('feuille').close();
   afficher();
+  if (avant) montrerReorganisation(avant);
+}
+// Le message qui dit ce qui a changé dans la suite de la semaine
+function montrerReorganisation(avant) {
+  const changements = changementsPlan(avant);
+  if (!changements.length) return informer('C’est noté', 'La suite de ta semaine reste la même : elle convient toujours après cette séance.');
+  return informer('Semaine réorganisée', changements.map((c) => `${dateLongue(c.date)} : ${c.apres}\n(au lieu de : ${c.avant})`).join('\n\n'));
 }
 
 // ----- Le panneau « J'ai fait autre chose » / « Ajouter une séance » -----
@@ -464,11 +499,11 @@ function ouvrirCharges(reel) {
   const feuille = document.getElementById('feuille');
   const plan = etat.plansSport && etat.plansSport[lundiDe(reel.date)];
   const prevu = plan && plan.jours[reel.date];
-  if (prevu && prevu.mode === 'poids') { alert('Pas de charge à noter : c’était un circuit au poids du corps.'); return; }
+  if (prevu && prevu.mode === 'poids') { informer('Pas de charge à noter', 'C’était un circuit au poids du corps.'); return; }
   const source = prevu && prevu.type === 'muscu' ? prevu.exercices : EXERCICES_REFERENCE.map((id) => ({ id, reps: '8' }));
   const lignes = source.map((e) => ({ e, v: exercicePourAffichage(e.id) }))
     .filter(({ e, v }) => v && v.lieu === 'salle' && v.id === e.id && ['haut', 'bas'].includes(EXERCICES[e.id].cat));
-  if (!lignes.length) { alert('Pas de charge à noter : les exercices de cette séance se font au poids du corps.'); return; }
+  if (!lignes.length) { informer('Pas de charge à noter', 'Les exercices de cette séance se font au poids du corps.'); return; }
   const deja = reel.charges || {};
   feuille.innerHTML = `
     <div class="feuille-haut">

@@ -34,6 +34,7 @@ const ecranAujourdhui = {
       </header>
 
       ${htmlMessageFlamme()}
+      ${enPause(cle) ? '' : htmlCartePalier()}
       ${htmlCartesParcours()}
       ${htmlAccesBilan(true)}
       ${htmlProposition()}
@@ -140,7 +141,6 @@ function htmlBlocPoids() {
         <span>${titre}</span>
       </div>
       ${barre}
-      ${htmlLignePalier()}
       <div class="discret">${phrase}</div>
       ${moyenne === null ? '<div class="discret">Aucune pesée cette semaine : pense à te peser.</div>' : ''}
       <a class="bouton secondaire" href="#suivi">Ajouter une pesée</a>

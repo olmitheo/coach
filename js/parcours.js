@@ -19,8 +19,8 @@ const MOTIFS_PAUSE = { vacances: 'Vacances', maladie: 'Maladie', examens: 'Exame
 // Les styles de séance, d'une phase à l'autre (la 4e phase reprend le 1er style, avec d'autres exercices)
 const STYLES_PHASE = [
   { nom: 'Base', texte: null },
-  { nom: 'Volume', texte: 'Phase {n} : séries plus longues et repos plus courts, pour changer.' },
-  { nom: 'Force', texte: 'Phase {n} : moins de répétitions, charges plus lourdes, repos plus longs.' }
+  { nom: 'Volume', texte: 'Phase {n} : séries plus longues, pour changer.' },
+  { nom: 'Force', texte: 'Phase {n} : moins de répétitions, charges plus lourdes.' }
 ];
 const REPS_PHASE = {
   debutant: ['12', '15', '10'],
@@ -308,16 +308,28 @@ function htmlCartesParcours() {
   return cartes.join('');
 }
 
-// La ligne « Palier 2 sur 5 » (dans le bloc Poids)
-function htmlLignePalier() {
+// La carte « Palier 2 sur 5 · Phase 1 », en haut d'Aujourd'hui
+function htmlCartePalier() {
   if (!parcoursActif()) return '';
   const pc = etat.profil.parcours;
-  if (pc.atteint) return '<div class="palier"><b>Objectif atteint</b></div>';
+  if (pc.atteint) return ''; // la carte « Objectif atteint » s'affiche déjà
   const auj = cleDuJour();
   const numero = Math.min(pc.palierAtteint + 1, pc.paliers.length);
   const semaine = Math.min(pc.phase.semaines, Math.floor(Math.max(0, ecartEnJours(pc.phase.debut, auj)) / 7) + 1);
-  const phase = enMaintienPrevu(auj) ? 'maintien entre deux phases' : `phase ${pc.phase.numero}, semaine ${semaine} sur ${pc.phase.semaines}`;
-  return `<div class="palier"><b>Palier ${numero} sur ${pc.paliers.length}</b> : ${fmt(pc.paliers[numero - 1], 1)} kg <span class="discret">· ${phase}</span></div>`;
+  const maintien = enMaintienPrevu(auj);
+  // Le chemin parcouru entre le palier précédent (ou le départ) et celui-ci
+  const depart = numero > 1 ? pc.paliers[numero - 2] : pc.poidsDepart;
+  const cible = pc.paliers[numero - 1];
+  const actuel = poidsActuel().kg;
+  const pourcent = depart > cible ? Math.max(0, Math.min(100, Math.round(((depart - actuel) / (depart - cible)) * 100))) : 0;
+  const reste = Math.max(0, actuel - cible);
+  return `
+    <section class="carte palier" id="carte-palier">
+      <h2 class="grand">Palier ${numero} sur ${pc.paliers.length} · ${maintien ? 'Maintien' : `Phase ${pc.phase.numero}`}</h2>
+      <div class="barre epaisse" role="img" aria-label="${pourcent} % du palier"><div class="accent" style="width: ${pourcent}%"></div></div>
+      <div class="discret">Prochain palier : ${fmt(cible, 1)} kg${reste >= 0.05 ? ` (encore ${fmt(reste, 1)} kg)` : ''}</div>
+      <div class="discret">${maintien ? `Semaines de maintien entre deux phases, jusqu’au ${dateCourte(pc.maintien.fin)}` : `Phase ${pc.phase.numero} : semaine ${semaine} sur ${pc.phase.semaines}`}</div>
+    </section>`;
 }
 
 function brancherCartesParcours() {
@@ -391,10 +403,10 @@ function htmlSeanceAujourdhui() {
 function brancherSeanceAujourdhui() {
   const b = document.getElementById('seance-pas-faite');
   if (!b) return;
-  b.addEventListener('click', () => {
+  b.addEventListener('click', async () => {
     const auj = cleDuJour();
     const s = planDeLaSemaine(lundiDe(auj)).jours[auj];
-    if (!confirm('Marquer la séance du jour comme « pas faite » ?\n\nLe reste de la semaine sera réorganisé.')) return;
+    if (!await demander('Séance pas faite ?', 'La séance du jour sera marquée « pas faite », et le reste de la semaine sera réorganisé.', { oui: 'Pas faite' })) return;
     noterSeance({ date: auj, statut: 'pas-faite', type: s.type, planId: s.id });
   });
 }

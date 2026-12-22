@@ -20,6 +20,7 @@ const TYPES_REELS = {
   muscu: { nom: 'Muscu' },
   padel: { nom: 'Padel' },
   mobilite: { nom: 'Mobilité, étirements' },
+  marche: { nom: 'Marche' },
   autre: { nom: 'Autre' }
 };
 
@@ -239,28 +240,53 @@ function chargeSeance(s) {
     if (/fractionne|agilite/.test(s.sorte)) c.jambesDur = true;
   }
   if (t === 'fractionne') { c.course = true; c.jambesDur = true; }
-  if (t === 'footing' || t === 'velo') c.course = true;
+  if (['footing', 'velo', 'rameur'].includes(t)) c.course = true;
   return c; // test, léger, récupération, mobilité, autre : rien qui bloque le lendemain
 }
 function estDure(c) { return c.jambesDur || c.hautDur; }
 function chargeJour(date) {
+  return seancesQuiComptent(date).map(chargeSeance).reduce((a, c) => ({
+    jambesDur: a.jambesDur || c.jambesDur, hautDur: a.hautDur || c.hautDur, course: a.course || c.course
+  }), chargeSeance(null));
+}
+// Ce qui compte pour un jour : le réel s'il est noté, sinon le prévu (on suppose qu'il a été fait).
+// Aujourd'hui, une séance en plus (une marche…) ne remplace pas la séance prévue : elle reste à faire.
+function seancesQuiComptent(date) {
   const notees = seancesDuJour(date);
-  if (notees.length) {
-    return notees.filter(seanceRealisee).map(chargeSeance).reduce((a, c) => ({
-      jambesDur: a.jambesDur || c.jambesDur, hautDur: a.hautDur || c.hautDur, course: a.course || c.course
-    }), chargeSeance(null));
-  }
-  // Rien de noté : on suppose que le prévu a été fait (prudent pour la fatigue)
   const plan = etat.plansSport && etat.plansSport[lundiDe(date)];
-  return chargeSeance(plan && plan.jours[date]);
+  const prevu = plan && plan.jours[date] ? [plan.jours[date]] : [];
+  if (!notees.length) return prevu;
+  const enAttente = date === cleDuJour() && !notees.some((s) => s.statut !== 'ajoutee');
+  return notees.filter(seanceRealisee).concat(enAttente ? prevu : []);
+}
+// Une marche ou un peu de mobilité en plus ne prend pas la place d'une séance de la semaine
+function compteCommeSeance(s) {
+  return elementsDe(s).length > 0 && !(s.statut === 'ajoutee' && ['marche', 'mobilite', 'autre'].includes(s.type));
 }
 
 // ----- Construire les séances -----
 const VOLUME_MUSCU = {
-  debutant: { series: 2, reps: '12', repos: 90, gainage: '30 s', duree: 45 },
-  pratique: { series: 3, reps: '8–10', repos: 120, gainage: '45 s', duree: 60 },
-  habitue: { series: 4, reps: '6–8', repos: 150, gainage: '60 s', duree: 75 }
+  debutant: { series: 2, reps: '12', repos: 120, gainage: '30 s', duree: 50 },
+  pratique: { series: 3, reps: '8–10', repos: 150, gainage: '45 s', duree: 65 },
+  habitue: { series: 4, reps: '6–8', repos: 180, gainage: '60 s', duree: 80 }
 };
+// Les temps de repos (en secondes). Exercices lourds : ceux qui font travailler plusieurs gros muscles
+// avec une charge ; entre 2 et 3 min selon le niveau et la phase. Tous les autres : 1 min 30.
+const EXERCICES_LOURDS = ['developpe-couche', 'chest-press', 'developpe-incline', 'dips', 'tractions', 'tirage-vertical',
+  'rowing-haltere', 'rowing-machine', 'developpe-militaire', 'squat-barre', 'goblet-squat', 'presse', 'squat-bulgare', 'sdt-roumain', 'hip-thrust'];
+const REPOS_AUTRES = 90;
+const REPOS_CIRCUIT = 30;        // entre deux exercices d'un circuit
+const REPOS_TOUR = 150;          // entre deux tours d'un circuit
+function reposExercice(id, niveau, style, court) {
+  if (!EXERCICES_LOURDS.includes(id)) return REPOS_AUTRES;
+  const repos = Math.max(120, Math.min(180, VOLUME_MUSCU[niveau].repos + REPOS_PHASE[style]));
+  return court ? 120 : repos;
+}
+// 30 -> « 30 s », 90 -> « 1 min 30 », 120 -> « 2 min »
+function texteRepos(s) {
+  if (s < 60) return `${s} s`;
+  return `${Math.floor(s / 60)} min${s % 60 ? ` ${String(s % 60).padStart(2, '0')}` : ''}`;
+}
 // Deux versions par zone (A et B), avec des exercices différents
 const MODELES_MUSCU = {
   haut: {
@@ -341,25 +367,22 @@ function seanceMuscu(focus, variante, r, numero, options = {}) {
     const tours = court ? Math.min(3, TOURS_CIRCUIT[niveau]) : TOURS_CIRCUIT[niveau];
     s = {
       type: 'muscu', focus, variante, mode, court, intensite: 'intense',
-      duree: court ? 30 : { debutant: 30, pratique: 40, habitue: 50 }[niveau],
+      duree: court ? 35 : { debutant: 35, pratique: 45, habitue: 55 }[niveau],
       titre: `Circuit ${zone} ${variante}${court ? ' (court)' : ''} + gainage`,
-      description: `Au poids du corps. ${tours} tours : enchaîne les exercices avec 15 s de pause, puis 2 min de repos entre les tours.`,
+      description: `Au poids du corps. ${tours} tours : enchaîne les exercices avec ${texteRepos(REPOS_CIRCUIT)} de pause, puis ${texteRepos(REPOS_TOUR)} de repos entre les tours.`,
       exercices: ids.map((id) => {
         const b = (adaptPoids[id] && adaptPoids[id].bonus) || 0; // +2 répétitions à chaque réussite
         const [bas, haut] = [[12, 15], [15, 18], [10, 12]][style]; // le style de la phase
-        return { id, series: tours, reps: `${bas + b}–${haut + b}`, repos: 15 };
+        return { id, series: tours, reps: `${bas + b}–${haut + b}`, repos: REPOS_CIRCUIT };
       })
-        .concat(gainage.map((id) => ({ id, series: tours, reps: '30 s', repos: 15 })))
+        .concat(gainage.map((id) => ({ id, series: tours, reps: '30 s', repos: REPOS_CIRCUIT })))
     };
   } else {
     s = {
-      type: 'muscu', focus, variante, mode, court, intensite: 'intense', duree: court ? 35 : v.duree,
+      type: 'muscu', focus, variante, mode, court, intensite: 'intense', duree: court ? 40 : v.duree,
       titre: `Muscu ${zone} ${variante}${court ? ' (courte)' : ''} + gainage`,
-      exercices: ids.map((id) => {
-        const repos = Math.max(60, v.repos + REPOS_PHASE[style]);
-        return { id, series: v.series, reps: REPS_PHASE[niveau][style], repos: court ? Math.min(repos, 90) : repos };
-      })
-        .concat(gainage.map((id) => ({ id, series: 2, reps: v.gainage, repos: 45 })))
+      exercices: ids.map((id) => ({ id, series: v.series, reps: REPS_PHASE[niveau][style], repos: reposExercice(id, niveau, style, court) }))
+        .concat(gainage.map((id) => ({ id, series: 2, reps: v.gainage, repos: REPOS_AUTRES })))
     };
   }
   if (options.pourquoi) s.pourquoi = options.pourquoi;
@@ -513,7 +536,7 @@ const CHARGE_ELEMENT = {
   leger: { jambesDur: false, hautDur: false, course: false },
   repos: { jambesDur: false, hautDur: false, course: false },
   padel: { jambesDur: true, hautDur: false, course: false },
-  recup: { jambesDur: false, hautDur: false, course: false },
+  lendemain: { jambesDur: false, hautDur: false, course: false },
   complet: { jambesDur: true, hautDur: true, course: false },
   pause: { jambesDur: false, hautDur: false, course: false }
 };
@@ -540,18 +563,17 @@ function elementsDe(s) {
   }
   if (t === 'cardio') return [/fractionne|agilite/.test(s.sorte) ? 'dur' : 'facile'];
   if (t === 'fractionne') return ['dur'];
-  if (t === 'footing' || t === 'velo') return ['facile'];
-  if (t === 'leger' || t === 'recup' || t === 'mobilite') return ['leger'];
+  if (['footing', 'velo', 'rameur'].includes(t)) return ['facile'];
+  if (['leger', 'recup', 'mobilite', 'marche'].includes(t)) return ['leger'];
   return ['autre'];
 }
 
 // Place les éléments sur les jours libres : on essaie toutes les possibilités et on garde la meilleure.
-// Règles strictes : jamais deux séances dures du même groupe à moins de 48 h ; pas de jambes dures
+// Règles strictes : jamais deux séances dures du même groupe à moins de 48 h ; pas de séance intense
 // la veille d'un tournoi ; pas de séance de jambes juste après une course ; test sur des jambes fraîches.
 // Score (plus petit = mieux) : deux jours durs d'affilée (+3), trois d'affilée (+10), repos ailleurs que le dimanche (+4),
 // test pas en premier.
 // options.longue : la dernière séance facile est une sortie longue (de préférence le week-end)
-// options.tournoisNombreux : 3 tournois ou plus, seulement du léger (ou du repos) la veille
 const estWeekEnd = (d) => [0, 6].includes(new Date(`${d}T12:00:00`).getDay());
 function placerElements(jours, fixes, elements, avant, options = {}) {
   const libres = jours.filter((d) => !fixes[d]);
@@ -565,9 +587,9 @@ function placerElements(jours, fixes, elements, avant, options = {}) {
     const p = chargeDe(jours[i - 1], i - 1);
     const c = CHARGE_ELEMENT[el];
     const veille = i + 1 < jours.length ? fixes[jours[i + 1]] === 'padel' : estTournoi(ajouterJours(d, 1));
-    if (c.jambesDur && (p.jambesDur || veille)) return false;
-    if (c.hautDur && (p.hautDur || veille)) return false; // les épaules travaillent beaucoup au padel
-    if (options.tournoisNombreux && veille && !['leger', 'repos'].includes(el)) return false;
+    if (veille && (estDure(c) || el === 'test')) return false;
+    if (c.jambesDur && p.jambesDur) return false;
+    if (c.hautDur && p.hautDur) return false;
     if (el === 'bas' && p.course) return false;
     if (el === 'test' && estDure(p)) return false;
     return true;
@@ -589,7 +611,6 @@ function placerElements(jours, fixes, elements, avant, options = {}) {
       if (x === 'facile' && i && el[i - 1] === 'dur') s += 3; // ni le lendemain
       if (i > 1 && charges[i].jambesDur && charges[i - 2].jambesDur && x !== 'padel') s += 2; // jambes : mieux 72 h que 48 h
       if (x === 'facile' && el[i + 1] === 'facile') s += 1; // deux courses de suite
-      if (options.tournoisNombreux && x === 'repos' && fixes[jours[i + 1]] === 'padel') s += 1; // la veille : plutôt de la mobilité
     });
     if (options.longue) {
       const derniere = jours.filter((d) => choix[d] === 'facile').pop();
@@ -624,7 +645,7 @@ function placerElements(jours, fixes, elements, avant, options = {}) {
   return meilleur;
 }
 
-const VERSION_PLAN = 9; // à augmenter quand la façon de construire la semaine change
+const VERSION_PLAN = 10; // à augmenter quand la façon de construire la semaine change
 
 // Construit (ou reconstruit) la semaine à partir du jour « depuis ».
 // Les jours d'avant ne changent pas : on tient compte de ce qui y a vraiment été fait.
@@ -653,29 +674,34 @@ function planifierSemaine(lundi, depuis = lundi) {
   const faits = { test: 0, bas: 0, haut: 0, dur: 0, facile: 0, leger: 0, padel: 0, autre: 0 };
   let seancesFaites = 0;
   semaineJours.filter((d) => d < debut).forEach((d) => {
-    const notees = seancesDuJour(d);
-    const source = notees.length ? notees.filter(seanceRealisee) : [plan.jours[d]];
-    const els = source.flatMap(elementsDe);
-    if (els.length) seancesFaites += 1;
-    els.forEach((e) => { faits[e] += 1; });
+    const source = seancesQuiComptent(d).filter(compteCommeSeance);
+    if (source.length) seancesFaites += 1;
+    source.flatMap(elementsDe).forEach((e) => { faits[e] += 1; });
   });
 
-  // 2. Les jours fixés : tournois, et récupération le lendemain d'un tournoi
+  // 2. Les jours fixés : tournois, et séance légère le lendemain d'un tournoi
   const jours = semaineJours.filter((d) => d >= debut);
   const fixes = {};
   jours.forEach((d) => {
     if (enPause(d)) fixes[d] = 'pause'; // mode pause : pas de séance imposée
     else if (estTournoi(d)) fixes[d] = 'padel';
-    else if (estTournoi(ajouterJours(d, -1))) fixes[d] = 'recup';
+    else if (estTournoi(ajouterJours(d, -1))) fixes[d] = 'lendemain';
   });
   const nbFixes = Object.values(fixes).filter((f) => f !== 'pause').length;
   const nbPause = Object.values(fixes).filter((f) => f === 'pause').length;
   const libres = jours.length - nbFixes - nbPause;
-  const tournoisSemaine = semaineJours.filter(estTournoi).length;
-  const recupsSemaine = Object.values(fixes).filter((f) => f === 'recup').length + faits.leger;
+  const tournoisAVenir = Object.values(fixes).filter((f) => f === 'padel').length;
+  const lendemains = Object.values(fixes).filter((f) => f === 'lendemain').length;
+  // Tout le padel de la semaine : chaque tournoi (ou match noté) compte comme une séance intense
+  const padels = faits.padel + tournoisAVenir;
+  const legeresSemaine = lendemains + faits.leger;
 
   // 3. Les séances à placer
-  let aPlacer = Math.max(0, Math.min(libres, n - seancesFaites - nbFixes));
+  // La séance légère du lendemain de tournoi ne prend pas la place d'une vraie séance.
+  // On garde quand même un jour de repos dans la semaine (sauf si tu as choisi 7 séances).
+  let aPlacer = Math.max(0, Math.min(libres, n - seancesFaites - tournoisAVenir));
+  const joursOccupes = semaineJours.filter((d) => d < debut && seancesQuiComptent(d).some(compteCommeSeance)).length;
+  if (n < 7 && aPlacer > 0 && !nbPause && joursOccupes + tournoisAVenir + lendemains + aPlacer >= 7) aPlacer -= 1;
   const elements = [];
   // Séance test : en premier, tant qu'elle n'est pas faite ; pour un débutant en muscu,
   // les vraies charges se cherchent à partir de la semaine 3.
@@ -694,7 +720,7 @@ function planifierSemaine(lundi, depuis = lundi) {
   };
   // Séances légères pour alterner (une à partir de 6 séances, une de plus si tu aimes la mobilité),
   // sauf si un lendemain de tournoi en tient lieu
-  const legeres = Math.max(0, (n >= 6 ? 1 : 0) + (pref.mobilite === 'aime' && n >= 5 ? 1 : 0) - recupsSemaine);
+  const legeres = Math.max(0, (n >= 6 ? 1 : 0) + (pref.mobilite === 'aime' && n >= 5 ? 1 : 0) - legeresSemaine);
   const base = PRIORITES_SPORT[objectif].slice();
   // Ce que tu aimes revient plus souvent
   if (note.facile === 2) base.push('facile');
@@ -704,15 +730,14 @@ function planifierSemaine(lundi, depuis = lundi) {
     for (let k = 0; k < combien; k += 1) { const i = liste.indexOf(el); if (i >= 0) liste.splice(i, 1); }
   };
   retirer(base, 'bas', faits.bas); retirer(base, 'haut', faits.haut); retirer(base, 'dur', faits.dur); retirer(base, 'facile', faits.facile);
-  // Deux séances de jambes seulement avec assez de séances et sans tournoi
-  // (avec un tournoi, la 2e devient un footing facile pour mieux alterner)
-  const basMax = n >= 5 && tournoisSemaine === 0 ? 2 : 1;
+  // Deux séances de jambes seulement avec assez de séances ; une seule à partir de 2 fois du padel
+  const basMax = n >= 5 && padels < 2 ? 2 : 1;
   let enTrop = Math.max(0, faits.bas + base.filter((e) => e === 'bas').length - basMax);
   while (enTrop > 0) { base.splice(base.lastIndexOf('bas'), 1); enTrop -= 1; } // on retire la 2e, pas la 1re
-  // Avec un tournoi, le padel tient lieu de séance de cardio intense : pas de fractionné en plus
-  if (tournoisSemaine >= 1) retirer(base, 'dur', 9);
+  // Le padel compte comme une séance intense : chaque fois remplace un fractionné
+  retirer(base, 'dur', padels);
   // Le renforcement est toujours gardé : 2 séances avec du padel ou 5 séances et plus, sinon 1
-  const minMuscu = tournoisSemaine >= 1 || n >= 5 ? 2 : 1;
+  const minMuscu = padels >= 1 || n >= 5 ? 2 : 1;
   let manque = Math.max(0, minMuscu - faits.bas - faits.haut);
   const garde = [];
   for (const el of base.slice()) {
@@ -725,19 +750,29 @@ function planifierSemaine(lundi, depuis = lundi) {
   const reste = base.map((el, i) => ({ el, i })).filter((x) => note[x.el] > 0)
     .sort((a, b) => note[b.el] - note[a.el] || a.i - b.i).map((x) => x.el);
   const priorites = garde.concat(reste);
-  const tournoisNombreux = tournoisSemaine >= 3;
-  if (tournoisNombreux) {
-    // 3 tournois : un seul renforcement, en corps entier, et de la mobilité la veille des tournois
-    if (!faits.bas && !faits.haut && elements.length < aPlacer) elements.push('complet');
-  } else {
-    while (elements.length < aPlacer - legeres && priorites.length) elements.push(priorites.shift());
+  while (elements.length < aPlacer - legeres && priorites.length) elements.push(priorites.shift());
+  // La veille d'un tournoi, pas de séance intense : s'il y a plus de séances intenses que de jours
+  // possibles, les dernières deviennent un cardio facile (ou une séance légère si tu n'aimes pas ça)
+  const intense = (el) => estDure(CHARGE_ELEMENT[el]) || el === 'test';
+  const possibles = jours.filter((d) => !fixes[d] && !estTournoi(ajouterJours(d, 1))).length;
+  if (tournoisAVenir || estTournoi(ajouterJours(semaineJours[6], 1))) {
+    // Un seul jour possible, et aucun renforcement fait : on regroupe haut et bas en corps entier
+    if (possibles === 1 && !elements.includes('test') && !faits.bas && !faits.haut && elements.includes('bas') && elements.includes('haut')) {
+      elements[elements.indexOf('bas')] = 'complet';
+      elements.splice(elements.indexOf('haut'), 1);
+    }
+    while (elements.filter(intense).length > possibles) {
+      const i = elements.map(intense).lastIndexOf(true);
+      elements[i] = note.facile > 0 && elements.filter((e) => e === 'facile').length < 2 ? 'facile' : 'leger';
+    }
+    if (elements.length < aPlacer - legeres && note.facile > 0 && elements.filter((e) => e === 'facile').length < 2) elements.push('facile');
   }
   while (elements.length < aPlacer) elements.push('leger');
 
   // 4. Le placement ; si les règles l'empêchent, on allège une séance (en gardant le bas du corps et le test)
   const avant = chargeJour(ajouterJours(debut, -1));
   const longue = ['endurance', 'evenement', 'perte'].includes(objectif) && facile === 'course';
-  const optionsPlacement = { longue, tournoisNombreux };
+  const optionsPlacement = { longue };
   let choix = placerElements(jours, fixes, elements, avant, optionsPlacement);
   while (!choix) {
     const ordre = ['facile', 'dur', 'haut', 'bas', 'complet', 'test'];
@@ -755,7 +790,11 @@ function planifierSemaine(lundi, depuis = lundi) {
     let s;
     if (el === 'pause') s = { type: 'repos', intensite: 'repos', pause: true, titre: 'Pause', description: 'Pas de séance imposée pendant ta pause. Bouge si tu en as envie.' };
     else if (el === 'padel') s = { type: 'padel', intensite: 'intense', titre: 'Tournoi de padel', description: 'Compte comme une séance intense. Échauffe-toi 10 min avant le premier match et bois régulièrement.' };
-    else if (el === 'recup') s = seanceLegere(true, numero, r, pref);
+    else if (el === 'lendemain') {
+      s = seanceLegere(false, numero, r, pref);
+      s.lendemainTournoi = true; s.titre = 'Séance légère, lendemain de tournoi';
+      s.pourquoi = 'Une séance légère pour récupérer du tournoi en bougeant. Si tu te sens fatigué, fais seulement la mobilité.';
+    }
     else if (el === 'leger') {
       s = seanceLegere(false, numero, r, pref);
       if (estTournoi(ajouterJours(d, 1))) {
@@ -766,7 +805,7 @@ function planifierSemaine(lundi, depuis = lundi) {
     } else if (el === 'complet') {
       s = seanceMuscu('complet', semaine % 2 === 0 ? 'A' : 'B', r, numero, { semaine, phase,
         mode, court: (note.bas === 0 && mode === 'salle') || plusCourt,
-        pourquoi: 'Un seul renforcement cette semaine, en corps entier : avec 3 tournois, tes jambes et tes épaules travaillent déjà beaucoup au padel.'
+        pourquoi: 'Haut et bas du corps regroupés : avec tes tournois, c’est le seul jour possible pour une séance intense cette semaine.'
       });
       compte.bas += 1; compte.haut += 1; compte.muscu += 1;
     }
@@ -775,7 +814,7 @@ function planifierSemaine(lundi, depuis = lundi) {
       const court = note[el] === 0 || plusCourt;
       let pourquoi = null;
       if (court) {
-        pourquoi = tournoisSemaine
+        pourquoi = padels
           ? 'Séance de renforcement gardée, en version courte : elle protège tes genoux, ton dos et tes épaules, très sollicités au padel.'
           : 'Séance de renforcement gardée, en version courte : elle protège tes genoux et ton dos.';
       } else if (mode === 'poids' && lieuxDisponibles().includes('salle')) {
@@ -806,13 +845,38 @@ function planifierSemaine(lundi, depuis = lundi) {
 // Aujourd'hui est reconstruit seulement s'il n'y a encore rien de noté.
 function reorganiser(lundi = lundiDe(cleDuJour())) {
   const auj = cleDuJour();
-  if (ajouterJours(lundi, 6) < auj) return; // semaine passée : on n'y touche pas
+  if (ajouterJours(lundi, 6) < auj) {
+    // Semaine passée : on n'y touche pas. Mais si c'est la semaine dernière, elle compte pour
+    // la fatigue de celle-ci : on refait la semaine en cours.
+    if (ajouterJours(lundi, 7) === lundiDe(auj)) reorganiser(lundiDe(auj));
+    return;
+  }
+  // Les semaines suivantes déjà construites dépendent de celle-ci : on les refera à l'affichage
+  // (à faire avant tout : le dimanche, il n'y a plus que la semaine suivante à réorganiser)
+  Object.keys(etat.plansSport || {}).filter((l) => l > lundi).forEach((l) => { delete etat.plansSport[l]; });
   const planExiste = etat.plansSport && etat.plansSport[lundi] && etat.plansSport[lundi].jours[auj];
   const depuis = lundi > auj ? lundi : (seancesDuJour(auj).length && planExiste ? ajouterJours(auj, 1) : auj);
   if (depuis > ajouterJours(lundi, 6)) return;
   planifierSemaine(lundi, depuis);
-  // Les semaines suivantes déjà construites dépendent de celle-ci : on les refera à l'affichage
-  Object.keys(etat.plansSport || {}).filter((l) => l > lundi).forEach((l) => { delete etat.plansSport[l]; });
+}
+
+// ----- Dire ce qui a changé après une réorganisation -----
+// photoPlan : les titres des 14 jours à venir ; changementsPlan : ceux qui ne sont plus les mêmes
+function photoPlan() {
+  const lundi = lundiDe(cleDuJour());
+  const photo = {};
+  if (!reglagesSport()) return photo;
+  [lundi, ajouterJours(lundi, 7)].forEach((l) => {
+    const plan = planDeLaSemaine(l);
+    joursDeLaSemaine(l).filter((d) => d > cleDuJour() && plan.jours[d]).forEach((d) => { photo[d] = plan.jours[d].titre; });
+  });
+  return photo;
+}
+function changementsPlan(avant) {
+  const fin = ajouterJours(lundiDe(cleDuJour()), new Date(`${cleDuJour()}T12:00:00`).getDay() === 0 ? 13 : 6);
+  const apres = photoPlan();
+  return Object.keys(apres).filter((d) => d <= fin && avant[d] && avant[d] !== apres[d]).sort()
+    .map((d) => ({ date: d, avant: avant[d], apres: apres[d] }));
 }
 
 // Le plan d'une semaine (construit s'il n'existe pas encore)

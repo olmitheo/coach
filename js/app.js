@@ -7,7 +7,7 @@
 
 // ----- La version de l'appli -----
 // À chaque nouvelle version : ce numéro, celui de version.json et les « ?v= » de index.html changent ensemble.
-const VERSION_APPLI = 26;
+const VERSION_APPLI = 27;
 const VERIFIER_VERSION_MIN = 5; // on regarde au plus toutes les 5 minutes s'il y a une nouvelle version
 let derniereVerification = 0;
 
@@ -65,7 +65,9 @@ function appliquerTheme() {
 }
 
 // ----- Affichage de l'écran demandé -----
+let ecranAffiche = null;
 function afficher() {
+  const hauteur = window.scrollY; // on redessine le même écran : il ne doit pas bouger
   let nom = location.hash.slice(1) || 'aujourdhui';
   if (!ECRANS[nom] || nom === 'connexion' || nom === 'recuperation') nom = 'aujourdhui';
   if (besoinConnexion()) nom = 'connexion';            // écran de connexion (sauvegarde en ligne)
@@ -83,6 +85,8 @@ function afficher() {
   });
   // Pas de barre du bas tant que le profil n'est pas rempli
   document.body.classList.toggle('sans-onglets', !etat.profil || nom === 'connexion' || nom === 'recuperation');
+  if (ecranAffiche === nom && window.scrollY !== hauteur) window.scrollTo(0, hauteur);
+  ecranAffiche = nom;
 }
 
 window.addEventListener('hashchange', () => {

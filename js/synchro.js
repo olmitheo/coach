@@ -249,6 +249,8 @@ function telephoneVide(e) {
 }
 
 async function apresConnexion(user) {
+  // Un autre compte que celui d'avant : la copie Whoop de ce téléphone n'est pas la sienne
+  if (synchro.compte && synchro.compte.id !== user.id) oublierWhoopIci();
   connexionPerdue = false;
   localStorage.removeItem(CLE_SANS_COMPTE);
   const compte = { id: user.id, email: user.email };
@@ -292,7 +294,7 @@ function envoyerDonneesTelephone() {
   };
   ecrireSynchro();
   afficher();
-  return envoyer();
+  return envoyer().then(verifierWhoopApresConnexion);
 }
 
 function garderDonneesCompte() {
@@ -301,6 +303,7 @@ function garderDonneesCompte() {
   synchro = { compte, envoye: {} };
   adopter(etatCompte);
   afficher();
+  return verifierWhoopApresConnexion();
 }
 
 // ----- Déconnexion -----
@@ -308,9 +311,9 @@ async function seDeconnecter() {
   await envoyer();
   const reste = nombreEnAttente();
   const message = reste
-    ? `Se déconnecter ?\n\n${reste} changement${reste > 1 ? 's' : ''} n’${reste > 1 ? 'ont' : 'a'} pas encore pu être envoyé${reste > 1 ? 's' : ''} (pas de réseau ?). Ils seront perdus.`
-    : 'Se déconnecter ?\n\nTes données restent dans ton compte et reviendront à ta prochaine connexion. Elles seront retirées de ce téléphone.';
-  if (!confirm(message)) return;
+    ? `${reste} changement${reste > 1 ? 's' : ''} n’${reste > 1 ? 'ont' : 'a'} pas encore pu être envoyé${reste > 1 ? 's' : ''} (pas de réseau ?). Ils seront perdus.`
+    : 'Tes données restent dans ton compte et reviendront à ta prochaine connexion. Elles seront retirées de ce téléphone.';
+  if (!await demander('Se déconnecter ?', message, { oui: 'Me déconnecter', danger: !!reste })) return;
   await client.auth.signOut({ scope: 'local' }); // marche aussi sans réseau
   quitterCompte();
 }
@@ -322,6 +325,7 @@ function quitterCompte() {
   modeConnexion = 'connexion';
   messageConnexion = '';
   localStorage.removeItem(CLE_STOCKAGE);
+  oublierWhoopIci(); // la copie de ce téléphone seulement : Whoop reste relié au compte
   etat = etatVide();
   installation = null;
   appliquerTheme();

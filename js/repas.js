@@ -307,12 +307,12 @@ function ouvrirFeuilleAjout(repasId, mode) {
 
     const recherche = document.getElementById('recherche');
     recherche.addEventListener('input', (e) => montrer(e.target.value));
-    zone.addEventListener('click', (e) => {
+    zone.addEventListener('click', async (e) => {
       const supprimer = e.target.closest('[data-supprimer-plat]');
       if (supprimer) {
         const plat = etat.plats.find((p) => p.id === supprimer.dataset.supprimerPlat);
-        if (plat && confirm(`Supprimer le plat « ${plat.nom} » ?`)) {
-          etat.plats = etat.plats.filter((p) => p !== plat);
+        if (plat && await demander('Supprimer ce plat ?', `« ${plat.nom} » sera retiré de tes plats enregistrés.`, { oui: 'Supprimer', danger: true })) {
+          etat.plats = etat.plats.filter((p) => p.id !== plat.id);
           sauver();
           montrer(recherche.value);
         }

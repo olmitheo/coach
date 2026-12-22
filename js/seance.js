@@ -274,7 +274,7 @@ function enregistrerSeance(donnees) {
 
 function conseilDouleur(seance) {
   const z = ZONES_DOULEUR[seance.douleur.zone];
-  alert(`Douleur ${z && z.texte ? `${z.texte} ` : ''}notée. Les charges n’augmenteront pas, et les exercices qui sollicitent cette zone sont retirés pendant ${JOURS_DOULEUR} jours. Ne t’entraîne pas sur une douleur. Si elle dure plus de quelques jours, consulte un médecin ou un kiné.`);
+  return informer(`Douleur ${z && z.texte ? `${z.texte} ` : ''}notée`, `Les charges n’augmenteront pas, et les exercices qui sollicitent cette zone sont retirés pendant ${JOURS_DOULEUR} jours.\n\nNe t’entraîne pas sur une douleur. Si elle dure plus de quelques jours, consulte un médecin ou un kiné.`);
 }
 
 // ----- Les champs de fin de séance : ressenti et douleur (facultatifs) -----
@@ -402,20 +402,7 @@ function brouillonSeance(prevu) {
   } catch (e) { return null; }
 }
 
-let minuteurRepos = null;
 let verrouEcran = null;
-let sonRepos = null;
-
-function bip() {
-  try {
-    if (!sonRepos) sonRepos = new (window.AudioContext || window.webkitAudioContext)();
-    const o = sonRepos.createOscillator(), g = sonRepos.createGain();
-    o.frequency.value = 880; g.gain.value = 0.15;
-    o.connect(g); g.connect(sonRepos.destination);
-    o.start(); o.stop(sonRepos.currentTime + 0.25);
-  } catch (e) { /* pas de son : tant pis */ }
-}
-
 function ouvrirSeanceEnCours(date, prevu) {
   const feuille = document.getElementById('feuille');
   const circuit = prevu.mode === 'poids';
@@ -450,9 +437,11 @@ function ouvrirSeanceEnCours(date, prevu) {
       <p class="discret">Coche chaque ${circuit ? 'tour' : 'série'} fait${circuit ? '' : 'e'} ; corrige la charge ou les répétitions si tu as fait autrement. Tout est facultatif.</p>
     </div>
     <div class="feuille-corps seance-en-cours">
+      ${circuit ? `<div class="repos-prevu">Repos prévu : <b>${texteRepos(REPOS_CIRCUIT)}</b> entre les exercices, <b>${texteRepos(REPOS_TOUR)}</b> entre les tours</div>` : ''}
       ${exos.map(({ e, v, avecKg }) => `
         <section class="exo-seance" data-exo="${e.id}">
-          <div class="titre-ligne"><b>${echapper(v.nom)}</b><span class="discret">${e.series || 1} × ${echapper(String(e.reps))}${e.repos ? ` · repos ${e.repos >= 120 ? `${e.repos / 60} min` : `${e.repos} s`}` : ''}</span></div>
+          <div class="titre-ligne"><b>${echapper(v.nom)}</b><span class="discret">${e.series || 1} × ${echapper(String(e.reps))}</span></div>
+          ${e.repos && !circuit ? `<div class="repos-prevu">Repos prévu : <b>${texteRepos(e.repos)}</b> entre les séries</div>` : ''}
           ${(brouillon.series[e.id] || []).map((x, i) => `
             <div class="serie${x.fait ? ' faite' : ''}" data-i="${i}">
               <span class="discret">${circuit ? 'Tour' : 'Série'} ${i + 1}</span>
@@ -464,39 +453,16 @@ function ouvrirSeanceEnCours(date, prevu) {
       ${exos.length < (prevu.exercices || []).length && douleursActives(date).length ? '<p class="discret">Des exercices sont retirés à cause de la douleur notée.</p>' : ''}
       <button class="bouton" type="button" id="terminer-seance">Terminer la séance</button>
       <button class="lien" type="button" id="abandonner-seance">Abandonner la séance</button>
-    </div>
-    <div class="minuteur masque" id="minuteur" role="timer" aria-live="polite">
-      <span>Repos <b id="minuteur-temps"></b></span>
-      <button class="bouton secondaire" type="button" id="passer-repos">Passer</button>
     </div>`;
   if (!feuille.open) feuille.showModal();
 
   // L'écran reste allumé pendant la séance (si l'iPhone le permet)
   if (navigator.wakeLock && !verrouEcran) navigator.wakeLock.request('screen').then((v) => { verrouEcran = v; }).catch(() => {});
-  const arreterMinuteur = () => { if (minuteurRepos) clearInterval(minuteurRepos); minuteurRepos = null; const m = document.getElementById('minuteur'); if (m) m.classList.add('masque'); };
   feuille.onclose = () => {
-    arreterMinuteur();
     if (verrouEcran) { verrouEcran.release().catch(() => {}); verrouEcran = null; }
     feuille.onclose = null;
   };
   feuille.querySelector('[data-fermer]').addEventListener('click', () => { feuille.close(); afficher(); });
-
-  const lancerRepos = (secondes) => {
-    arreterMinuteur();
-    if (!secondes) return;
-    const fin = Date.now() + secondes * 1000;
-    const zone = document.getElementById('minuteur');
-    const temps = document.getElementById('minuteur-temps');
-    zone.classList.remove('masque');
-    const tic = () => {
-      const reste = Math.max(0, Math.round((fin - Date.now()) / 1000));
-      temps.textContent = `${Math.floor(reste / 60)}:${String(reste % 60).padStart(2, '0')}`;
-      if (reste <= 0) { bip(); arreterMinuteur(); }
-    };
-    tic();
-    minuteurRepos = setInterval(tic, 250);
-  };
-  document.getElementById('passer-repos').addEventListener('click', arreterMinuteur);
 
   const corps = feuille.querySelector('.seance-en-cours');
   corps.addEventListener('input', (ev) => {
@@ -519,20 +485,14 @@ function ouvrirSeanceEnCours(date, prevu) {
     b.setAttribute('aria-pressed', String(x.fait));
     b.closest('.serie').classList.toggle('faite', x.fait);
     garder();
-    if (x.fait) {
-      bip(); // aussi pour autoriser le son du minuteur sur iPhone (il faut un premier geste)
-      const e = exos.find((o) => o.e.id === id).e;
-      lancerRepos(e.repos || 0);
-    } else arreterMinuteur();
   });
-  document.getElementById('abandonner-seance').addEventListener('click', () => {
-    if (!confirm('Abandonner la séance ? Ce qui est coché sera perdu.')) return;
+  document.getElementById('abandonner-seance').addEventListener('click', async () => {
+    if (!await demander('Abandonner la séance ?', 'Ce qui est coché sera perdu.', { oui: 'Abandonner', non: 'Continuer', danger: true })) return;
     localStorage.removeItem(CLE_SEANCE_EN_COURS);
     feuille.close();
     afficher();
   });
   document.getElementById('terminer-seance').addEventListener('click', () => {
-    arreterMinuteur();
     const series = {};
     Object.entries(brouillon.series).forEach(([id, liste]) => {
       if (liste.some((x) => x.fait)) series[id] = liste.map((x) => ({ kg: x.kg || null, reps: x.reps, fait: x.fait }));

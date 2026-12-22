@@ -77,7 +77,7 @@ function donneesParJour(lignesWhoop) {
   // Les séances notées dans l'appli (padel, ou ressenti « dur »)
   (etat.seances || []).filter(seanceRealisee).forEach((s) => {
     if (s.type === 'padel') padel.add(s.date);
-    else if (s.ressenti === 'dur') intense.add(s.date);
+    else if (s.ressenti === 'difficile') intense.add(s.date);
   });
   return { recup, sommeil, padel, intense };
 }
@@ -137,7 +137,7 @@ function calculerLiens(lignesWhoop) {
   // 4. Récup du matin -> ressenti de la séance du jour (part des séances jugées « dures »)
   const verte = []; const basse = [];
   (etat.seances || []).filter((s) => seanceRealisee(s) && RESSENTIS[s.ressenti] && recup[s.date] !== undefined)
-    .forEach((s) => (recup[s.date] >= 67 ? verte : basse).push(s.ressenti === 'dur' ? 100 : 0));
+    .forEach((s) => (recup[s.date] >= 67 ? verte : basse).push(s.ressenti === 'difficile' ? 100 : 0));
   ajouter('Récup du matin → ressenti « dur »', ['récup sous 67 %', 'récup 67 % ou plus'], 'points de % « dur »', comparerGroupes(basse, verte, 15), (r) =>
     `On remarque que tu trouves ta séance « dure » ${pourcent(r.ma)} du temps quand ta récup du matin est sous 67 %, contre ${pourcent(r.mb)} quand elle est à 67 % ou plus (sur ${r.n} séances).`);
 
