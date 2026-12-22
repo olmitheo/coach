@@ -676,3 +676,16 @@ html[data-theme="nuit"] .effort-whoop, html[data-theme="sapin"] .effort-whoop { 
 .resultats .ligne-rapide button[data-aliment] { flex: 1; min-width: 0; border-bottom: 0; }
 .resultats .ligne-rapide .ajout-rapide { flex: none; width: auto; max-width: 45%; min-height: 40px; padding: 0 12px; border: 1px solid var(--bord); border-radius: 20px; font-size: 14px; }
 .case-creatine { border: 0; }
+
+/* Repas : le détail des aliments est replié, les ajouts tiennent sur une ligne */
+.sobre .pli-repas summary { min-height: 48px; margin: -4px 0; gap: 12px; }
+.pli-titre { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--texte); }
+.pli-noms { font-size: 13px; color: var(--discret); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.sobre .pli-repas[open] .pli-noms { display: none; }
+.sobre .pli-repas .liens-discrets { margin: 0; }
+.ajouts-repas { display: flex; align-items: center; gap: 4px 12px; }
+.ajouts-repas .bouton { flex: 1 1 auto; width: auto; }
+.ajouts-repas .lien-discret { flex: none; margin: 0; }
+.sobre .avis-plat { justify-content: flex-start; }
+.sobre .avis-plat .discret { flex: 1 1 auto; }
+.sobre .auj-ligne > b.a-zero { color: var(--discret); font-weight: 400; }

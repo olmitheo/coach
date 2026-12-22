@@ -360,7 +360,7 @@ function htmlPlatPrevu(cle, repasId) {
   const r = RECETTE_PAR_ID.get(m.r);
   return `
     <div class="plat-prevu">
-      <button class="plat-nom" type="button" data-action="recette"><b>${r.nom}</b><span class="discret">${fmt(Math.round(kcalLignes(m.lignes)))} kcal prévues · ${r.min} min · recette</span></button>
+      <button class="plat-nom" type="button" data-action="recette"><b>${r.nom}</b><span class="discret">${fmt(Math.round(kcalLignes(m.lignes)))} kcal prévues · ${r.min} min · <u>recette</u></span></button>
       <button class="lien-discret" type="button" data-action="changer-plat" data-si-pas-entame>Changer</button>
     </div>`;
 }

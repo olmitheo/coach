@@ -9,6 +9,9 @@ let jourRepas = cleDuJour(); // le jour affiché (on peut passer à hier ou dema
 
 const ICONE_CROIX = '<svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l10 10M16 6L6 16"/></svg>';
 
+// Les repas dont le détail est ouvert (« 2026-12-22|dejeuner ») : ils le restent quand l'écran se redessine
+const plisRepas = new Set();
+
 const ecranRepas = {
   html() {
     if (majMenus()) sauver();
@@ -37,14 +40,17 @@ const ecranRepas = {
         <section class="carte" data-repas="${r.id}">
           <div class="auj-ligne"><h2 class="grand">${r.nom}</h2><b id="total-${r.id}"></b></div>
           ${htmlPlatPrevu(cle, r.id)}
-          <div>${lignes}</div>
           <div class="total-repas" id="macros-${r.id}"></div>
           ${htmlAvisPlat(cle, r.id)}
-          <button class="bouton secondaire" type="button" data-action="ajouter">Ajouter</button>
-          <div class="liens-discrets">
+          <details class="pli pli-repas" data-pli="${cle}|${r.id}" ${plisRepas.has(`${cle}|${r.id}`) ? 'open' : ''}>
+            <summary><span class="pli-titre"><span>Voir le détail · ${liste.length} aliment${liste.length > 1 ? 's' : ''}</span><span class="pli-noms">${liste.map((l) => echapper((trouverAliment(l.alimentId) || { nom: 'Aliment supprimé' }).nom)).join(', ')}</span></span></summary>
+            <div>${lignes}</div>
+            <div class="liens-discrets"><button class="lien-discret" type="button" data-action="enregistrer-plat" data-si-mange>Enregistrer comme plat</button></div>
+          </details>
+          <div class="ajouts-repas">
+            <button class="bouton secondaire" type="button" data-action="ajouter">Ajouter</button>
             <button class="lien-discret" type="button" data-action="photo">Photo</button>
             <button class="lien-discret" type="button" data-action="scanner">Scanner</button>
-            <button class="lien-discret" type="button" data-action="enregistrer-plat" data-si-mange>Enregistrer le plat</button>
           </div>
         </section>`;
     }).join('');
@@ -64,7 +70,7 @@ const ecranRepas = {
         </header>
 
         <section class="carte" aria-label="Ta journée">
-          <div class="auj-ligne"><h2>Calories</h2>${boutonInfo('Les quantités', 'Les quantités sont en grammes. Tu peux les corriger à tout moment : les totaux se mettent à jour.')}</div>
+          <div class="auj-ligne"><h2>Calories${plan.modeCalories !== 'normal' ? ' · au maintien' : ''}</h2>${boutonInfo('Les quantités', 'Les quantités sont en grammes. Tu peux les corriger à tout moment : les totaux se mettent à jour.')}</div>
           <div class="auj-chiffre" id="kcal-reste"></div>
           <div class="barre epaisse"><div class="accent" id="barre-kcal"></div></div>
           <div class="discret"><span id="kcal-mange">0</span> / ${fmt(plan.cible)} kcal</div>
@@ -113,6 +119,12 @@ const ecranRepas = {
       sauver();
       mettreAJourChiffres();
     });
+
+    // « Voir le détail » : on retient ce qui est ouvert (cet événement ne remonte pas, d'où « true »)
+    zone.addEventListener('toggle', (e) => {
+      const pli = e.target.dataset.pli;
+      if (pli) plisRepas[e.target.open ? 'add' : 'delete'](pli);
+    }, true);
 
     zone.addEventListener('change', (e) => {
       if (e.target.matches('[data-creatine]')) noterCreatine(jourRepas, e.target.checked);
@@ -284,6 +296,7 @@ function mettreAJourChiffres() {
     const total = document.getElementById(`total-${r.id}`);
     if (!liste.length) { total.textContent = ''; return; }
     total.textContent = `${fmt(Math.round(totalAliments(liste, 'mange').kcal))} kcal`;
+    total.classList.toggle('a-zero', !liste.some((l) => l.mange > 0));
     // Selon que le plat prévu est commencé ou pas : changer de plat, « comme prévu », 👍 👎
     const carte = document.querySelector(`[data-repas="${r.id}"]`);
     const entame = repasEntame(jourRepas, r.id);
@@ -304,7 +317,7 @@ function mettreAJourChiffres() {
     const t = totalAliments(liste, 'mange');
     document.getElementById(`macros-${r.id}`).hidden = !!prevu && !entame && !t.kcal;
     document.getElementById(`macros-${r.id}`).innerHTML =
-      `<span>Total</span><span>${texteMacros(t)}</span>`;
+      `<span>${texteMacros(t)}</span>`;
   });
 
   // La progression de la journée : la barre passe en orange discret si l'objectif est dépassé
