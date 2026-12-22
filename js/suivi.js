@@ -2,7 +2,6 @@
 // suivi.js : les pesées, le poids moyen sur 7 jours et la courbe
 // ============================================================
 
-const plisOuverts = new Set(); // les listes dépliées restent ouvertes quand l'écran se redessine
 let periodeSuivi = 28; // nombre de jours montrés : 28, 91 ou 365
 
 const ecranSuivi = {
@@ -79,7 +78,6 @@ const ecranSuivi = {
 
   brancher() {
     const zone = document.getElementById('ecran-suivi');
-    zone.querySelectorAll('[data-pli]').forEach((p) => p.addEventListener('toggle', () => { plisOuverts[p.open ? 'add' : 'delete'](p.dataset.pli); }));
 
     zone.addEventListener('click', async (e) => {
       const boutonPeriode = e.target.closest('[data-periode]');

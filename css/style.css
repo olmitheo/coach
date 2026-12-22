@@ -588,11 +588,11 @@ html[data-theme="blanc"] .sobre { --surface: #FFFFFF; } /* blanc sur blanc : une
 .sobre .onglets-periode button { height: 38px; border: 0; border-radius: 8px; color: var(--texte); }
 .sobre .onglets-periode button[aria-pressed="true"] { background: var(--fond); }
 .sobre .pli { border: 0; }
-.sobre .pli summary { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin: -10px 0; cursor: pointer; list-style: none; font-size: 14px; color: var(--discret); }
-.sobre .pli summary::-webkit-details-marker { display: none; }
-.sobre .pli summary::after { content: "+"; font-size: 20px; }
-.sobre .pli[open] summary::after { content: "−"; }
-.sobre .pli[open] summary { margin-bottom: 0; }
+.sobre .pli > summary { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin: -10px 0; cursor: pointer; list-style: none; font-size: 14px; color: var(--discret); }
+.sobre .pli > summary::-webkit-details-marker { display: none; }
+.sobre .pli > summary::after { content: "+"; font-size: 20px; }
+.sobre .pli[open] > summary::after { content: "−"; }
+.sobre .pli[open] > summary { margin-bottom: 0; }
 .sobre .liens-perso { margin: 0; }
 .sobre .chiffres-whoop { margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
 .sobre .chiffres-whoop div { display: flex; flex-direction: column; }
@@ -678,14 +678,20 @@ html[data-theme="nuit"] .effort-whoop, html[data-theme="sapin"] .effort-whoop { 
 .case-creatine { border: 0; }
 
 /* Repas : le détail des aliments est replié, les ajouts tiennent sur une ligne */
-.sobre .pli-repas summary { min-height: 48px; margin: -4px 0; gap: 12px; }
+.sobre .pli-detail > summary { min-height: 48px; margin: -4px 0; gap: 12px; }
 .pli-titre { display: flex; flex-direction: column; gap: 2px; min-width: 0; color: var(--texte); }
 .pli-noms { font-size: 13px; color: var(--discret); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.sobre .pli-repas[open] .pli-noms { display: none; }
-.sobre .pli-repas .liens-discrets { margin: 0; }
+.sobre .pli-detail[open] .pli-noms { display: none; }
+.sobre .pli-detail .liens-discrets { margin: 0; }
 .ajouts-repas { display: flex; align-items: center; gap: 4px 12px; }
 .ajouts-repas .bouton { flex: 1 1 auto; width: auto; }
 .ajouts-repas .lien-discret { flex: none; margin: 0; }
 .sobre .avis-plat { justify-content: flex-start; }
 .sobre .avis-plat .discret { flex: 1 1 auto; }
 .sobre .auj-ligne > b.a-zero { color: var(--discret); font-weight: 400; }
+
+/* Sport : même carte repliable */
+.sobre .pli-detail > .detail-seance { border-top: 0; padding-top: 4px; }
+.sobre .pli-detail > .discret { margin: 0 0 12px; }
+.sobre .seance-du-jour { gap: 14px; }
+.notes-reel { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; font-size: 14px; color: var(--discret); }

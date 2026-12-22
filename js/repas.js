@@ -9,9 +9,6 @@ let jourRepas = cleDuJour(); // le jour affiché (on peut passer à hier ou dema
 
 const ICONE_CROIX = '<svg width="18" height="18" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M6 6l10 10M16 6L6 16"/></svg>';
 
-// Les repas dont le détail est ouvert (« 2026-12-22|dejeuner ») : ils le restent quand l'écran se redessine
-const plisRepas = new Set();
-
 const ecranRepas = {
   html() {
     if (majMenus()) sauver();
@@ -42,11 +39,10 @@ const ecranRepas = {
           ${htmlPlatPrevu(cle, r.id)}
           <div class="total-repas" id="macros-${r.id}"></div>
           ${htmlAvisPlat(cle, r.id)}
-          <details class="pli pli-repas" data-pli="${cle}|${r.id}" ${plisRepas.has(`${cle}|${r.id}`) ? 'open' : ''}>
-            <summary><span class="pli-titre"><span>Voir le détail · ${liste.length} aliment${liste.length > 1 ? 's' : ''}</span><span class="pli-noms">${liste.map((l) => echapper((trouverAliment(l.alimentId) || { nom: 'Aliment supprimé' }).nom)).join(', ')}</span></span></summary>
-            <div>${lignes}</div>
-            <div class="liens-discrets"><button class="lien-discret" type="button" data-action="enregistrer-plat" data-si-mange>Enregistrer comme plat</button></div>
-          </details>
+          ${htmlPli(`${cle}|${r.id}`, `Voir le détail · ${liste.length} aliment${liste.length > 1 ? 's' : ''}`,
+            liste.map((l) => (trouverAliment(l.alimentId) || { nom: 'Aliment supprimé' }).nom).join(', '),
+            `<div>${lignes}</div>
+            <div class="liens-discrets"><button class="lien-discret" type="button" data-action="enregistrer-plat" data-si-mange>Enregistrer comme plat</button></div>`)}
           <div class="ajouts-repas">
             <button class="bouton secondaire" type="button" data-action="ajouter">Ajouter</button>
             <button class="lien-discret" type="button" data-action="photo">Photo</button>
@@ -119,12 +115,6 @@ const ecranRepas = {
       sauver();
       mettreAJourChiffres();
     });
-
-    // « Voir le détail » : on retient ce qui est ouvert (cet événement ne remonte pas, d'où « true »)
-    zone.addEventListener('toggle', (e) => {
-      const pli = e.target.dataset.pli;
-      if (pli) plisRepas[e.target.open ? 'add' : 'delete'](pli);
-    }, true);
 
     zone.addEventListener('change', (e) => {
       if (e.target.matches('[data-creatine]')) noterCreatine(jourRepas, e.target.checked);

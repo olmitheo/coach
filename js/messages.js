@@ -51,3 +51,18 @@ document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-aide]');
   if (b) informer(b.dataset.aide, b.dataset.aideTexte);
 });
+
+// ----- Une partie repliable : « Voir le détail », avec un aperçu en gris -----
+// On retient ce qui est ouvert, pour que l'écran puisse se redessiner sans tout refermer.
+const plisOuverts = new Set();
+function htmlPli(cle, titre, apercu, contenu) {
+  return `
+    <details class="pli pli-detail" data-pli="${cle}" ${plisOuverts.has(cle) ? 'open' : ''}>
+      <summary><span class="pli-titre"><span>${titre}</span>${apercu ? `<span class="pli-noms">${echapper(apercu)}</span>` : ''}</span></summary>
+      ${contenu}
+    </details>`;
+}
+document.addEventListener('toggle', (e) => { // cet événement ne remonte pas, d'où « true »
+  const pli = e.target.dataset && e.target.dataset.pli;
+  if (pli) plisOuverts[e.target.open ? 'add' : 'delete'](pli);
+}, true);

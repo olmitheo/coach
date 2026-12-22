@@ -68,6 +68,17 @@ function htmlExercices(s) {
   return `<div class="liste-exercices">${lignes}</div>${douloureux ? `<p class="discret">${douloureux} exercice${douloureux > 1 ? 's' : ''} retiré${douloureux > 1 ? 's' : ''} à cause de la douleur notée.</p>` : ''}${retires ? `<p class="discret">${retires} exercice${retires > 1 ? 's' : ''} retiré${retires > 1 ? 's' : ''} : bloqué${retires > 1 ? 's' : ''} et sans remplaçant possible.</p>` : ''}`;
 }
 
+// Les noms des exercices montrés, pour l'aperçu de « Voir le détail »
+function nomsExercices(s, date) {
+  const pris = new Set();
+  return (s.exercices || []).map((e) => {
+    const v = exercicePourAffichage(e.id, pris, s.mode === 'poids' ? lieuxPoidsDuCorps() : null);
+    if (!v) return null;
+    pris.add(v.id);
+    return exerciceDouloureux(e.id, date) ? null : v.nom;
+  }).filter(Boolean);
+}
+
 // Les explications de la séance test
 function htmlExplicationTest(s) {
   const r = reglagesSport();
@@ -125,19 +136,21 @@ function htmlPrevuHaut(s) {
       <div class="discret">${[s.duree ? `${s.duree} min` : '', intensite].filter(Boolean).join(' · ')}</div>
     </div>`;
 }
-// Le détail : consignes, allures, exercices
+// La douleur et l'allure restent visibles ; les consignes et les exercices se déplient
 function htmlPrevuDetail(s, date) {
   if (!s) return '';
   const ref = referenceSport();
   const d = courseDeconseillee(date);
   const douleur = d && s.type === 'cardio' && /footing|longue|fractionne|agilite/.test(s.sorte) ? `<p class="pourquoi">Douleur ${ZONES_DOULEUR[d.zone].texte} notée : pas de course tant que ça fait mal. Remplace par de la mobilité douce ou du repos.</p>`
     : d && s.type === 'padel' ? '<p class="pourquoi">Tu as noté une douleur : ne joue pas si elle est encore là.</p>' : '';
-  const contenu = `${douleur}
-    ${s.description ? `<p class="texte">${echapper(s.description)}</p>` : ''}
-    ${htmlAllure(s, ref)}
-    ${s.type === 'test' ? htmlExplicationTest(s) : ''}
-    ${htmlExercices(s)}`;
-  return contenu.trim() ? `<div class="detail-seance">${contenu}</div>` : '';
+  const visible = `${douleur}${htmlAllure(s, ref)}`;
+  const description = s.description ? `<p class="texte">${echapper(s.description)}</p>` : '';
+  const exercices = htmlExercices(s);
+  // Pas d'exercice : la consigne tient en une phrase, inutile de la replier
+  if (!exercices && s.type !== 'test') return `${visible}${description ? `<p class="discret">${echapper(s.description)}</p>` : ''}`;
+  const noms = nomsExercices(s, date);
+  return visible + htmlPli(`${date}|seance`, `Voir le détail${noms.length ? ` · ${noms.length} exercice${noms.length > 1 ? 's' : ''}` : ''}`,
+    noms.join(', ') || s.description || '', `<div class="detail-seance">${description}${s.type === 'test' ? htmlExplicationTest(s) : ''}${exercices}</div>`);
 }
 
 // Une ligne de réel : « Fait comme prévu », « Footing 45 min · 8,1 km · 5:33 / km »…
@@ -173,26 +186,33 @@ function htmlActivites(date) {
 function htmlReels(date) {
   const reels = seancesDuJour(date);
   if (!reels.length) return '';
-  return `<div class="liste reels">${reels.map((r) => `
+  return `<div class="liste reels">${reels.map((r) => {
+    const [nom, ...infos] = texteReel(r).split(' · '); // le nom en grand, les chiffres dessous en gris
+    const details = [
+      r.series ? texteCochees(Object.values(r.series).flat().filter((x) => x.fait).length, (prevuDe(r) || {}).mode === 'poids') : '',
+      r.repsTenues !== undefined ? (r.repsTenues ? 'Toutes les répétitions tenues' : 'Pas toutes les répétitions tenues') : '',
+      ...Object.entries(r.charges || {}).map(([id, c]) => `${(EXERCICES[id] || {}).nom || id} : ${fmt(c.kg, c.kg % 1 ? 1 : 0)} kg × ${c.reps}`)
+    ].filter(Boolean);
+    return `
     <div class="reel" data-reel="${r.id}">
       <div class="titre-ligne">
-        <span class="${r.statut === 'pas-faite' ? 'discret' : 'fort'}">${echapper(texteReel(r))}</span>
+        <span class="${r.statut === 'pas-faite' ? 'discret' : 'fort'}">${echapper(nom)}</span>
         <button class="lien" type="button" data-action="annuler-reel">Annuler</button>
       </div>
-      ${r.source === 'whoop' && r.statut === 'autre' ? '<button class="lien gauche-lien" type="button" data-action="en-plus">Ce n’était pas ma séance prévue</button>' : ''}
-      ${r.series ? `<div class="discret">${texteCochees(Object.values(r.series).flat().filter((x) => x.fait).length, (prevuDe(r) || {}).mode === 'poids')}</div>` : ''}
-      ${r.repsTenues !== undefined ? `<div class="discret">${r.repsTenues ? 'Toutes les répétitions tenues' : 'Pas toutes les répétitions tenues'}</div>` : ''}
+      ${infos.length ? `<div class="discret">${echapper(infos.join(' · '))}</div>` : ''}
+      ${(r.records || []).map((x) => `<div class="record">Record : ${echapper(x)}</div>`).join('')}
       ${r.douleur ? `<div class="discret">Douleur : ${echapper((ZONES_DOULEUR[r.douleur.zone] || {}).nom || '')}${r.douleur.levee ? ' (passée)' : ''}</div>` : ''}
       ${r.motCoach ? `<div class="discret">Coach : ${echapper(r.motCoach)}</div>` : ''}
-      ${(r.records || []).map((x) => `<div class="record">Record : ${echapper(x)}</div>`).join('')}
-      ${r.charges ? `<div class="discret">${Object.entries(r.charges).map(([id, c]) => `${echapper((EXERCICES[id] || {}).nom || id)} ${fmt(c.kg, c.kg % 1 ? 1 : 0)} kg × ${c.reps}`).join(' · ')}</div>` : ''}
-      ${seanceRealisee(r) && r.type === 'muscu' && exercicesACharger(r).length ? `<button class="lien gauche-lien" type="button" data-action="charges">${r.charges ? 'Modifier mes charges' : 'Noter mes charges'}</button>` : ''}
+      ${r.source === 'whoop' && r.statut === 'autre' ? '<button class="lien gauche-lien" type="button" data-action="en-plus">Ce n’était pas ma séance prévue</button>' : ''}
       ${seanceRealisee(r) ? `
       <div class="ressenti" role="group" aria-label="Ressenti">
         <span class="discret">Ressenti</span>
-        ${Object.entries(RESSENTIS).map(([cle, nom]) => `<button type="button" data-ressenti="${cle}" aria-pressed="${r.ressenti === cle}">${nom}</button>`).join('')}
+        ${Object.entries(RESSENTIS).map(([cle, texte]) => `<button type="button" data-ressenti="${cle}" aria-pressed="${r.ressenti === cle}">${texte}</button>`).join('')}
       </div>` : ''}
-    </div>`).join('')}</div>`;
+      ${seanceRealisee(r) && r.type === 'muscu' && exercicesACharger(r).length ? `<button class="lien gauche-lien" type="button" data-action="charges">${r.charges ? 'Modifier mes charges' : 'Noter mes charges'}</button>` : ''}
+      ${details.length ? htmlPli(`reel|${r.id}`, 'Voir ce que j’ai noté', details.join(', '), `<div class="notes-reel">${details.map((x) => `<div>${echapper(x)}</div>`).join('')}</div>`) : ''}
+    </div>`;
+  }).join('')}</div>`;
 }
 
 const ecranSport = {
@@ -301,8 +321,9 @@ const ecranSport = {
         </div>` : ''}
 
         <section class="carte">
-          <div class="auj-ligne"><h2>Tournois de padel</h2>${boutonInfo('Tournois de padel', 'Touche les jours où tu joues un tournoi : le reste de la semaine se réorganise autour.')}</div>
-          <div class="pastilles jours" role="group" aria-label="Jours de tournoi de padel">${tournois}</div>
+          ${htmlPli('tournois', 'Tournois de padel', jours.filter(estTournoi).map((j) => dateLongue(j)).join(', ') || 'Aucun cette semaine', `
+          <p class="discret">Touche les jours où tu joues un tournoi : le reste de la semaine se réorganise autour.</p>
+          <div class="pastilles jours" role="group" aria-label="Jours de tournoi de padel">${tournois}</div>`)}
         </section>
       </div>`;
   },
