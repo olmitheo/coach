@@ -28,19 +28,40 @@ function etatVide() {
   };
 }
 
+// Vrai si la copie du téléphone manque ou est illisible : synchro.js la recharge alors depuis le compte
+let copieAbimee = false;
 function chargerEtat() {
   try {
-    const texte = localStorage.getItem(CLE_STOCKAGE);
-    return Object.assign(etatVide(), texte ? JSON.parse(texte) : {});
+    const lu = JSON.parse(localStorage.getItem(CLE_STOCKAGE));
+    if (!lu || typeof lu !== 'object') { copieAbimee = true; return etatVide(); }
+    return Object.assign(etatVide(), lu);
   } catch (erreur) {
+    copieAbimee = true;
     return etatVide();
   }
 }
 
 let etat = chargerEtat();
 
+// Écrit dans la mémoire du téléphone. Renvoie false si elle est pleine : on prévient une fois.
+let memoirePleine = false;
+function ecrireLocal(cle, texte) {
+  try {
+    localStorage.setItem(cle, texte);
+    memoirePleine = false;
+    return true;
+  } catch (erreur) {
+    if (!memoirePleine && typeof informer === 'function') {
+      memoirePleine = true;
+      setTimeout(() => informer('Mémoire pleine', 'Ton téléphone n’a plus de place pour l’appli : tes derniers changements ne sont pas gardés ici. Libère de l’espace, ou connecte-toi à ton compte pour les sauvegarder en ligne.'));
+    }
+    return false;
+  }
+}
+
 function sauver() {
-  localStorage.setItem(CLE_STOCKAGE, JSON.stringify(etat)); // la copie du téléphone, toujours à jour
+  if (typeof noterGeste === 'function') noterGeste(); // l'heure du changement, pour départager deux appareils
+  ecrireLocal(CLE_STOCKAGE, JSON.stringify(etat)); // la copie du téléphone, toujours à jour
   planifierSynchro(); // puis l'envoi dans le compte en ligne (si connecté)
   if (typeof planifierNotifications === 'function') planifierNotifications(); // les rappels à jour
 }

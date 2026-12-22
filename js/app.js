@@ -7,7 +7,7 @@
 
 // ----- La version de l'appli -----
 // À chaque nouvelle version : ce numéro, celui de version.json et les « ?v= » de index.html changent ensemble.
-const VERSION_APPLI = 37;
+const VERSION_APPLI = 38;
 const VERIFIER_VERSION_MIN = 5; // on regarde au plus toutes les 5 minutes s'il y a une nouvelle version
 let derniereVerification = 0;
 
@@ -38,7 +38,8 @@ const ECRANS = {
   bilan: ecranBilan,
   'sport-reglages': ecranReglagesSport,
   connexion: ecranConnexion,
-  recuperation: ecranRecuperation
+  recuperation: ecranRecuperation,
+  recharge: ecranRecharge
 };
 
 // Petit bouton « Mon profil » en haut à droite des écrans
@@ -69,9 +70,10 @@ let ecranAffiche = null;
 function afficher() {
   const hauteur = window.scrollY; // on redessine le même écran : il ne doit pas bouger
   let nom = location.hash.slice(1) || 'aujourdhui';
-  if (!ECRANS[nom] || nom === 'connexion' || nom === 'recuperation') nom = 'aujourdhui';
+  if (!ECRANS[nom] || ['connexion', 'recuperation', 'recharge'].includes(nom)) nom = 'aujourdhui';
   if (besoinConnexion()) nom = 'connexion';            // écran de connexion (sauvegarde en ligne)
   else if (choixRecuperation) nom = 'recuperation';    // première connexion : que faire des données ?
+  else if (synchro.aRecharger) nom = 'recharge';       // copie du téléphone perdue : on la reprend dans le compte
   else if (!etat.profil) nom = 'profil';               // sans profil, on commence par le remplir
 
   const ecran = ECRANS[nom];

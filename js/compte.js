@@ -210,6 +210,23 @@ const ecranRecuperation = {
   }
 };
 
+// ----- La copie du téléphone est perdue ou abîmée : on la recharge depuis le compte -----
+const ecranRecharge = {
+  html() {
+    return `
+      <header class="entete"><h1>Tes données</h1></header>
+      <p class="texte" role="status">${derniereErreur ? 'Impossible de joindre ton compte pour le moment. Tes données y sont en sécurité.' : 'Je récupère tes données dans ton compte…'}</p>
+      <button class="bouton" type="button" id="recharger-compte">Réessayer</button>`;
+  },
+  brancher() {
+    document.getElementById('recharger-compte').addEventListener('click', async (ev) => {
+      ev.target.disabled = true;
+      await recevoir();
+      afficher();
+    });
+  }
+};
+
 // ----- Le bloc « Compte » du Profil -----
 function htmlCompte() {
   if (!client) return '';

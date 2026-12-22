@@ -532,6 +532,8 @@ function brancherResume() {
     const ok = await demander('Recommencer l’installation ?', `Ton profil, tes repas, tes pesées, tes favoris et tes plats enregistrés seront effacés${synchro.compte ? ', sur ce téléphone et dans ton compte en ligne' : ''}. Cette action est définitive.`, { oui: 'Tout effacer', danger: true });
     if (!ok) return;
     etat = etatVide();
+    synchro.effacementVoulu = true; // demandé et confirmé : l'effacement peut partir dans le compte
+    ecrireSynchro();
     sauver(); // si connecté, l'effacement part aussi dans le compte
     installation = null;
     appliquerTheme();

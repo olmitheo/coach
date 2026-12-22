@@ -48,6 +48,11 @@ function menusActifs() { return !!etat.profil && menus().mode !== 'sans'; }
 const FAMILLES_ALIMENTS = [
   [['gluten', 'ble', 'coeliaque'], ['pain', 'pate crue', 'semoule', 'boulgour', 'tortilla', 'avoine', 'muesli', 'biscotte', 'bechamel', 'farine', 'soja sauce', 'chapelure']],
   [['lactose', 'lait', 'laitier', 'laitage'], ['lait', 'laitiere', 'yaourt', 'fromage', 'petit suisse', 'creme', 'beurre', 'emmental', 'parmesan', 'mozzarella', 'feta', 'comte', 'camembert', 'bechamel']],
+  [['coco'], ['coco']],
+  [['celeri'], ['celeri', 'sauce tomate']],
+  [['moutarde'], ['moutarde', 'mayonnaise', 'vinaigrette']],
+  [['lupin'], ['lupin']],
+  [['mollusque', 'coquillage', 'moule', 'huitre', 'calamar', 'poulpe'], ['mollusque', 'coquillage', 'moule', 'huitre', 'calamar', 'poulpe', 'noix saint jacques']],
   [['fromage'], ['fromage', 'emmental', 'parmesan', 'mozzarella', 'feta', 'comte', 'camembert']],
   [['arachide', 'cacahuete'], ['arachide', 'cacahuete', 'muesli']],
   [['noix', 'coque', 'amande', 'noisette', 'cajou', 'pistache'], ['amande', 'noix', 'noisette', 'cajou', 'pistache', 'muesli']],
@@ -55,14 +60,15 @@ const FAMILLES_ALIMENTS = [
   [['oeuf'], ['oeuf', 'mayonnaise']],
   [['soja'], ['soja', 'tofu']],
   [['poisson'], ['saumon', 'thon', 'cabillaud', 'colin', 'sardine', 'maquereau', 'truite', 'surimi']],
-  [['crustace', 'mer', 'crevette'], ['crevette', 'surimi']],
+  [['crustace', 'mer', 'crevette', 'crabe', 'homard', 'langoustine'], ['crevette', 'surimi', 'crabe', 'homard', 'langoustine']],
   [['porc', 'charcuterie'], ['porc', 'jambon', 'lardon', 'saucisse', 'saucisson', 'chorizo']],
   [['volaille'], ['poulet', 'dinde']],
   [['viande', 'vegetarien', 'vegetarienne'], ['poulet', 'dinde', 'boeuf', 'porc', 'veau', 'agneau', 'jambon', 'lardon', 'saucisse', 'saucisson', 'chorizo']],
   [['vegetarien', 'vegetarienne'], ['saumon', 'thon', 'cabillaud', 'colin', 'sardine', 'maquereau', 'truite', 'surimi', 'crevette']],
   [['vegan', 'vegetalien'], ['poulet', 'dinde', 'boeuf', 'porc', 'jambon', 'saumon', 'thon', 'cabillaud', 'crevette', 'oeuf', 'lait', 'laitiere', 'yaourt', 'fromage', 'petit suisse', 'creme', 'beurre', 'emmental', 'parmesan', 'mozzarella', 'feta', 'miel', 'bechamel']],
-  [['legumineuse', 'legume sec'], ['lentille', 'pois chiche', 'haricot rouge']]
-];
+  [['legumineuse', 'legume sec'], ['lentille', 'pois chiche', 'haricot rouge', 'houmous', 'soja', 'tofu']]
+// Les mêmes règles que pour ce que tu écris (accents, pluriels) : « noix » et « pois » perdent aussi leur dernière lettre
+].map(([ecrits, cherches]) => [ecrits.map((m) => motsDuNom(m).join(' ')), cherches.map((m) => motsDuNom(m).join(' '))]);
 const MOTS_IGNORES = ['pas', 'de', 'du', 'des', 'le', 'la', 'les', 'un', 'une', 'je', 'aime', 'mange', 'allergie', 'allergique', 'intolerance', 'intolerant', 'intolerante', 'aux', 'au', 'fruit', 'tout', 'tous', 'toute', 'sauf', 'produit', 'et', 'ni', 'sans', 'en', 'ma', 'mon', 'mes', 'refuse', 'deteste'];
 const RIEN = ['aucun', 'aucune', 'rien', 'non', 'neant'];
 
