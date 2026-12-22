@@ -915,16 +915,11 @@ function htmlResumeSport() {
   const ligne = (nom, valeur) => `<div class="ligne"><span>${nom}</span><span class="valeur">${valeur}</span></div>`;
   if (!r) {
     return `
-      <section>
-        <h2>Sport</h2>
-        <p class="discret">Règle tes séances pour que l’appli construise ta semaine.</p>
-        <a class="bouton secondaire" href="#sport-reglages">Régler mon sport</a>
-      </section>`;
+      <p class="discret">Règle tes séances pour que l’appli construise ta semaine.</p>
+        <a class="bouton secondaire" href="#sport-reglages">Régler mon sport</a>`;
   }
   return `
-    <section>
-      <h2>Sport</h2>
-      <div class="liste">
+    <div class="liste">
         ${ligne('Séances par semaine', r.seances)}
         ${ligne('Matériel', r.lieux.map((l) => LIEUX[l].nom).join(', '))}
         ${ligne('Niveau muscu', NIVEAUX_SPORT[r.niveauMuscu].nom)}
@@ -938,6 +933,5 @@ function htmlResumeSport() {
             + ligne('Charges connues', Object.keys(ref.e1rm).length ? `${Object.keys(ref.e1rm).length} exercice${Object.keys(ref.e1rm).length > 1 ? 's' : ''}` : 'Après la séance test');
         })()}
       </div>
-      <a class="bouton secondaire" href="#sport-reglages">Modifier mon sport</a>
-    </section>`;
+      <a class="bouton secondaire" href="#sport-reglages">Modifier mon sport</a>`;
 }

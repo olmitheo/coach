@@ -543,6 +543,8 @@ function texteSynchro() {
 function majIndicateur() {
   const zone = document.getElementById('etat-synchro');
   if (zone) zone.textContent = texteSynchro();
+  const apercu = document.querySelector('[data-pli="p-compte"] .pli-noms'); // la ligne « Compte », même fermée
+  if (apercu && synchro.compte) apercu.textContent = texteSynchro();
 }
 
 // ----- Démarrage -----

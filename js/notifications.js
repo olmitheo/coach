@@ -261,13 +261,10 @@ function htmlNotificationsProfil() {
         <label><input type="checkbox" data-jour-pesee="${j.id}" ${reg.joursPesee.includes(j.id) ? 'checked' : ''}><span aria-hidden="true">${j.court}</span><span class="cache">${j.nom}</span></label>`).join('')}</div>
     </fieldset>` : ''}`).join('');
   return `
-    <section id="section-notifications">
-      <h2>Notifications</h2>
-      ${etatIci}
+    ${etatIci}
       ${messageNotif ? `<p class="discret" role="status">${echapper(messageNotif)}</p>` : ''}
       ${reg.active || pushIci ? `<div class="rappels">${lignes}</div>
-      <p class="discret">Au maximum 3 par jour, jamais entre 22 h et 8 h, à l’heure de ton téléphone. Pas de rappel pour ce qui est déjà fait.</p>` : ''}
-    </section>`;
+      <p class="discret">Au maximum 3 par jour, jamais entre 22 h et 8 h, à l’heure de ton téléphone. Pas de rappel pour ce qui est déjà fait.</p>` : ''}`;
 }
 
 function brancherNotificationsProfil() {

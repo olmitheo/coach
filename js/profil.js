@@ -193,7 +193,7 @@ function htmlInstallation() {
 
   if (etape === 'recap') {
     titre = `<h1>Ton programme est prêt</h1>`;
-    corps = htmlPlan(installation.brouillon, { kg: poidsDuBrouillon(), source: nouveau ? 'poids actuel' : poidsActuel().source }, true);
+    corps = htmlPlan(installation.brouillon, { kg: poidsDuBrouillon(), source: nouveau ? 'poids actuel' : poidsActuel().source });
     bouton = nouveau ? 'Commencer' : 'Enregistrer';
   }
 
@@ -432,67 +432,130 @@ function htmlResume() {
   const themes = Object.entries(THEMES).map(([id, t]) => `
     <label><input type="radio" name="theme" value="${id}" ${etat.theme === id ? 'checked' : ''}>${t.nom}</label>`).join('');
 
+  const reponses = `
+    <div class="liste">
+      ${ligne('Objectif', OBJECTIFS[p.objectif].nom)}
+      ${p.epreuve ? htmlLignesEpreuve(p.epreuve, ligne) : ''}
+      ${ligne('Profil', `${p.sexe === 'homme' ? 'Homme' : 'Femme'}, ${p.age} ans, ${p.taille} cm`)}
+      ${ligne('Travail', TRAVAILS[p.travail].nom)}
+      ${ligne('Sport pratiqué', p.sport === '0' ? 'Non' : `${p.sportNom ? echapper(nomDuSport(p.sportNom, p.sportAutre)) + ', ' : ''}${SPORTS[p.sport].nom}${p.sportNom === 'Autre' && INTENSITES[p.intensite] ? `, intensité ${INTENSITES[p.intensite].nom.toLowerCase()}` : ''}`)}
+      ${depenseWhoopValable(p) ? ligne('Dépense (Whoop)', `${fmt(p.depenseWhoop.kcal)} kcal par jour`) : ligne('Dépense (bracelet)', p.depenseBracelet ? `${fmt(p.depenseBracelet)} kcal par jour` : 'Non indiquée')}
+      ${objectifAvecPoids(p) ? ligne('Poids visé', `${fmt(p.poidsVise, 1)} kg, rythme ${RYTHMES[p.rythme].nom.toLowerCase()}`) : ''}
+      ${ligne('Séances', jours.length ? `${jours.length} par semaine : ${jours.join(', ')}` : 'À choisir')}
+    </div>
+    <button class="bouton secondaire" type="button" id="modifier-reponses">Modifier mes réponses</button>`;
+  const donnees = `
+    <p class="discret">${synchro.compte ? 'Tes données sont sur ce téléphone et dans ton compte en ligne.' : 'Tes données restent sur ce téléphone, dans ce navigateur.'}</p>
+    <button class="bouton secondaire" type="button" id="recommencer">Recommencer l'installation</button>
+    <p class="discret">Efface ton profil, tes repas, tes pesées, tes favoris et tes plats${synchro.compte ? ', sur ce téléphone et dans ton compte' : ''}, puis repose les questions depuis le début.</p>`;
+
+  // Un message à lire ou une action à faire : la ligne s'ouvre toute seule
+  if (messageWhoop || (cacheWhoop.connecte && cacheWhoop.reconnecter)) plisOuverts.add('p-whoop');
+  if (messageNotif) plisOuverts.add('p-notif');
+  const apercus = apercusProfil();
+  const rangee = (cle, titre, contenu) => (contenu ? htmlPli(cle, titre, apercus[cle], `<div class="reglage">${contenu}</div>`) : '');
+
   return `
-    <header class="entete" style="justify-content: flex-start; gap: 4px">
-      <a href="#aujourdhui" class="icone gauche" aria-label="Retour">${ICONE_RETOUR}</a>
-      <h1>Profil</h1>
-    </header>
+    <div id="ecran-profil" class="sobre">
+      <header class="auj-haut profil-haut">
+        <a href="#aujourdhui" class="icone gauche" aria-label="Retour">${ICONE_RETOUR}</a>
+        <h1>Profil</h1>
+      </header>
 
-    <section id="resultat-plan">${htmlPlan(p, poidsActuel())}</section>
+      ${htmlMonPlan(p, poidsActuel())}
 
-    <section>
-      <h2>Mes réponses</h2>
-      <div class="liste">
-        ${ligne('Objectif', OBJECTIFS[p.objectif].nom)}
-        ${p.epreuve ? htmlLignesEpreuve(p.epreuve, ligne) : ''}
-        ${ligne('Profil', `${p.sexe === 'homme' ? 'Homme' : 'Femme'}, ${p.age} ans, ${p.taille} cm`)}
-        ${ligne('Travail', TRAVAILS[p.travail].nom)}
-        ${ligne('Sport pratiqué', p.sport === '0' ? 'Non' : `${p.sportNom ? echapper(nomDuSport(p.sportNom, p.sportAutre)) + ', ' : ''}${SPORTS[p.sport].nom}${p.sportNom === 'Autre' && INTENSITES[p.intensite] ? `, intensité ${INTENSITES[p.intensite].nom.toLowerCase()}` : ''}`)}
-        ${depenseWhoopValable(p) ? ligne('Dépense (Whoop)', `${fmt(p.depenseWhoop.kcal)} kcal par jour`) : ligne('Dépense (bracelet)', p.depenseBracelet ? `${fmt(p.depenseBracelet)} kcal par jour` : 'Non indiquée')}
-        ${objectifAvecPoids(p) ? ligne('Poids visé', `${fmt(p.poidsVise, 1)} kg, rythme ${RYTHMES[p.rythme].nom.toLowerCase()}`) : ''}
-        ${ligne('Séances', jours.length ? `${jours.length} par semaine : ${jours.join(', ')}` : 'À choisir')}
-      </div>
-      <button class="bouton secondaire" type="button" id="modifier-reponses">Modifier mes réponses</button>
-    </section>
+      ${p.cibleChoisie ? `
+      <section class="carte">
+        <h2>Objectif choisi</h2>
+        <p class="texte">Depuis le ${dateCourte(p.cibleChoisie.date)}, ton objectif est fixé à ${fmt(p.cibleChoisie.kcal)} kcal par jour, avec le coach.</p>
+        <button class="bouton secondaire" type="button" id="annuler-cible">Revenir au calcul automatique</button>
+      </section>` : ''}
+      ${p.depenseAjustee && planDuJour().source === 'ajustement' ? `
+      <section class="carte">
+        <h2>Ajustement</h2>
+        <p class="texte">Depuis le ${dateCourte(p.depenseAjustee.date)}, ta dépense est fixée à ${fmt(p.depenseAjustee.kcal)} kcal par jour, d’après tes repas notés et l’évolution de ton poids.</p>
+        <button class="bouton secondaire" type="button" id="annuler-ajustement">Revenir ${depenseWhoopValable(p) ? 'à la dépense Whoop' : p.depenseBracelet ? 'à mon bracelet' : 'à la formule'}</button>
+      </section>` : ''}
 
-    ${p.cibleChoisie ? `
-    <section>
-      <h2>Objectif choisi</h2>
-      <p class="texte">Depuis le ${dateCourte(p.cibleChoisie.date)}, ton objectif est fixé à ${fmt(p.cibleChoisie.kcal)} kcal par jour, avec le coach.</p>
-      <button class="bouton secondaire" type="button" id="annuler-cible">Revenir au calcul automatique</button>
-    </section>` : ''}
+      <section class="carte reglages" aria-label="Mon programme">
+        ${rangee('p-reponses', 'Mes réponses', reponses)}
+        ${rangee('p-sport', 'Sport', htmlResumeSport())}
+        ${rangee('p-menus', 'Menus et allergies', htmlMenusProfil())}
+        ${rangee('p-coach', 'Coach', htmlCoachProfil())}
+        ${rangee('p-pause', 'Mode pause', htmlPauseProfil())}
+      </section>
+      <section class="carte reglages" aria-label="L’appli">
+        ${rangee('p-notif', 'Notifications', `<div id="section-notifications">${htmlNotificationsProfil()}</div>`)}
+        ${rangee('p-theme', 'Apparence', `<div class="pastilles" role="radiogroup" aria-label="Thème">${themes}</div>`)}
+      </section>
+      <section class="carte reglages" aria-label="Compte et données">
+        ${rangee('p-compte', 'Compte', htmlCompte())}
+        ${rangee('p-whoop', 'Whoop', htmlWhoop())}
+        ${rangee('p-donnees', 'Données', donnees)}
+      </section>
 
-    ${p.depenseAjustee && planDuJour().source === 'ajustement' ? `
-    <section>
-      <h2>Ajustement</h2>
-      <p class="texte">Depuis le ${dateCourte(p.depenseAjustee.date)}, ta dépense est fixée à ${fmt(p.depenseAjustee.kcal)} kcal par jour, d’après tes repas notés et l’évolution de ton poids.</p>
-      <button class="bouton secondaire" type="button" id="annuler-ajustement">Revenir ${depenseWhoopValable(p) ? 'à la dépense Whoop' : p.depenseBracelet ? 'à mon bracelet' : 'à la formule'}</button>
-    </section>` : ''}
+      <p class="discret version-appli">Version ${VERSION_APPLI}</p>
+    </div>`;
+}
 
-    <section>
-      <h2>Apparence</h2>
-      <div class="pastilles" role="radiogroup" aria-label="Thème">${themes}</div>
-    </section>
+// Ce que chaque ligne montre en gris quand elle est fermée : le réglage actuel
+function apercusProfil() {
+  const p = etat.profil;
+  const r = reglagesSport();
+  const n = p.coachNotes || {};
+  const reg = reglagesNotif();
+  const actifs = RAPPELS.filter((x) => reg.rappels[x.id].on).length;
+  return {
+    'p-reponses': `${OBJECTIFS[p.objectif].nom}${objectifAvecPoids(p) ? ` : ${fmt(p.poidsVise, 1)} kg, rythme ${RYTHMES[p.rythme].nom.toLowerCase()}` : ''}`,
+    'p-sport': r ? `${r.seances} séances par semaine · ${r.lieux.map((l) => LIEUX[l].nom).join(', ')}` : 'À régler',
+    'p-menus': `${MODES_MENUS[menus().mode].nom} · ${n.allergies ? `allergies : ${n.allergies}` : 'aucune allergie notée'}`,
+    'p-coach': n.ecarts ? `Écarts prévus : ${n.ecarts}` : 'Aucun écart prévu',
+    'p-pause': enPause() ? `En pause${p.pause.fin ? ` jusqu’au ${dateCourte(p.pause.fin)}` : ''}` : enReprise() ? `Semaine de reprise jusqu’au ${dateCourte(p.reprise.fin)}` : 'Programme en cours',
+    'p-notif': pushPossible() && Notification.permission === 'denied' ? 'Bloquées dans les réglages du téléphone' : pushIci ? `Activées ici · ${actifs} rappel${actifs > 1 ? 's' : ''}` : 'Pas activées sur ce téléphone',
+    'p-theme': THEMES[etat.theme].nom,
+    'p-compte': synchro.compte ? texteSynchro() : 'Pas connecté',
+    'p-whoop': !synchro.compte ? 'Demande un compte' : cacheWhoop.connecte ? `Connecté · mis à jour ${texteIlYA(cacheWhoop.derniereSynchro)}` : cacheWhoop.connecte === null ? 'À vérifier' : 'Pas connecté',
+    'p-donnees': 'Recommencer l’installation'
+  };
+}
 
-    ${htmlResumeSport()}
-    ${htmlMenusProfil()}
-    ${htmlCoachProfil()}
-    ${htmlPauseProfil()}
-    ${htmlNotificationsProfil()}
-    ${htmlCompte()}
-    ${htmlWhoop()}
-
-    <section>
-      <h2>Données</h2>
-      <p class="discret">${synchro.compte ? 'Tes données sont sur ce téléphone et dans ton compte en ligne.' : 'Tes données restent sur ce téléphone, dans ce navigateur.'}</p>
-      <button class="bouton secondaire" type="button" id="recommencer">Recommencer l'installation</button>
-      <p class="discret">Efface ton profil, tes repas, tes pesées, tes favoris et tes plats${synchro.compte ? ', sur ce téléphone et dans ton compte' : ''}, puis repose les questions depuis le début.</p>
-    </section>
-
-    <p class="discret version-appli">Version ${VERSION_APPLI}</p>`;
+// Le bloc « Mon plan » du Profil : l'objectif en grand, le reste dans « Voir le calcul »
+function htmlMonPlan(profil, poids) {
+  const plan = calculerPlan(profil, poids.kg);
+  const ligne = (nom, valeur) => `<div class="ligne"><span>${nom}</span><span class="valeur">${valeur}</span></div>`;
+  const macro = (nom, g) => `<div><span class="discret">${nom}</span><b>${g} g</b></div>`;
+  const rythme = texteRythme(plan.variationParSemaine);
+  return `
+    <section class="carte" id="resultat-plan">
+      <h2>Mon plan, par jour</h2>
+      <div class="auj-chiffre">${fmt(plan.cible)} <small>kcal</small></div>
+      <div class="auj-macros">${macro('Protéines', plan.proteines)}${macro('Glucides', plan.glucides)}${macro('Lipides', plan.lipides)}</div>
+      <div class="discret">${rythme}${plan.dateFin ? ` · objectif vers le ${dateCourte(plan.dateFin)} ${plan.dateFin.slice(0, 4)}` : ''}</div>
+      ${plan.alertes.map((a) => `<p class="alerte">${echapper(a)}</p>`).join('')}
+      ${htmlPli('p-calcul', 'Voir le calcul', `Dépense ${fmt(plan.depense)} kcal · poids ${fmt(poids.kg, 1)} kg`, `
+        <div class="reglage">
+          <div class="liste">
+            ${ligne('Métabolisme de base', `${fmt(plan.base)} kcal`)}
+            ${ligne(nomDepense(plan.source), `${fmt(plan.depense)} kcal`)}
+          </div>
+          ${htmlDetailCalcul(profil, plan)}
+          <p class="discret">Calculé avec ${fmt(poids.kg, 1)} kg (${poids.source}). Le plan se met à jour à chaque nouvelle pesée.</p>
+        </div>`)}
+    </section>`;
+}
+function texteRythme(variation) {
+  return Math.abs(variation) < 0.05 ? 'Poids stable' : `${variation < 0 ? '−' : '+'}${fmt(Math.abs(variation), 1)} kg par semaine`;
+}
+function nomDepense(source) {
+  return { bracelet: 'Dépense (bracelet)', whoop: 'Dépense (Whoop)', ajustement: 'Dépense ajustée' }[source] || 'Dépense estimée';
 }
 
 function brancherResume() {
+  // Une ligne qui se referme montre le réglage à jour (toggle ne remonte pas, d'où « true »)
+  document.getElementById('ecran-profil').addEventListener('toggle', (e) => {
+    const texte = apercusProfil()[e.target.dataset.pli];
+    if (texte) e.target.querySelector('.pli-noms').textContent = texte;
+  }, true);
   document.getElementById('modifier-reponses').addEventListener('click', () => {
     commencerInstallation();
     afficher();
@@ -543,17 +606,14 @@ function brancherResume() {
   });
 }
 
-// Le bloc « Mon plan »
-function htmlPlan(profil, poids, recap = false) {
+// Le plan à la fin de l'installation, avant de valider
+function htmlPlan(profil, poids) {
   const plan = calculerPlan(profil, poids.kg);
   const avecPoids = objectifAvecPoids(profil);
   const ligne = (nom, valeur) => `<div class="ligne"><span>${nom}</span><span class="valeur">${valeur}</span></div>`;
-  const variation = plan.variationParSemaine;
-  const rythme = Math.abs(variation) < 0.05 ? 'Poids stable'
-    : `${variation < 0 ? '−' : '+'}${fmt(Math.abs(variation), 1)} kg par semaine`;
 
   return `
-    ${recap ? `<p class="texte">${OBJECTIFS[profil.objectif].nom}${avecPoids ? ` : de ${fmt(poids.kg, 1)} à ${fmt(profil.poidsVise, 1)} kg` : ''}</p>` : '<h2>Mon plan</h2>'}
+    <p class="texte">${OBJECTIFS[profil.objectif].nom}${avecPoids ? ` : de ${fmt(poids.kg, 1)} à ${fmt(profil.poidsVise, 1)} kg` : ''}</p>
     <div class="carte">
       <div>
         <div class="discret">Objectif par jour</div>
@@ -567,13 +627,12 @@ function htmlPlan(profil, poids, recap = false) {
     </div>
     <div class="liste">
       ${ligne('Métabolisme de base', `${fmt(plan.base)} kcal`)}
-      ${ligne(plan.source === 'bracelet' ? 'Dépense (bracelet)' : plan.source === 'whoop' ? 'Dépense (Whoop)' : plan.source === 'ajustement' ? 'Dépense ajustée' : 'Dépense estimée', `${fmt(plan.depense)} kcal`)}
-      ${ligne('Rythme estimé', rythme)}
+      ${ligne(nomDepense(plan.source), `${fmt(plan.depense)} kcal`)}
+      ${ligne('Rythme estimé', texteRythme(plan.variationParSemaine))}
       ${plan.dateFin ? ligne('Objectif atteint vers', dateCourte(plan.dateFin) + ' ' + plan.dateFin.slice(0, 4)) : ''}
     </div>
     ${plan.alertes.map((a) => `<p class="alerte">${echapper(a)}</p>`).join('')}
-    ${recap ? '' : htmlDetailCalcul(profil, plan)}
-    ${recap ? '<p class="discret">Si tu as un problème de santé, parles-en à un médecin avant de commencer. Jamais de repas sauté pour compenser un écart.</p>' : ''}
+    <p class="discret">Si tu as un problème de santé, parles-en à un médecin avant de commencer. Jamais de repas sauté pour compenser un écart.</p>
     <p class="discret">Calculé avec ${fmt(poids.kg, 1)} kg (${poids.source}). Le plan se met à jour à chaque nouvelle pesée.</p>`;
 }
 
@@ -627,8 +686,6 @@ function htmlDetailCalcul(profil, plan) {
     : `${variation < 0 ? 'perte' : 'prise'} d’environ ${fmt(Math.abs(variation), 2)} kg par semaine`;
 
   return `
-    <details class="detail-calcul">
-      <summary>Détail du calcul</summary>
       <div class="etapes-calcul">
       ${depense}
       ${ecart}
@@ -644,6 +701,5 @@ function htmlDetailCalcul(profil, plan) {
         : `0,8 g × ${fmt(d.reference, 1)} kg, baissé (jamais sous 0,6 g par kg) pour garder au moins 100 g de glucides`, `${plan.lipides} g`)}
       ${etape('Glucides : le reste des calories', `(${fmt(plan.cible)} − ${plan.proteines} × 4 − ${plan.lipides} × 9) ÷ 4`, `${plan.glucides} g`)}
       <p class="discret">1 g de protéines ou de glucides = 4 kcal, 1 g de lipides = 9 kcal. 1 kg de graisse ≈ 7 700 kcal.</p>
-      </div>
-    </details>`;
+      </div>`;
 }

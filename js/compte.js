@@ -233,20 +233,14 @@ function htmlCompte() {
   if (!client) return '';
   if (!synchro.compte) {
     return `
-      <section>
-        <h2>Compte</h2>
-        <p class="discret">Tes données restent sur ce téléphone. Connecte-toi pour les sauvegarder en ligne.</p>
-        <button class="bouton secondaire" type="button" id="se-connecter">Se connecter ou créer un compte</button>
-      </section>`;
+      <p class="discret">Tes données restent sur ce téléphone. Connecte-toi pour les sauvegarder en ligne.</p>
+        <button class="bouton secondaire" type="button" id="se-connecter">Se connecter ou créer un compte</button>`;
   }
   return `
-    <section>
-      <h2>Compte</h2>
-      <div class="liste"><div class="ligne"><span>Connecté</span><span class="valeur">${echapper(synchro.compte.email)}</span></div></div>
+    <div class="liste"><div class="ligne"><span>Connecté</span><span class="valeur">${echapper(synchro.compte.email)}</span></div></div>
       <p class="discret" id="etat-synchro" role="status">${texteSynchro()}</p>
       <button class="bouton secondaire" type="button" id="se-deconnecter">Se déconnecter</button>
-      <button class="lien-discret" type="button" id="supprimer-compte">Supprimer mon compte</button>
-    </section>`;
+      <button class="lien-discret" type="button" id="supprimer-compte">Supprimer mon compte</button>`;
 }
 
 function brancherCompte() {

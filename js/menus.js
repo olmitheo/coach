@@ -740,16 +740,13 @@ function htmlMenusProfil() {
   const m = menus();
   const n = etat.profil.coachNotes || {};
   return `
-    <section>
-      <h2>Menus</h2>
-      <div class="pastilles" role="radiogroup" aria-label="Menus de la semaine">
+    <div class="pastilles" role="radiogroup" aria-label="Menus de la semaine">
         ${Object.entries(MODES_MENUS).map(([id, x]) => `<label><input type="radio" name="mode-menus" value="${id}" ${m.mode === id ? 'checked' : ''}>${x.nom}</label>`).join('')}
       </div>
       <p class="discret" id="texte-mode-menus">${MODES_MENUS[m.mode].texte}</p>
       <label class="champ"><span>Mes allergies</span><input class="saisie" data-note-coach="allergies" maxlength="300" value="${echapper(n.allergies || '')}" placeholder="Arachide, lactose…"></label>
       <label class="champ"><span>Aliments que je refuse</span><input class="saisie" data-note-coach="refus" maxlength="300" value="${echapper(n.refus || '')}" placeholder="Champignons, poisson…"></label>
-      <p class="discret" id="texte-exclusions" role="status">${texteExclusions()}</p>
-    </section>`;
+      <p class="discret" id="texte-exclusions" role="status">${texteExclusions()}</p>`;
 }
 function texteExclusions() {
   const { inconnus } = exclusionsMenus();
@@ -768,3 +765,11 @@ function brancherMenusProfil() {
     document.getElementById('texte-mode-menus').textContent = `${MODES_MENUS[x.value].texte}${x.value === 'sans' ? '' : ' Les menus changent à partir de demain.'}`;
   }));
 }
+
+// « Modifier », dans l'alerte allergie : ouvre directement la bonne ligne du Profil
+document.addEventListener('click', (e) => {
+  if (!e.target.closest('[data-vers-allergies]')) return;
+  plisOuverts.add('p-menus');
+  const feuille = document.getElementById('feuille');
+  if (feuille.open) feuille.close();
+});

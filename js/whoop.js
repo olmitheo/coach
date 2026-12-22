@@ -402,14 +402,12 @@ function htmlWhoop() {
   if (!client) return '';
   const message = messageWhoop ? `<p class="${messageWhoop.erreur ? 'erreurs' : 'discret'}" role="status">${echapper(messageWhoop.texte)}</p>` : '';
   if (!synchro.compte) {
-    return `<section><h2>Whoop</h2><p class="discret">Connecte-toi à ton compte (plus haut) pour relier ton Whoop.</p></section>`;
+    return `<p class="discret">Connecte-toi à ton compte (plus haut) pour relier ton Whoop.</p>`;
   }
   if (cacheWhoop.connecte) {
     const d = depenseWhoopValable(etat.profil);
     return `
-      <section>
-        <h2>Whoop</h2>
-        <div class="liste">
+      <div class="liste">
           <div class="ligne"><span>Connecté</span><span class="valeur">mis à jour ${texteIlYA(cacheWhoop.derniereSynchro)}</span></div>
           ${d ? `<div class="ligne"><span>Dépense mesurée</span><span class="valeur">${fmt(d.kcal)} kcal par jour</span></div>` : ''}
         </div>
@@ -418,25 +416,18 @@ function htmlWhoop() {
         <button class="bouton" type="button" id="whoop-connecter">Renouveler l’autorisation</button>` : ''}
         ${message}
         <button class="bouton secondaire" type="button" id="whoop-maj"${whoopOccupe ? ' disabled' : ''}>${whoopOccupe ? 'Mise à jour…' : 'Mettre à jour maintenant'}</button>
-        <button class="lien" type="button" id="whoop-deconnecter">Déconnecter mon Whoop</button>
-      </section>`;
+        <button class="lien" type="button" id="whoop-deconnecter">Déconnecter mon Whoop</button>`;
   }
   if (cacheWhoop.connecte === null) { // pas encore vérifié sur cet appareil
     return `
-      <section>
-        <h2>Whoop</h2>
-        <p class="discret">${whoopOccupe || !messageWhoop ? 'Vérification de ta connexion Whoop…' : 'La connexion Whoop de ton compte n’a pas pu être vérifiée.'}</p>
+      <p class="discret">${whoopOccupe || !messageWhoop ? 'Vérification de ta connexion Whoop…' : 'La connexion Whoop de ton compte n’a pas pu être vérifiée.'}</p>
         ${message}
-        ${whoopOccupe || !messageWhoop ? '' : '<button class="bouton secondaire" type="button" id="whoop-maj">Réessayer</button>'}
-      </section>`;
+        ${whoopOccupe || !messageWhoop ? '' : '<button class="bouton secondaire" type="button" id="whoop-maj">Réessayer</button>'}`;
   }
   return `
-    <section>
-      <h2>Whoop</h2>
-      <p class="discret">Relie ton Whoop : tes séances (dont le padel) se notent toutes seules, ta dépense réelle remplace la formule, et ton sommeil et ta récupération apparaissent dans Suivi. Les clés Whoop restent dans ton compte Supabase, jamais sur le téléphone.</p>
+    <p class="discret">Relie ton Whoop : tes séances (dont le padel) se notent toutes seules, ta dépense réelle remplace la formule, et ton sommeil et ta récupération apparaissent dans Suivi. Les clés Whoop restent dans ton compte Supabase, jamais sur le téléphone.</p>
       ${message}
-      <button class="bouton secondaire" type="button" id="whoop-connecter">Connecter mon Whoop</button>
-    </section>`;
+      <button class="bouton secondaire" type="button" id="whoop-connecter">Connecter mon Whoop</button>`;
 }
 function brancherWhoop() {
   const connecter = document.getElementById('whoop-connecter');

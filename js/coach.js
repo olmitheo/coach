@@ -781,11 +781,8 @@ function htmlMotCoach(cle) {
 function htmlCoachProfil() {
   const n = etat.profil.coachNotes || {};
   return `
-    <section>
-      <h2>Coach</h2>
-      <label class="champ"><span>Mes écarts prévus</span><input class="saisie" data-note-coach="ecarts" maxlength="300" value="${echapper(n.ecarts || '')}" placeholder="Un restaurant le samedi soir…"></label>
-      <p class="discret">Le coach en tient compte dans ses idées de repas, comme de tes allergies et de tes aliments refusés.</p>
-    </section>`;
+    <label class="champ"><span>Mes écarts prévus</span><input class="saisie" data-note-coach="ecarts" maxlength="300" value="${echapper(n.ecarts || '')}" placeholder="Un restaurant le samedi soir…"></label>
+      <p class="discret">Le coach en tient compte dans ses idées de repas, comme de tes allergies et de tes aliments refusés.</p>`;
 }
 function brancherCoachProfil() {
   document.querySelectorAll('[data-note-coach]').forEach((c) => c.addEventListener('change', () => {

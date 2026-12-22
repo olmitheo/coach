@@ -215,18 +215,12 @@ function htmlPauseProfil() {
   const p = etat.profil;
   if (enPause()) {
     return `
-      <section>
-        <h2>Mode pause</h2>
-        <p class="texte">En pause (${MOTIFS_PAUSE[p.pause.motif] || 'Pause'}) depuis le ${dateCourte(p.pause.debut)}${p.pause.fin ? `, jusqu’au ${dateCourte(p.pause.fin)} inclus` : ''}.</p>
-        <button class="bouton secondaire" type="button" id="reprendre-pause">Reprendre maintenant</button>
-      </section>`;
+      <p class="texte">En pause (${MOTIFS_PAUSE[p.pause.motif] || 'Pause'}) depuis le ${dateCourte(p.pause.debut)}${p.pause.fin ? `, jusqu’au ${dateCourte(p.pause.fin)} inclus` : ''}.</p>
+        <button class="bouton secondaire" type="button" id="reprendre-pause">Reprendre maintenant</button>`;
   }
   return `
-    <section>
-      <h2>Mode pause</h2>
-      <p class="discret">Vacances, maladie, examens : mets le programme en pause. Pas de séance imposée, calories au maintien, puis une semaine de reprise plus légère.${enReprise() ? ` Semaine de reprise en cours jusqu’au ${dateCourte(p.reprise.fin)}.` : ''}</p>
-      <button class="bouton secondaire" type="button" id="commencer-pause">Mettre en pause</button>
-    </section>`;
+    <p class="discret">Vacances, maladie, examens : mets le programme en pause. Pas de séance imposée, calories au maintien, puis une semaine de reprise plus légère.${enReprise() ? ` Semaine de reprise en cours jusqu’au ${dateCourte(p.reprise.fin)}.` : ''}</p>
+      <button class="bouton secondaire" type="button" id="commencer-pause">Mettre en pause</button>`;
 }
 function brancherPauseProfil() {
   const c = document.getElementById('commencer-pause');

@@ -303,11 +303,6 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .cache { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* Détail du calcul, dans le profil */
-.detail-calcul { border-top: 1px solid var(--ligne); }
-.detail-calcul summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; align-items: center; min-height: 48px; font-weight: 600; }
-.detail-calcul summary::-webkit-details-marker { display: none; }
-.detail-calcul summary::after { content: "+"; font-size: 20px; font-weight: 400; }
-.detail-calcul[open] summary::after { content: "−"; }
 .etapes-calcul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; padding-bottom: 8px; }
 .etape-calcul { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2px; font-size: 14px; font-variant-numeric: tabular-nums; }
 .etape-calcul b { font-weight: 600; }
@@ -703,3 +698,14 @@ html[data-theme="nuit"] .effort-whoop, html[data-theme="sapin"] .effort-whoop { 
 .avancee-objectif { display: flex; flex-direction: column; gap: 8px; }
 .sobre .pli-detail > .avancee-objectif { padding: 6px 0; }
 .sobre .pli-detail > .liens-perso { padding-top: 6px; }
+
+/* Profil : chaque rubrique est une ligne qui s'ouvre, avec son réglage actuel en gris */
+.sobre .profil-haut { justify-content: flex-start; align-items: center; gap: 4px; }
+.profil-haut h1 { margin-top: 0; }
+.sobre .carte.reglages { gap: 0; padding-top: 6px; padding-bottom: 6px; }
+.sobre .reglages .pli-detail > summary { margin: 0; min-height: 60px; font-size: 15px; }
+.sobre .reglages .pli-detail + .pli-detail { border-top: 1px solid var(--ligne); }
+.reglage { display: flex; flex-direction: column; gap: 12px; padding: 4px 0 16px; }
+.reglage > *, .reglage p { margin: 0; min-width: 0; }
+.reglage .lien { align-self: center; }
+#section-notifications { display: flex; flex-direction: column; gap: 12px; }
