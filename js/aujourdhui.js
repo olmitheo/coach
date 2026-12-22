@@ -2,72 +2,35 @@
 // aujourdhui.js : l'écran d'accueil, le résumé de la journée
 // ============================================================
 
+// Seulement l'essentiel du jour : calories, séance, récupération, et un rappel s'il y en a un.
+// Le détail des repas est dans Repas, le poids et les paliers dans Suivi.
 const ecranAujourdhui = {
   html() {
     const cle = cleDuJour();
     if (majParcours()) sauver(); // phases, paliers, fin de pause
-    const plan = planDuJour();
-    const mange = totalJour(cle, 'mange');
-    const restant = Math.round(plan.cible - mange.kcal);
-    const pourcent = (valeur, total) => Math.min(100, Math.round((valeur / total) * 100));
-
-    // Les trois barres : protéines, glucides, lipides
-    const macro = (nom, valeur, objectif) => `
-      <div>
-        <div class="haut"><span>${nom}</span><span>${Math.round(valeur)} / ${objectif} g</span></div>
-        <div class="barre"><div class="${valeur > objectif ? 'depasse' : ''}" style="width: ${pourcent(valeur, objectif)}%"></div></div>
-      </div>`;
-
-    // Les repas du jour, en une ligne chacun
-    const jour = journalDuJour(cle);
-    const lignesRepas = REPAS.map((r) => {
-      const liste = jour[r.id];
-      let valeur = 'Rien pour l’instant';
-      if (liste.length) valeur = `${fmt(Math.round(totalAliments(liste, 'mange').kcal))} kcal`;
-      return `<a class="ligne" href="#repas"><span>${r.nom}</span><span class="valeur">${valeur}</span></a>`;
-    }).join('');
+    const rappels = [htmlMessageFlamme(), htmlCartesParcours(), htmlAccesBilan(true), htmlProposition(), htmlRappelPesee()].join('');
 
     return `
-      <header class="entete">
-        <div><h1>Aujourd'hui</h1><div class="discret">${dateLongue(cle)}</div></div>
-        <div class="entete-droite">${htmlBadgeFlamme()}${boutonProfil()}</div>
-      </header>
-
-      ${htmlMessageFlamme()}
-      ${enPause(cle) ? '' : htmlCartePalier()}
-      ${htmlCartesParcours()}
-      ${htmlAccesBilan(true)}
-      ${htmlProposition()}
-
-      <section class="carte">
-        <div class="titre-ligne">
-          <h2 class="grand">Alimentation</h2>
-          <span>${restant >= 0
-            ? `<b style="font-weight: 600">${fmt(restant)}</b> kcal restantes`
-            : `<b style="font-weight: 600" class="ecart-plus">${fmt(-restant)}</b> kcal en trop`}</span>
-        </div>
-        <div class="barre epaisse"><div class="accent" style="width: ${pourcent(mange.kcal, plan.cible)}%"></div></div>
-        <div class="discret">${fmt(Math.round(mange.kcal))} mangées sur ${fmt(plan.cible)} kcal${plan.modeCalories === 'pause' ? ' · au maintien pendant ta pause' : plan.modeCalories === 'maintien' ? ' · au maintien entre deux phases' : ''}</div>
-        <div class="macros">
-          ${macro('Protéines', mange.p, plan.proteines)}
-          ${macro('Glucides', mange.g, plan.glucides)}
-          ${macro('Lipides', mange.l, plan.lipides)}
-        </div>
-        <a class="bouton" href="#repas">Remplir mes repas</a>
-      </section>
-
-      ${htmlSeanceAujourdhui()}
-
-      <section>
-        <h2>Repas du jour</h2>
-        <div class="liste">${lignesRepas}</div>
-      </section>
-
-      ${htmlBlocPoids()}`;
+      <div class="auj">
+        <header class="auj-haut">
+          <div>
+            <div class="discret">${dateLongue(cle)}</div>
+            <h1>Aujourd’hui</h1>
+            ${htmlPalierCourt()}
+          </div>
+          <div class="entete-droite">${htmlBadgeFlamme()}${boutonProfil()}</div>
+        </header>
+        ${htmlCarteCalories(cle)}
+        ${htmlSeanceAujourdhui()}
+        ${htmlCarteRecuperation(cle)}
+        ${rappels}
+      </div>`;
   },
   brancher() {
     brancherCartesParcours();
     brancherSeanceAujourdhui();
+    const info = document.getElementById('info-proposition');
+    if (info) info.addEventListener('click', () => informer('D’où vient ce chiffre ?', texteProposition(propositionAjustement())));
     // Proposition de nouvel objectif : rien ne change sans l'accord de l'utilisateur
     const accepter = document.getElementById('accepter-ajustement');
     if (!accepter) return;
@@ -86,63 +49,68 @@ const ecranAujourdhui = {
   }
 };
 
-// La carte « Nouvel objectif proposé », une fois par semaine au plus
-function htmlProposition() {
-  const pr = propositionAjustement();
-  if (!pr) return '';
-  const variation = Math.abs(pr.variation) < 0.05 ? 'ton poids moyen est resté stable'
-    : `ton poids moyen a ${pr.variation < 0 ? 'baissé' : 'augmenté'} de ${fmt(Math.abs(pr.variation), 1)} kg`;
+// La carte Calories : ce qui reste, en grand. Toute la carte ouvre l'onglet Repas.
+function htmlCarteCalories(cle) {
+  const plan = planDuJour();
+  const mange = totalJour(cle, 'mange');
+  const restant = Math.round(plan.cible - mange.kcal);
+  const pourcent = Math.max(0, Math.min(100, Math.round((mange.kcal / plan.cible) * 100)));
+  const macro = (nom, valeur, objectif) => `
+    <div><span class="discret">${nom}</span><span><b>${Math.round(valeur)}</b><span class="discret"> / ${objectif} g</span></span></div>`;
   return `
-    <section class="carte proposition">
-      <h2>Nouvel objectif proposé</h2>
-      <p class="texte">Sur les 14 derniers jours, tu as mangé en moyenne ${fmt(Math.round(pr.kcalMoyennes))} kcal par jour (${pr.joursNotes} jours notés) et ${variation}.</p>
-      <p class="texte">Ta dépense réelle semble être d’environ ${fmt(Math.round(pr.depense / 10) * 10)} kcal par jour.${pr.limite ? ` Pour avancer prudemment, on la change de ${fmt(CHANGEMENT_MAXIMUM)} kcal au plus cette semaine.` : ''}</p>
-      <div class="gros-chiffre">${fmt(pr.nouvelleCible)} <small>kcal par jour</small></div>
-      <div class="discret">au lieu de ${fmt(pr.ancienneCible)} kcal</div>
-      <div class="champ-ligne">
-        <button class="bouton secondaire" type="button" id="plus-tard-ajustement">Plus tard</button>
-        <button class="bouton" type="button" id="accepter-ajustement">Accepter</button>
+    <a class="carte carte-lien" href="#repas" aria-label="Calories : ouvrir les repas">
+      <div class="auj-ligne"><h2>Calories</h2>${plan.modeCalories === 'pause' || plan.modeCalories === 'maintien' ? '<span class="discret">au maintien</span>' : ''}</div>
+      <div class="auj-chiffre">${fmt(Math.abs(restant))} <small>${restant >= 0 ? 'kcal restantes' : 'kcal en trop'}</small></div>
+      <div class="barre epaisse" role="img" aria-label="${pourcent} % de l’objectif du jour"><div class="accent" style="width: ${pourcent}%"></div></div>
+      <div class="auj-macros">
+        ${macro('Protéines', mange.p, plan.proteines)}
+        ${macro('Glucides', mange.g, plan.glucides)}
+        ${macro('Lipides', mange.l, plan.lipides)}
       </div>
+    </a>`;
+}
+
+// La carte Récupération : le score Whoop du matin et le sommeil (rien si Whoop n'est pas relié)
+function htmlCarteRecuperation(cle) {
+  if (!cacheWhoop.connecte) return '';
+  const r = recuperationDu(cle);
+  const s = sommeilDu(cle);
+  // Récupération basse : la version légère de la séance se choisit dans l'onglet Sport
+  const plan = reglagesSport() ? planDeLaSemaine(lundiDe(cle)) : null;
+  const legere = plan && htmlRecuperationBasse(plan, cle).includes('data-recup="legere"');
+  return `
+    <section class="carte auj-recup">
+      <a class="carte-lien" href="#suivi" aria-label="Récupération : ouvrir le suivi">
+        <h2>Récupération</h2>
+        ${r || s ? `<div class="auj-deux">
+          <div><b>${r ? `${fmt(r.score)} %` : '–'}</b><span class="discret">score du matin</span></div>
+          <div><b>${s ? texteMinutes(s.minutes) : '–'}</b><span class="discret">de sommeil</span></div>
+        </div>` : '<div class="discret">Pas encore de données ce matin</div>'}
+      </a>
+      ${legere ? '<button class="lien-discret" type="button" data-voir-seance>Récupération basse : voir la version légère</button>' : ''}
     </section>`;
 }
 
-// Bloc « Poids » : moyenne 7 jours et chemin vers le poids visé
-function htmlBlocPoids() {
-  const p = etat.profil;
-  const actuel = poidsActuel().kg;
-  const moyenne = poidsMoyen7j();
-  const difference = actuel - p.poids;
-  const plan = planDuJour();
-  const avecPoids = objectifAvecPoids(p);
+// Aucune pesée depuis 7 jours : un petit rappel
+function htmlRappelPesee() {
+  if (poidsMoyen7j() !== null) return '';
+  return '<a class="carte carte-lien auj-ligne" href="#suivi"><span>Aucune pesée cette semaine</span><span class="lien-discret">Me peser</span></a>';
+}
 
-  let phrase;
-  if (difference < -0.05) phrase = `−${fmt(-difference, 1)} kg depuis le départ`;
-  else if (difference > 0.05) phrase = `+${fmt(difference, 1)} kg depuis le départ`;
-  else phrase = 'Point de départ';
-  // Pour une perte, une hausse du poids n'est qu'une variation : seule la tendance compte
-  if (avecPoids && p.poidsVise < p.poids && difference > 0.05) phrase += ', seule la tendance compte';
-  if (plan.semaines) phrase += `, environ ${plan.semaines} semaines restantes`;
-
-  let barre = '';
-  let titre = `${fmt(actuel, 1)} kg`;
-  if (avecPoids) {
-    const total = p.poidsVise - p.poids;
-    const progression = total ? Math.max(0, Math.min(100, Math.round(((actuel - p.poids) / total) * 100))) : 0;
-    titre += `, objectif ${fmt(p.poidsVise, 1)} kg`;
-    barre = `<div class="barre" role="img" aria-label="${progression} % du chemin vers le poids visé">
-        <div class="accent" style="width: ${progression}%"></div>
-      </div>`;
-  }
-
+// La carte « Nouvel objectif proposé », une fois par semaine au plus
+function texteProposition(pr) {
+  const variation = Math.abs(pr.variation) < 0.05 ? 'ton poids moyen est resté stable'
+    : `ton poids moyen a ${pr.variation < 0 ? 'baissé' : 'augmenté'} de ${fmt(Math.abs(pr.variation), 1)} kg`;
+  return `Sur les 14 derniers jours, tu as mangé en moyenne ${fmt(Math.round(pr.kcalMoyennes))} kcal par jour (${pr.joursNotes} jours notés) et ${variation}.\n\nTa dépense réelle semble être d’environ ${fmt(Math.round(pr.depense / 10) * 10)} kcal par jour.${pr.limite ? ` Pour avancer prudemment, on la change de ${fmt(CHANGEMENT_MAXIMUM)} kcal au plus cette semaine.` : ''}`;
+}
+function htmlProposition() {
+  const pr = propositionAjustement();
+  if (!pr) return '';
   return `
-    <section style="border-top: 1px solid var(--ligne); padding-top: 14px">
-      <div class="titre-ligne">
-        <h2>Poids</h2>
-        <span>${titre}</span>
-      </div>
-      ${barre}
-      <div class="discret">${phrase}</div>
-      ${moyenne === null ? '<div class="discret">Aucune pesée cette semaine : pense à te peser.</div>' : ''}
-      <a class="bouton secondaire" href="#suivi">Ajouter une pesée</a>
+    <section class="carte">
+      <div class="auj-ligne"><h2>Nouvel objectif proposé</h2><button class="info" type="button" id="info-proposition" aria-label="Explication">i</button></div>
+      <div><b>${fmt(pr.nouvelleCible)} kcal par jour</b> <span class="discret">au lieu de ${fmt(pr.ancienneCible)}</span></div>
+      <button class="bouton" type="button" id="accepter-ajustement">Accepter</button>
+      <button class="lien-discret" type="button" id="plus-tard-ajustement">Plus tard</button>
     </section>`;
 }

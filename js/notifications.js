@@ -188,7 +188,7 @@ function rappelsAPrevoir() {
       if (s && s.type !== 'repos' && !s.pause) ajouter('seance', d, 'Séance du jour', `Ta séance de ce soir : ${s.titre}.`, '#sport');
     }
     if (reg.pesee.on && joursPesee.includes(JOURS[jourSemaine(d)].id) && !(etat.pesees || []).some((p) => p.date === d)) {
-      ajouter('pesee', d, 'Pesée', 'Pense à te peser.', '#aujourdhui');
+      ajouter('pesee', d, 'Pesée', 'Pense à te peser.', '#suivi');
     }
     if (reg.bilan.on && jourSemaine(d) === 6 && etat.bilanVu !== d) ajouter('bilan', d, 'Bilan', 'Ton bilan de la semaine est prêt.', '#bilan');
   }

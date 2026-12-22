@@ -33,6 +33,7 @@ const ecranSuivi = {
       <div id="ecran-suivi" style="display: contents">
         <header class="entete"><h1>Suivi</h1>${boutonProfil()}</header>
 
+        ${enPause() ? '' : htmlCartePalier()}
         ${htmlCompteARebours()}
         ${htmlAccesBilan(false)}
 

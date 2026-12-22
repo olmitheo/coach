@@ -308,7 +308,13 @@ function htmlCartesParcours() {
   return cartes.join('');
 }
 
-// La carte « Palier 2 sur 5 · Phase 1 », en haut d'Aujourd'hui
+// « Palier 2 sur 5 · Phase 1 », sous le titre d'Aujourd'hui (le détail est dans Suivi)
+function htmlPalierCourt() {
+  if (!parcoursActif() || enPause() || etat.profil.parcours.atteint) return '';
+  const pc = etat.profil.parcours;
+  return `<a class="auj-palier" href="#suivi">Palier ${Math.min(pc.palierAtteint + 1, pc.paliers.length)} sur ${pc.paliers.length} · ${enMaintienPrevu() ? 'Maintien' : `Phase ${pc.phase.numero}`}</a>`;
+}
+// La carte détaillée du palier, dans Suivi
 function htmlCartePalier() {
   if (!parcoursActif()) return '';
   const pc = etat.profil.parcours;
@@ -383,24 +389,48 @@ function htmlSeanceAujourdhui() {
   const plan = planDeLaSemaine(lundiDe(auj));
   const s = plan && plan.jours[auj];
   if (!s) return '';
+  appliquerChoixRecup(plan, auj); // la version légère, si tu l'as choisie
+  const prevu = plan.jours[auj];
   const reels = seancesDuJour(auj);
-  let etatSeance = '';
-  if (reels.some((r) => r.statut === 'pas-faite') && !reels.some(seanceRealisee)) etatSeance = '<p class="discret">Marquée « pas faite » : le reste de la semaine a été réorganisé.</p>';
-  else if (reels.some(seanceRealisee)) etatSeance = '<p class="discret">Séance notée. Bravo !</p>';
-  const repos = s.type === 'repos';
+  const dejaNote = reels.some((r) => r.statut !== 'ajoutee');
+  if (prevu.type === 'repos') {
+    return `
+      <section class="carte">
+        <h2>Séance du jour</h2>
+        <div class="auj-titre">${prevu.pause ? 'Pause' : 'Repos'}</div>
+        ${reels.length ? '<div class="discret">Séance en plus notée</div>' : ''}
+      </section>`;
+  }
+  const faite = reels.some((r) => r.statut !== 'ajoutee' && seanceRealisee(r));
+  const enCours = prevu.type === 'muscu' && brouillonSeance(prevu);
   return `
-    <section class="carte seance-aujourdhui">
-      <div class="titre-ligne">
-        <h2 class="grand">${s.pause ? 'Pause' : repos ? 'Repos' : 'Séance du jour'}</h2>
-        ${s.duree && !repos ? `<span class="discret">${s.duree} min</span>` : ''}
-      </div>
-      ${repos ? `<p class="texte">${echapper(s.description || 'Journée sans séance.')}</p>` : `<p class="texte"><b>${echapper(s.titre)}</b></p>`}
-      ${etatSeance}
-      ${repos ? '' : '<a class="bouton secondaire" href="#sport">Voir la séance</a>'}
-      ${!repos && !reels.length ? '<button class="lien" type="button" id="seance-pas-faite">Je n’ai pas fait ma séance</button>' : ''}
+    <section class="carte">
+      <a class="carte-lien" href="#sport" data-voir-seance>
+        <h2>Séance du jour</h2>
+        <div class="auj-titre">${echapper(prevu.titre)}</div>
+        <div class="discret">${dejaNote ? (faite ? 'Séance notée' : 'Pas faite, semaine réorganisée') : [prevu.duree ? `${prevu.duree} min` : '', { intense: 'Intense', modere: 'Modérée', leger: 'Légère' }[prevu.intensite] || ''].filter(Boolean).join(' · ')}</div>
+      </a>
+      ${dejaNote ? '' : `
+      <button class="bouton" type="button" id="commencer-aujourdhui">${enCours ? 'Reprendre' : 'Commencer'}</button>
+      <button class="lien-discret" type="button" id="seance-pas-faite">Je n’ai pas fait ma séance</button>`}
     </section>`;
 }
+// Ouvre l'onglet Sport sur le jour d'aujourd'hui
+function voirSeanceDuJour() {
+  decalageSport = 0;
+  jourSportChoisi = cleDuJour();
+  location.hash = '#sport';
+}
 function brancherSeanceAujourdhui() {
+  document.querySelectorAll('[data-voir-seance]').forEach((x) => x.addEventListener('click', (e) => { e.preventDefault(); voirSeanceDuJour(); }));
+  const c = document.getElementById('commencer-aujourdhui');
+  // Muscu et circuit : la séance s'ouvre tout de suite ; course, padel… : le détail est dans Sport
+  if (c) c.addEventListener('click', () => {
+    const auj = cleDuJour();
+    const s = planDeLaSemaine(lundiDe(auj)).jours[auj];
+    if (s.type === 'muscu') ouvrirSeanceEnCours(auj, s);
+    else voirSeanceDuJour();
+  });
   const b = document.getElementById('seance-pas-faite');
   if (!b) return;
   b.addEventListener('click', async () => {
