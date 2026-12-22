@@ -86,11 +86,12 @@ function exclusionsMenus() {
   const noms = new Map(ingredients.map((id) => { const a = trouverAliment(id); return [id, motsDuNom(`${a.nom} ${a.nomCiqual}`)]; }));
   const ids = new Set();
   const inconnus = [];
+  const allergiesInconnues = [];
   const decouper = (texte, allergie) => String(texte || '').split(/[,;.\n/]| et | ou /i).map((morceau) => ({ morceau, allergie }));
   decouper(n.refus, false).concat(decouper(n.allergies, true)).forEach(({ morceau, allergie }) => {
     const mots = motsDuNom(morceau).filter((m) => !MOTS_IGNORES.includes(m));
     if (!morceau.trim() || (mots.length && mots.every((m) => RIEN.includes(m)))) return;
-    if (!mots.length) { inconnus.push(morceau.trim()); return; } // « fruits » : trop vague
+    if (!mots.length) { inconnus.push(morceau.trim()); if (allergie) allergiesInconnues.push(morceau.trim()); return; } // « fruits » : trop vague
     let compris = false;
     // « fromage blanc », « lait de coco » : un aliment précis, pas toute la famille (sauf allergie : on retire large)
     const precis = !allergie && mots.length > 1 && ingredients.some((id) => { const l = motsDuNom(trouverAliment(id).nom); return mots.every((m) => l.includes(m)); });
@@ -108,10 +109,16 @@ function exclusionsMenus() {
       if (mots.every((m) => liste.includes(m))) { ids.add(id); compris = true; }
     });
     if (!compris) compris = tousLesAliments().some((a) => { const l = motsDuNom(`${a.nom} ${a.nomCiqual || ''}`); return mots.every((m) => l.includes(m)); });
-    if (!compris) inconnus.push(morceau.trim());
+    if (!compris) { inconnus.push(morceau.trim()); if (allergie) allergiesInconnues.push(morceau.trim()); }
   });
-  cacheExclusions = { cle, valeur: { ids, inconnus } };
+  cacheExclusions = { cle, valeur: { ids, inconnus, allergiesInconnues } };
   return cacheExclusions.valeur;
+}
+// À montrer partout où l'on choisit un plat : cette allergie n'est pas prise en compte
+function htmlAlerteAllergies() {
+  const { allergiesInconnues: a } = exclusionsMenus();
+  if (!a.length) return '';
+  return `<p class="alerte">Allergie${a.length > 1 ? 's' : ''} non reconnue${a.length > 1 ? 's' : ''} : ${echapper(a.join(', '))}. Les menus n’en tiennent pas compte : vérifie chaque ingrédient avant de manger. <a href="#profil" data-vers-allergies>Modifier</a></p>`;
 }
 function recettePermise(r) {
   const { ids } = exclusionsMenus();
@@ -130,11 +137,11 @@ function quantitesRecette(r, kcal, sans = []) {
   const { ajust } = menus();
   const parts = r.ingredients.filter(([a]) => !sans.includes(a)).map(([a, g]) => ({ a, g: g * ((ajust[a] && ajust[a].f) || 1) }));
   if (!parts.length) return [];
-  // Repas trop pauvre en protéines pour l'objectif du jour : un peu plus de viande, poisson, skyr… (35 % au plus)
+  // Repas trop pauvre en protéines pour l'objectif du jour : un peu plus de viande, poisson, skyr… (65 % au plus)
   const plan = planDuJour();
   const maigres = parts.filter((l) => l.a !== OEUF && !ajust[l.a] && trouverAliment(l.a).p * 4 > trouverAliment(l.a).kcal * 0.5 && !PETITS_INGREDIENTS.includes(l.a));
   const proteines = () => parts.reduce((t, l) => t + trouverAliment(l.a).p * l.g / 100, 0) / kcalLignes(parts);
-  for (let i = 0; i < 3 && maigres.length && proteines() < plan.proteines / plan.cible; i += 1) maigres.forEach((l) => { l.g *= 1.105; });
+  for (let i = 0; i < 5 && maigres.length && proteines() < plan.proteines / plan.cible; i += 1) maigres.forEach((l) => { l.g *= 1.105; });
   const f = Math.max(0.55, Math.min(2.2, kcal / kcalLignes(parts)));
   const lignes = parts.map((l) => {
     const oeuf = l.a === OEUF ? poidsOeuf() : 0; // des œufs entiers
@@ -379,6 +386,7 @@ function htmlAccesMenus(cle) {
       ${menusActifs() ? '<button type="button" data-action="semaine-menus">Ma semaine</button><button type="button" data-action="courses">Courses</button>' : ''}
       <button type="button" data-action="placard">Avec ce que j’ai</button>
     </nav>
+    ${htmlAlerteAllergies()}
     ${veille ? `<p class="discret">À préparer ce soir pour demain matin : ${RECETTE_PAR_ID.get(demain.r).nom}.</p>` : ''}`;
 }
 
@@ -437,6 +445,7 @@ function texteTotalRecette(r, lignes) {
 }
 function ouvrirRecette(r, lignes, retour, choisir) {
   const form = panneauMenus(r.nom, `
+    ${htmlAlerteAllergies()}
     <p class="discret">${texteTotalRecette(r, lignes)}</p>
     <h3 class="rubrique">Ingrédients, pesés crus</h3>
     ${htmlIngredients(lignes)}
@@ -490,7 +499,7 @@ function ouvrirChangerPlat(cle, repasId, genre = 'vite') {
 
 function ouvrirSemaineMenus() {
   const jours = Object.values(menus().semaines).flatMap((s) => Object.keys(s)).filter((d) => d >= cleDuJour()).sort();
-  const form = panneauMenus('Ma semaine', jours.map((d) => {
+  const form = panneauMenus('Ma semaine', htmlAlerteAllergies() + jours.map((d) => {
     const plats = REPAS.map((r) => [r, repasPrevu(d, r.id)]).filter((x) => x[1]);
     const kcal = plats.reduce((t, [, m]) => t + kcalLignes(m.lignes), 0);
     return `
@@ -519,6 +528,8 @@ function listeCourses(lundi) {
   return Object.entries(total).filter(([, g]) => g > 0).map(([a, g]) => ({ a, g, nom: trouverAliment(a).nom }))
     .sort((x, y) => x.nom.localeCompare(y.nom, 'fr'));
 }
+// Déjà pris ? Un petit écart (10 %, ou 10 g) ne remet pas l'article « à prendre »
+function articlePris(pris, voulu) { return !!pris && pris >= Math.min(voulu * 0.9, voulu - 10); }
 function ouvrirCourses(lundi = lundiDe(cleDuJour())) {
   if (majMenus()) sauver();
   const m = menus();
@@ -527,7 +538,7 @@ function ouvrirCourses(lundi = lundiDe(cleDuJour())) {
   if (m.coursesVues !== lundi) { m.coursesVues = lundi; sauver(); }
   const semaines = Object.keys(m.semaines).filter((l) => l >= lundiDe(cleDuJour())).sort();
   const compte = () => {
-    const reste = liste.filter((x) => !(coches[x.a] >= x.g)).length;
+    const reste = liste.filter((x) => !articlePris(coches[x.a], x.g)).length;
     return reste ? `${reste} article${reste > 1 ? 's' : ''} à prendre` : liste.length ? 'Tout est pris' : 'Rien à acheter';
   };
   const form = panneauMenus('Liste de courses', `
@@ -535,7 +546,7 @@ function ouvrirCourses(lundi = lundiDe(cleDuJour())) {
     <p class="discret">Repas prévus du ${dateCourte(Object.keys(m.semaines[lundi] || {}).sort()[0] || lundi)} au ${dateCourte(ajouterJours(lundi, 6))}, pour une personne. <span data-compte>${compte()}</span>.</p>
     <div class="courses">${liste.map((x) => {
       const pris = coches[x.a] || 0;
-      return `<label class="case"><input type="checkbox" value="${x.a}" ${pris >= x.g ? 'checked' : ''}><span class="nom">${echapper(x.nom)}${pris && pris < x.g ? `<span class="discret" style="display: block">déjà pris : ${texteCourses(x.a, pris)}</span>` : ''}</span><span class="valeur">${texteCourses(x.a, x.g)}</span></label>`;
+      return `<label class="case"><input type="checkbox" value="${x.a}" ${articlePris(pris, x.g) ? 'checked' : ''}><span class="nom">${echapper(x.nom)}${pris && !articlePris(pris, x.g) ? `<span class="discret" style="display: block">déjà pris : ${texteCourses(x.a, pris)}</span>` : ''}</span><span class="valeur">${texteCourses(x.a, x.g)}</span></label>`;
     }).join('')}</div>`);
   form.addEventListener('change', (e) => {
     if (e.target.name === 'semaine') return ouvrirCourses(e.target.value);

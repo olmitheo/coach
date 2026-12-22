@@ -84,12 +84,12 @@ const VARIANTE_PLUS_DURE = {
 let memoAdaptation = { cle: null, valeur: null };
 function adaptation() {
   const seances = (etat.seances || []).filter(seanceRealisee);
-  const cle = seances.map((s) => `${s.id}${s.ressenti || ''}${s.douleur ? 'd' : ''}${s.repsTenues === false ? 'n' : ''}${s.series ? JSON.stringify(s.series).length : ''}`).join('|');
+  const ref = referenceSportBrute();
+  const cle = seances.map((s) => `${s.id}${s.ressenti || ''}${s.douleur ? 'd' : ''}${s.repsTenues === false ? 'n' : ''}${s.series ? JSON.stringify(s.series).length : ''}`).join('|') + JSON.stringify(ref || null); // les références comptent aussi
   if (memoAdaptation.cle === cle) return memoAdaptation.valeur;
 
   const res = { charges: {}, poids: {}, course: { facile: 0, fractionne: 0 } };
   const suites = { facile: [], fractionne: [] }; // les ressentis depuis le dernier ajustement d'allure
-  const ref = referenceSportBrute();
   seances.slice().sort((a, b) => a.date.localeCompare(b.date)).forEach((s) => {
     const prevu = prevuDe(s);
     const ok = s.ressenti === 'facile' || s.ressenti === 'correct';
@@ -276,6 +276,12 @@ function enregistrerSeance(donnees) {
 function conseilDouleur(seance) {
   const z = ZONES_DOULEUR[seance.douleur.zone];
   return informer(`Douleur ${z && z.texte ? `${z.texte} ` : ''}notée`, `Les charges n’augmenteront pas, et les exercices qui sollicitent cette zone sont retirés pendant ${JOURS_DOULEUR} jours.\n\nNe t’entraîne pas sur une douleur. Si elle dure plus de quelques jours, consulte un médecin ou un kiné.`);
+}
+
+// « 3 séries cochées », « 1 tour coché »
+function texteCochees(nb, tours) {
+  const s = nb > 1 ? 's' : '';
+  return tours ? `${nb} tour${s} coché${s}` : `${nb} série${s} cochée${s}`;
 }
 
 // ----- Les champs de fin de séance : ressenti et douleur (facultatifs) -----
@@ -504,7 +510,7 @@ function ouvrirSeanceEnCours(date, prevu) {
     });
     const nb = Object.values(series).flat().filter((x) => x.fait).length;
     const form = ouvrirPanneau('Fin de la séance',
-      `<p class="discret">${nb ? `${nb} ${circuit ? 'tour' : 'série'}${nb > 1 ? 's' : ''} cochée${nb > 1 ? 's' : ''}.` : 'Aucune série cochée : la séance sera notée comme faite.'}</p>
+      `<p class="discret">${nb ? `${texteCochees(nb, circuit)}.` : `${circuit ? 'Aucun tour coché' : 'Aucune série cochée'} : la séance sera notée comme faite.`}</p>
        ${htmlFinSeance()}
        <div class="erreurs" role="alert"></div>
        <button class="bouton" type="submit">Enregistrer la séance</button>`);

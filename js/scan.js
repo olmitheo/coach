@@ -54,9 +54,28 @@ function lireCodeBarres(texte) {
 }
 
 // Un produit déjà gardé dans les aliments perso : le même code le retrouve directement
+// Un aliment créé à la main ou recopié : ce qui est impossible est refusé. Répond le problème, ou null.
+function erreurAliment(v) {
+  if (!v.nom || v.kcal === null) return 'Indique au moins le nom et les calories.';
+  if (v.kcal < 0 || v.kcal > 900) return 'Les calories pour 100 g doivent être entre 0 et 900.';
+  const macros = ['p', 'g', 'l'].map((k) => v[k] || 0);
+  if (macros.some((x) => x < 0 || x > 100)) return 'Protéines, glucides et lipides : entre 0 et 100 g.';
+  if (macros.reduce((t, x) => t + x, 0) > 101) return 'Protéines, glucides et lipides dépassent 100 g pour 100 g : vérifie l’étiquette.';
+  return null;
+}
+// Supprime un de mes aliments. S'il est dans un repas ou un plat, il reste caché pour que les anciens totaux restent justes.
+function supprimerAliment(aliment) {
+  const id = aliment.id;
+  const utilise = Object.values(etat.journal).some((j) => REPAS.some((r) => (j[r.id] || []).some((l) => l.alimentId === id)))
+    || etat.plats.some((p) => p.lignes.some((l) => l.alimentId === id));
+  if (utilise) aliment.supprime = true;
+  else etat.aliments = etat.aliments.filter((a) => a.id !== id);
+  etat.favoris = etat.favoris.filter((x) => x !== id);
+  etat.recents = etat.recents.filter((r) => r.alimentId !== id);
+}
 function alimentParCode(code) {
   const sans0 = (c) => c.replace(/^0+/, ''); // un UPC-A lu comme EAN-13 a un 0 de plus devant
-  return etat.aliments.find((a) => a.code && sans0(a.code) === sans0(code)) || null;
+  return mesAliments().find((a) => a.code && sans0(a.code) === sans0(code)) || null;
 }
 
 // La fiche d'Open Food Facts, ramenée à ce dont l'appli a besoin.

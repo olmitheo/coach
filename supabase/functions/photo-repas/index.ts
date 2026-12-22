@@ -11,6 +11,7 @@ import { createClient } from 'npm:@supabase/supabase-js@2';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.24.0';
 
 const LIMITE_JOUR = 15;
+const LIMITE_GLOBALE = 40; // photos par jour pour tous les comptes réunis : protège le crédit Anthropic
 const TAILLE_MAX = 3_000_000; // caractères (une photo réduite en fait environ 300 000)
 
 const CORS = {
@@ -95,6 +96,15 @@ Deno.serve(async (req) => {
     return repondre({ erreur: 'indisponible', raison: 'base_pas_prete' }, 503);
   }
   if (typeof total !== 'number') return repondre({ erreur: 'limite', limite: LIMITE_JOUR }, 429);
+  const { data: tous, error: erreurTotal } = await db.from('photos_compteur').select('nombre').eq('jour', jour);
+  if (erreurTotal) {
+    console.error('photo-repas : total du jour', erreurTotal.code);
+    return repondre({ erreur: 'indisponible', raison: 'base_pas_prete' }, 503);
+  }
+  if ((tous || []).reduce((t, x) => t + x.nombre, 0) > LIMITE_GLOBALE) {
+    await db.rpc('photo_rendre', { p_user: user.id, p_jour: jour }); // rien n'a été analysé
+    return repondre({ erreur: 'limite', raison: 'globale' }, 429);
+  }
 
   try {
     // logLevel « off » : la bibliothèque n'écrit rien dans les logs

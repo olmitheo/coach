@@ -94,6 +94,7 @@ async function synchroniserWhoop(forcer = false) {
       // Pas de Whoop dans ce compte (ou déconnecté depuis un autre appareil, qui a déjà retiré les séances)
       cacheWhoop = { connecte: false, lignes: [], essai: cacheWhoop.essai };
       ecrireCacheWhoop();
+      whoopOccupe = false;
       rafraichirApresWhoop();
       return;
     }
@@ -104,10 +105,13 @@ async function synchroniserWhoop(forcer = false) {
     cacheWhoop = { connecte: true, reconnecter: !!r.reconnecter, derniereSynchro: r.derniereSynchro, essai: cacheWhoop.essai, lignes: data || [] };
     ecrireCacheWhoop();
     if (appliquerWhoop()) sauver();
+    whoopOccupe = false; // avant de redessiner : sinon le bouton reste sur « Mise à jour… »
+    messageWhoop = null; // tout va bien : l'ancienne erreur disparaît
     rafraichirApresWhoop();
     if (!r.reconnecter) importerHistoriqueWhoop(); // une seule fois : les 6 mois d'avant (pour « Ce qu'on remarque »)
   } catch (e) {
     messageWhoop = { texte: e.base ? `La base n’est pas prête : lance le script whoop.sql dans Supabase${e.code ? ` (code ${e.code})` : ''}.` : e.message, erreur: true };
+    whoopOccupe = false;
     rafraichirApresWhoop();
   } finally {
     whoopOccupe = false;
@@ -302,12 +306,14 @@ function appliquerWhoop() {
   const debut = ajouterJours(auj, -JOURS_DEPENSE_WHOOP);
   const jours = whoopDe('cycle').filter((l) => l.jour >= debut && l.jour < auj && l.donnees.fin && l.donnees.etat === 'SCORED' && l.donnees.kcal > 800);
   if (etat.profil && jours.length >= JOURS_DEPENSE_MINIMUM) {
+    const derniere = jours.reduce((m, l) => (l.jour > m ? l.jour : m), '');
     const kcal = Math.round(jours.reduce((t, l) => t + l.donnees.kcal, 0) / jours.length / 10) * 10;
     const avant = etat.profil.depenseWhoop;
     if (!avant || Math.abs(avant.kcal - kcal) >= 30 || avant.jours !== jours.length) {
-      etat.profil.depenseWhoop = { kcal, jours: jours.length, depuis: avant ? avant.depuis : auj, maj: auj };
+      // (petit écart ignoré : l'objectif ne bouge pas pour 10 kcal)
+      etat.profil.depenseWhoop = { kcal, jours: jours.length, depuis: avant ? avant.depuis : auj, maj: auj, derniere };
       change = true;
-    }
+    } else if (avant.derniere !== derniere) { avant.derniere = derniere; change = true; } // la mesure est toujours fraîche
   }
   return change;
 }
@@ -399,7 +405,7 @@ function htmlWhoop() {
     return `<section><h2>Whoop</h2><p class="discret">Connecte-toi à ton compte (plus haut) pour relier ton Whoop.</p></section>`;
   }
   if (cacheWhoop.connecte) {
-    const d = etat.profil && etat.profil.depenseWhoop;
+    const d = depenseWhoopValable(etat.profil);
     return `
       <section>
         <h2>Whoop</h2>

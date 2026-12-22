@@ -84,10 +84,21 @@ async function chiffrer(message: Uint8Array, p256dh: string, auth: string): Prom
 export type Abonnement = { endpoint: string; p256dh: string; auth: string };
 
 // Envoie le message ; renvoie le code HTTP (201 = reçu ; 404 ou 410 = abonnement à oublier)
+// Les seuls services de notifications acceptés : Apple, Google et Mozilla.
+// L'adresse vient du téléphone : sans cette liste, un compte pourrait nous faire appeler n'importe quel site.
+export function adressePermise(adresse: string): boolean {
+  let u: URL;
+  try { u = new URL(adresse); } catch (_e) { return false; }
+  if (u.protocol !== 'https:' || u.port || u.username || u.password) return false;
+  return u.hostname === 'fcm.googleapis.com' || u.hostname.endsWith('.push.apple.com') || u.hostname.endsWith('.push.services.mozilla.com');
+}
+
 export async function envoyerPush(ab: Abonnement, contenu: unknown, ttlSecondes = 3600): Promise<number> {
+  if (!adressePermise(ab.endpoint)) throw new Error('adresse refusée');
   const corps = await chiffrer(enc.encode(JSON.stringify(contenu)), ab.p256dh, ab.auth);
   const r = await fetch(ab.endpoint, {
     method: 'POST',
+    redirect: 'manual',
     headers: {
       Authorization: `vapid t=${await jetonVapid(ab.endpoint)}, k=${clePubliqueVapid()}`,
       'Content-Encoding': 'aes128gcm',

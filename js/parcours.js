@@ -42,11 +42,12 @@ function enReprise(date = cleDuJour(), p = etat.profil) {
   const r = p && p.reprise;
   return !!r && date >= r.debut && date <= r.fin;
 }
-// Les calories : 'pause' et 'maintien' = manger à sa dépense (pas de déficit ni de surplus)
+// Les calories : 'pause', 'maintien' et 'atteint' (objectif de poids atteint) = manger à sa dépense
 function modeCalories(p, date = cleDuJour()) {
   if (!p) return 'normal';
   if (enPause(date, p)) return 'pause';
   if (enMaintienPrevu(date, p)) return 'maintien';
+  if (parcoursActif(p) && p.parcours.atteint) return 'atteint';
   return 'normal';
 }
 function parcoursActif(p = etat.profil) {
@@ -234,6 +235,27 @@ function brancherPauseProfil() {
   if (r) r.addEventListener('click', () => { reprendreMaintenant(); afficher(); });
 }
 
+// L'objectif de poids atteint, dont la suite n'est pas encore choisie : { date, poids }, ou null
+function objectifAtteintEnCours(p = etat.profil) {
+  if (parcoursActif(p) && p.parcours.atteint) return p.parcours.atteint;
+  const { kg } = poidsActuel();
+  return poidsViseAtteint(p, kg) ? { date: cleDuJour(), poids: Math.round(kg * 10) / 10 } : null;
+}
+function htmlObjectifAtteint(p, atteint) {
+  return `
+    <section class="carte parcours bravo">
+      <h2>Objectif atteint !</h2>
+      <p class="texte">Ton poids est passé à ${fmt(atteint.poids, 1)} kg : tu as atteint ton objectif de ${fmt(p.poidsVise, 1)} kg. Bravo, c’est le résultat de semaines de régularité.</p>
+      <p class="texte">En attendant ton choix, tes calories sont au maintien : tu manges à ta dépense. Et maintenant ?</p>
+      <div class="choix-suite">
+        <button class="bouton" type="button" data-parcours="suite-maintien">Rester à ce poids</button>
+        ${p.objectif === 'masse' ? '' : '<button class="bouton secondaire" type="button" data-parcours="suite-muscle">Prendre du muscle</button>'}
+        <button class="bouton secondaire" type="button" data-parcours="suite-nouveau">Choisir un nouvel objectif</button>
+        <button class="bouton secondaire" type="button" data-parcours="suite-pause">Faire une pause</button>
+      </div>
+    </section>`;
+}
+
 // ============================================================
 // L'écran Aujourd'hui : les cartes du parcours
 // ============================================================
@@ -254,25 +276,13 @@ function htmlCartesParcours() {
   if (enReprise(auj)) {
     cartes.push(`<div class="titre-info discret"><span>Semaine de reprise jusqu’au ${dateCourte(p.reprise.fin)}</span>${boutonInfo('Semaine de reprise', 'Une séance de moins cette semaine, et des séances de muscu plus courtes.')}</div>`);
   }
+  // Objectif atteint : félicitations et la suite (aussi pour une prise de masse, qui n'a pas de paliers)
+  // La question revient après une pause : elle reste là tant que la suite n'est pas choisie.
+  const atteint = objectifAtteintEnCours();
+  if (atteint) return cartes.join('') + htmlObjectifAtteint(p, atteint);
   if (!parcoursActif(p)) return cartes.join('');
   const pc = p.parcours;
 
-  // Objectif atteint : félicitations et la suite
-  if (pc.atteint && !pc.atteint.choix) {
-    cartes.push(`
-      <section class="carte parcours bravo">
-        <h2>Objectif atteint !</h2>
-        <p class="texte">Ton poids moyen sur 7 jours est à ${fmt(pc.atteint.poids, 1)} kg : tu as atteint ton objectif de ${fmt(p.poidsVise, 1)} kg. Bravo, c’est le résultat de semaines de régularité.</p>
-        <p class="texte">Et maintenant ?</p>
-        <div class="choix-suite">
-          <button class="bouton" type="button" data-parcours="suite-maintien">Rester à ce poids</button>
-          <button class="bouton secondaire" type="button" data-parcours="suite-muscle">Prendre du muscle</button>
-          <button class="bouton secondaire" type="button" data-parcours="suite-nouveau">Choisir un nouvel objectif</button>
-          <button class="bouton secondaire" type="button" data-parcours="suite-pause">Faire une pause</button>
-        </div>
-      </section>`);
-    return cartes.join('');
-  }
   // Un palier atteint
   if (pc.felicitation) {
     cartes.push(`
@@ -367,8 +377,9 @@ function brancherCartesParcours() {
     } else if (action === 'continuer') {
       nouvellePhase(cleDuJour());
     } else if (action === 'suite-maintien') {
-      pc.atteint.choix = 'maintien';
-      p.objectifAtteint = { date: pc.atteint.date, poids: pc.atteint.poids, ancien: p.poidsVise };
+      const atteint = objectifAtteintEnCours();
+      if (pc && pc.atteint) pc.atteint.choix = 'maintien';
+      if (atteint) p.objectifAtteint = { ...atteint, ancien: p.poidsVise };
       p.objectif = 'maintien';
       reorganiserTout();
     } else if (action === 'suite-muscle' || action === 'suite-nouveau') {
@@ -383,9 +394,7 @@ function brancherCartesParcours() {
       location.hash = '#profil';
       return;
     } else if (action === 'suite-pause') {
-      pc.atteint.choix = 'pause';
-      sauver();
-      ouvrirPause();
+      ouvrirPause(); // après la pause, la question « Et maintenant ? » reviendra
       return;
     }
     sauver();

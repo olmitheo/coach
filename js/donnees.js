@@ -113,8 +113,10 @@ const ANCIENS_VERS_CIQUAL = {
 };
 
 // Ceux que l'on peut chercher : ceux créés par l'utilisateur, puis la liste courte
+// Mes aliments, sans ceux que j'ai supprimés (gardés à part s'ils sont dans d'anciens repas)
+function mesAliments() { return etat.aliments.filter((a) => !a.supprime); }
 function tousLesAliments() {
-  return etat.aliments.concat(ALIMENTS_LISTE);
+  return mesAliments().concat(ALIMENTS_LISTE);
 }
 
 // Retrouver un aliment par son identifiant (un index rend la recherche instantanée).

@@ -185,7 +185,7 @@ function rappelsAPrevoir() {
       const lundi = lundiDe(d);
       const plan = lundi === lundiDe(auj) ? planDeLaSemaine(lundi) : (etat.plansSport || {})[lundi];
       const s = plan && plan.jours && plan.jours[d];
-      if (s && s.type !== 'repos' && !s.pause) ajouter('seance', d, 'Séance du jour', `Ta séance de ce soir : ${s.titre}.`, '#sport');
+      if (s && s.type !== 'repos' && !s.pause) ajouter('seance', d, 'Séance du jour', `Ta séance ${reg.seance.heure >= '17:00' ? 'de ce soir' : 'du jour'} : ${s.titre}.`, '#sport');
     }
     if (reg.pesee.on && joursPesee.includes(JOURS[jourSemaine(d)].id) && !(etat.pesees || []).some((p) => p.date === d)) {
       ajouter('pesee', d, 'Pesée', 'Pense à te peser.', '#suivi');

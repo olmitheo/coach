@@ -63,7 +63,7 @@ function htmlCarteCalories(cle) {
       <div class="barre"><div style="width: ${objectif ? Math.max(0, Math.min(100, Math.round((valeur / objectif) * 100))) : 0}%"></div></div></div>`;
   return `
     <a class="carte carte-lien" href="#repas" aria-label="Calories : ouvrir les repas">
-      <div class="auj-ligne"><h2>Calories</h2>${plan.modeCalories === 'pause' || plan.modeCalories === 'maintien' ? '<span class="discret">au maintien</span>' : ''}</div>
+      <div class="auj-ligne"><h2>Calories</h2>${plan.modeCalories !== 'normal' ? '<span class="discret">au maintien</span>' : ''}</div>
       <div class="auj-chiffre">${fmt(Math.abs(restant))} <small>${restant >= 0 ? 'kcal restantes' : 'kcal en trop'}</small></div>
       <div class="barre epaisse" role="img" aria-label="${pourcent} % de l’objectif du jour"><div class="accent" style="width: ${pourcent}%"></div></div>
       <div class="discret auj-sous-barre">${fmt(Math.round(mange.kcal))} / ${fmt(plan.cible)} kcal</div>

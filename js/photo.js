@@ -80,7 +80,7 @@ function messagePhoto(code, raison) {
   const aLaMain = 'Tu peux ajouter le repas à la main.';
   if (code === 'pas_nourriture') return ['Pas de nourriture sur cette photo', 'Je ne vois pas d’aliment. Reprends la photo de plus près et bien éclairée, ou ajoute le repas à la main.', AUTRE];
   if (code === 'photo_illisible' || code === 'photo_trop_lourde') return ['Photo illisible', `Cette image ne peut pas être lue. Essaie avec une autre. ${aLaMain}`, AUTRE];
-  if (code === 'limite') return ['Limite du jour atteinte', `Tu as déjà analysé 15 photos aujourd’hui. La limite repart à minuit. ${aLaMain}`, ''];
+  if (code === 'limite') return ['Limite du jour atteinte', `${raison === 'globale' ? 'Le plafond de photos du jour est atteint pour toute l’appli, pour protéger le crédit' : 'Tu as déjà analysé 15 photos aujourd’hui'}. La limite repart à minuit, heure de Paris. ${aLaMain}`, ''];
   if (code === 'non_connecte') return ['Reconnecte-toi', `Ta connexion a expiré. Reconnecte-toi dans le Profil. ${aLaMain}`, ''];
   const causes = {
     credit: 'Le crédit Anthropic est épuisé. ',
@@ -164,7 +164,7 @@ function associerAliment(nom, cuisson) {
     if ((cuisson === 'cuit' && c.cuit) || (cuisson === 'cru' && c.cru)) score += 0.1;
     if (!meilleur || score > meilleur.score) meilleur = { a, score };
   };
-  etat.aliments.forEach((a) => essayer(a, 0.15));
+  mesAliments().forEach((a) => essayer(a, 0.15));
   ALIMENTS_LISTE.forEach((a) => essayer(a, 0.15));
   CIQUAL.forEach((ligne) => essayer(INDEX_ALIMENTS.get(ligne[0]), 0));
   return meilleur && meilleur.score >= 0.6 ? meilleur.a : null;
@@ -251,6 +251,7 @@ function etapesPhoto(fichier, outils, pret = null) {
        <div id="photo-lignes">${lignes.map((l) => {
         const a = l.alimentId && trouverAliment(l.alimentId);
         const nom = a ? a.nom : 'Choisis un aliment';
+        const ml = a && a.boisson; // une boisson se compte en ml
         return `
           <div class="photo-ligne" data-cle="${l.cle}">
             <button type="button" class="photo-choix${a ? '' : ' manque'}" data-changer aria-label="${echapper(nom)}, changer d’aliment">
@@ -258,7 +259,7 @@ function etapesPhoto(fichier, outils, pret = null) {
               <span class="discret">${l.vu ? `${pret ? 'Dit' : 'Vu'} : ${echapper(l.vu)} · ` : ''}<u>Changer</u></span>
               <span class="discret" data-kcal></span>
             </button>
-            <span class="avec-unite"><input class="saisie" inputmode="decimal" value="${l.g === null ? '' : String(l.g).replace('.', ',')}" placeholder="0" aria-label="${echapper(nom)}, quantité en grammes"><span class="unite" aria-hidden="true">g</span></span>
+            <span class="avec-unite"><input class="saisie" inputmode="decimal" value="${l.g === null ? '' : String(ml ? enMesure(l.g, ml) : l.g).replace('.', ',')}" placeholder="0" aria-label="${echapper(nom)}, quantité en ${ml ? 'millilitres' : 'grammes'}"><span class="unite" aria-hidden="true">${ml ? 'ml' : 'g'}</span></span>
             <button class="retirer" type="button" data-enlever aria-label="Retirer ${echapper(nom)}">${ICONE_CROIX}</button>
           </div>`;
       }).join('') || '<p class="texte">Aucun aliment pour l’instant.</p>'}</div>
@@ -283,7 +284,9 @@ function etapesPhoto(fichier, outils, pret = null) {
     chiffres();
     zone.addEventListener('input', (e) => {
       const n = lireNombre(e.target.value);
-      ligneDe(e.target).g = n === null ? null : Math.max(0, Math.round(n * 10) / 10);
+      const l = ligneDe(e.target);
+      const a = l.alimentId && trouverAliment(l.alimentId);
+      l.g = n === null ? null : Math.max(0, Math.round((a && a.boisson ? enGrammes(n, a.boisson) : n) * 10) / 10);
       document.getElementById('photo-erreur').textContent = '';
       chiffres();
     });

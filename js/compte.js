@@ -21,6 +21,7 @@ function texteErreurCompte(erreur) {
     same_password: 'Choisis un mot de passe différent de l’ancien.',
     over_email_send_rate_limit: 'Trop d’emails envoyés. Réessaie dans un moment.',
     over_request_rate_limit: 'Trop d’essais. Réessaie dans un moment.',
+    signup_disabled: 'Les inscriptions sont fermées. Si tu as déjà un compte, connecte-toi.',
     email_address_invalid: 'Cette adresse email n’est pas valable.'
   };
   if (codes[erreur.code]) return codes[erreur.code];
@@ -244,6 +245,7 @@ function htmlCompte() {
       <div class="liste"><div class="ligne"><span>Connecté</span><span class="valeur">${echapper(synchro.compte.email)}</span></div></div>
       <p class="discret" id="etat-synchro" role="status">${texteSynchro()}</p>
       <button class="bouton secondaire" type="button" id="se-deconnecter">Se déconnecter</button>
+      <button class="lien-discret" type="button" id="supprimer-compte">Supprimer mon compte</button>
     </section>`;
 }
 
@@ -257,4 +259,41 @@ function brancherCompte() {
   });
   const deconnecter = document.getElementById('se-deconnecter');
   if (deconnecter) deconnecter.addEventListener('click', seDeconnecter);
+  const supprimer = document.getElementById('supprimer-compte');
+  if (supprimer) supprimer.addEventListener('click', ouvrirSuppressionCompte);
+}
+
+// ----- Supprimer son compte : définitif, il faut taper SUPPRIMER -----
+function ouvrirSuppressionCompte() {
+  const form = ouvrirPanneau('Supprimer mon compte', `
+    <p class="texte">Ton compte et toutes tes données en ligne seront effacés pour toujours : profil, repas, pesées, séances, menus, conversation avec le coach et données Whoop. Ce téléphone sera vidé aussi. On ne peut pas revenir en arrière.</p>
+    <p class="discret">Pour garder ton compte et repartir de zéro, utilise plutôt « Recommencer l’installation ».</p>
+    <label class="champ">Tape SUPPRIMER pour confirmer
+      <input class="saisie" name="mot" autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+    </label>
+    <div class="erreurs" role="alert"></div>
+    <button class="bouton danger" type="submit" disabled>Supprimer définitivement</button>`);
+  const bouton = form.querySelector('[type="submit"]');
+  const ok = () => form.mot.value.trim().toUpperCase() === 'SUPPRIMER';
+  form.addEventListener('input', () => { bouton.disabled = !ok(); });
+  form.addEventListener('submit', async (ev) => {
+    ev.preventDefault();
+    if (!ok() || bouton.disabled) return;
+    bouton.disabled = true;
+    bouton.textContent = 'Suppression…';
+    try {
+      // On prévient d'abord Whoop, pour qu'il retire l'accès (si ça échoue, les clés partent avec le compte)
+      if (cacheWhoop.connecte) await appelerWhoop('deconnecter').catch(() => {});
+      const { data, error } = await client.functions.invoke('compte', { body: { action: 'supprimer', confirmation: 'SUPPRIMER' } });
+      if (error || !data || !data.supprime) throw new Error('indisponible');
+      await client.auth.signOut({ scope: 'local' }).catch(() => {});
+      document.getElementById('feuille').close();
+      quitterCompte();
+      informer('Compte supprimé', 'Ton compte et tes données ont été effacés.');
+    } catch (e) {
+      form.querySelector('.erreurs').textContent = 'La suppression n’a pas marché : ton compte est toujours là (ton Whoop a pu être déconnecté). Réessaie avec du réseau.';
+      bouton.disabled = false;
+      bouton.textContent = 'Supprimer définitivement';
+    }
+  });
 }

@@ -78,6 +78,7 @@ const JOURS = [
 ];
 
 const KCAL_PAR_KG = 7700;        // environ 7 700 kcal pour 1 kg de graisse
+const AGE_DEFICIT = 18;           // pas de déficit avant 18 ans
 const MINIMUM_KCAL = { homme: 1500, femme: 1200 }; // jamais en dessous, quel que soit l'objectif
 
 // Les anciens profils (première version) avaient un seul choix « activité » : on le convertit
@@ -124,6 +125,22 @@ function objectifAvecPoids(profil) {
   return Boolean(OBJECTIFS[profil.objectif] && OBJECTIFS[profil.objectif].poids);
 }
 
+// La dépense Whoop, ou null si Whoop n'a plus rien envoyé depuis 14 jours (montre rangée, connexion perdue)
+const JOURS_VALIDITE_WHOOP = 14;
+function depenseWhoopValable(profil) {
+  const d = profil && profil.depenseWhoop;
+  if (!d) return null;
+  const derniere = d.derniere || d.maj || d.depuis;
+  return !derniere || ecartEnJours(derniere, cleDuJour()) <= JOURS_VALIDITE_WHOOP ? d : null;
+}
+
+// Le poids visé est-il déjà atteint ?
+function poidsViseAtteint(profil, poids) {
+  if (!objectifAvecPoids(profil) || !profil.poidsVise) return false;
+  if (profil.objectif === 'masse') return poids >= profil.poidsVise - 0.001;
+  return poids <= profil.poidsVise + 0.001;
+}
+
 // ----- Le plan : calories et macros -----
 function calculerPlan(profil, poids) {
   const objectif = OBJECTIFS[profil.objectif];
@@ -147,8 +164,9 @@ function calculerPlan(profil, poids) {
   let source = 'formule';
   let depense = depenseFormule;
   if (profil.depenseBracelet) { source = 'bracelet'; depense = profil.depenseBracelet; }
-  if (profil.depenseWhoop) { source = 'whoop'; depense = profil.depenseWhoop.kcal; }
-  if (profil.depenseAjustee && (!profil.depenseWhoop || profil.depenseAjustee.date >= profil.depenseWhoop.depuis)) {
+  const whoop = depenseWhoopValable(profil);
+  if (whoop) { source = 'whoop'; depense = whoop.kcal; }
+  if (profil.depenseAjustee && (!whoop || profil.depenseAjustee.date >= whoop.depuis)) {
     source = 'ajustement'; depense = profil.depenseAjustee.kcal;
   }
 
@@ -163,11 +181,17 @@ function calculerPlan(profil, poids) {
     ecart = objectif.ajustement;
   }
   // Pause (vacances, maladie…) ou maintien entre deux phases : on mange à sa dépense
-  const modeCal = modeCalories(profil);
+  // Objectif de poids atteint : maintien aussi, jusqu'à ce que la suite soit choisie
+  let modeCal = modeCalories(profil);
+  if (modeCal === 'normal' && poidsViseAtteint(profil, poids)) modeCal = 'atteint';
   if (modeCal !== 'normal') ecart = 0;
   // Un objectif choisi avec le coach remplace le calcul (jamais sous le minimum, et pas pendant une pause)
   const choisie = modeCal === 'normal' && profil.cibleChoisie ? profil.cibleChoisie : null;
   if (choisie) ecart = choisie.kcal - depense;
+  // Avant 18 ans : jamais de déficit, le corps grandit encore
+  const mineur = profil.age < AGE_DEFICIT;
+  const sansDeficit = mineur && ecart < 0;
+  if (sansDeficit) ecart = 0;
   const auMinimum = depense + ecart < minimum;
   const cible = Math.round(Math.max(minimum, depense + ecart) / 10) * 10;
   const variationParSemaine = ((cible - depense) * 7) / KCAL_PAR_KG; // négatif = perte
@@ -195,6 +219,7 @@ function calculerPlan(profil, poids) {
 
   // 6. Avertissements de sécurité
   const alertes = [];
+  if (sansDeficit) alertes.push('Avant 18 ans, l’appli ne propose pas de déficit de calories : ton objectif est de manger à ta dépense. Pour perdre du poids, parles-en avec un médecin.');
   const imcActuel = poids / (tailleM * tailleM);
   if (avecPoids) {
     const imcVise = profil.poidsVise / (tailleM * tailleM);
@@ -221,13 +246,14 @@ function calculerPlan(profil, poids) {
     semaines, dateFin, alertes,
     // Le détail, pour l'afficher étape par étape dans le profil
     detail: { poids, facteurTravail, ajoutSport, ajoutFrequence, intensite, facteur,
-      ecart, minimum, auMinimum, avantArrondi: Math.max(minimum, depense + ecart), reference, rythme }
+      ecart, sansDeficit, minimum, auMinimum, avantArrondi: Math.max(minimum, depense + ecart), reference, rythme }
   };
 }
 
 // Les limites d'un objectif de calories choisi : jamais sous le minimum, ni trop loin de la dépense
 function bornesKcal(depense, profil = etat.profil) {
-  return { min: Math.max(MINIMUM_KCAL[profil.sexe], Math.ceil((depense - 750) / 10) * 10), max: Math.max(MINIMUM_KCAL[profil.sexe], Math.floor((depense + 500) / 10) * 10) };
+  const deficit = profil.age < AGE_DEFICIT ? 0 : 750;
+  return { min: Math.max(MINIMUM_KCAL[profil.sexe], Math.ceil((depense - deficit) / 10) * 10), max: Math.max(MINIMUM_KCAL[profil.sexe], Math.floor((depense + 500) / 10) * 10) };
 }
 
 // Le plan avec le poids du moment
@@ -250,12 +276,12 @@ function estimerDepenseReelle(cle = cleDuJour()) {
   const poidsFin = poidsMoyen7j(cle);
   if (poidsDebut === null || poidsFin === null) return null;
 
-  // Les 14 jours complets avant aujourd'hui ; les jours sans repas noté ne comptent pas
+  // Les 14 jours finis avant aujourd'hui ; les jours à moitié notés ne comptent pas
   let total = 0;
   let joursNotes = 0;
   for (let i = 1; i <= JOURS_AJUSTEMENT; i++) {
-    const kcal = totalJour(ajouterJours(cle, -i), 'mange').kcal;
-    if (kcal > 0) { total += kcal; joursNotes++; }
+    const jour = ajouterJours(cle, -i);
+    if (jourBienNote(jour)) { total += totalJour(jour, 'mange').kcal; joursNotes++; }
   }
   if (joursNotes < JOURS_NOTES_MINIMUM) return null;
 
@@ -307,6 +333,12 @@ function journalDuJour(cle) {
   const jour = etat.journal[cle] || {};
   REPAS.forEach((r) => { if (!jour[r.id]) jour[r.id] = []; });
   return jour;
+}
+
+// Un jour compte dans les moyennes s'il a au moins 2 repas avec quelque chose de mangé
+function jourBienNote(cle) {
+  const jour = etat.journal[cle] || {};
+  return REPAS.filter((r) => totalAliments(jour[r.id] || [], 'mange').kcal > 0).length >= 2;
 }
 
 function totalJour(cle, champ) {

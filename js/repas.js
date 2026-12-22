@@ -446,7 +446,7 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
        </div>`, etapeListe);
     const zone = document.getElementById('liste-boissons');
     const champ = document.getElementById('recherche-boisson');
-    const miennes = etat.aliments.filter((a) => a.boisson);
+    const miennes = mesAliments().filter((a) => a.boisson);
     const montrer = () => {
       const texte = champ.value;
       if (sansAccents(texte).length >= 2) {
@@ -475,7 +475,7 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
   // Les compléments : les valeurs changent selon la marque, on les recopie de l'étiquette ou on scanne
   function etapeComplements() {
     typeVoulu = 'complement';
-    const miens = etat.aliments.filter((a) => a.type === 'complement');
+    const miens = mesAliments().filter((a) => a.type === 'complement');
     const suivie = etat.creatine && etat.creatine.suivie;
     remplirPanneau('Compléments', '',
       `${miens.length ? `<div class="rubrique">Mes compléments</div><div class="resultats" id="mes-complements">${miens.map(ligneRapide).join('')}</div>` : ''}
@@ -551,7 +551,7 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
     const choixUnites = unites.map(pastille).concat([`<label><input type="radio" name="unite" value="g">${d ? 'Millilitres' : 'Grammes'}</label>`]).join('');
 
     remplirPanneau(echapper(aliment.nom), '',
-      `${aliment.origine ? `<p class="discret">${aliment.marque ? `${echapper(aliment.marque)} · ` : ''}${aliment.origine === 'off' ? 'Open Food Facts' : 'Recopié de l’étiquette'} · <button type="button" class="lien" id="corriger-produit">Corriger les valeurs</button></p>` : ''}
+      `${etat.aliments.includes(aliment) ? `<p class="discret">${aliment.marque ? `${echapper(aliment.marque)} · ` : ''}${aliment.origine === 'off' ? 'Open Food Facts' : aliment.origine ? 'Recopié de l’étiquette' : 'Ton aliment'} · <button type="button" class="lien" id="corriger-produit">Modifier</button> · <button type="button" class="lien" id="supprimer-produit">Supprimer</button></p>` : ''}
        <p class="discret">Pour 100 ${mesure} : ${fmt(Math.round(aliment.kcal * (d || 1)))} kcal, ${fmt(aliment.p * (d || 1), 1)} g de protéines, ${fmt(aliment.g * (d || 1), 1)} g de glucides, ${fmt(aliment.l * (d || 1), 1)} g de lipides.</p>
        <button class="bouton-favori" type="button" id="favori" aria-pressed="false"></button>
        <div class="champ${unites.length ? '' : ' masque'}"><span>Unité</span><div class="pastilles" id="unites">${choixUnites}</div></div>
@@ -578,6 +578,13 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
 
     const corriger = document.getElementById('corriger-produit');
     if (corriger) corriger.addEventListener('click', () => etapeProduit(aliment, aliment.origine === 'off' ? 'off' : 'etiquette', () => etapeQuantite(aliment, retour), aliment));
+    const supprimer = document.getElementById('supprimer-produit');
+    if (supprimer) supprimer.addEventListener('click', async () => {
+      if (!await demander('Supprimer cet aliment ?', `« ${aliment.nom} » ne sera plus proposé. Les repas où tu l’as déjà noté gardent leurs calories.`, { oui: 'Supprimer', danger: true })) return;
+      supprimerAliment(aliment);
+      sauver();
+      (typeof retour === 'function' ? retour : etapeListe)();
+    });
     const champ = document.getElementById('quantite');
     const radio = (cle) => document.querySelector(`input[name="unite"][value="${cle}"]`);
 
@@ -701,10 +708,8 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
         nom: document.getElementById('c-nom').value.trim(),
         kcal: lire('c-kcal'), p: lire('c-p') ?? 0, g: lire('c-g') ?? 0, l: lire('c-l') ?? 0
       };
-      if (!aliment.nom || aliment.kcal === null || aliment.kcal < 0) {
-        document.getElementById('c-erreur').textContent = 'Indique au moins le nom et les calories pour 100 g.';
-        return;
-      }
+      const probleme = erreurAliment(aliment);
+      if (probleme) { document.getElementById('c-erreur').textContent = probleme; return; }
       etat.aliments.push(aliment);
       sauver();
       etapeQuantite(aliment);
@@ -853,8 +858,8 @@ function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
       const marque = document.getElementById('p-marque').value.trim();
       const g = lire('p-portion');
       const erreur = document.getElementById('p-erreur');
-      if (!nom || v.kcal === null || v.kcal < 0 || v.kcal > 900) { erreur.textContent = 'Indique au moins le nom et les calories (entre 0 et 900).'; return; }
-      if (['p', 'g', 'l'].some((k) => v[k] !== null && (v[k] < 0 || v[k] > 100))) { erreur.textContent = 'Protéines, glucides et lipides : entre 0 et 100 g.'; return; }
+      const probleme = erreurAliment({ nom, ...v });
+      if (probleme) { erreur.textContent = probleme; return; }
       if (g !== null && !(g > 0 && g <= 2000)) { erreur.textContent = 'La portion doit être entre 1 et 2000.'; return; }
       if (type === 'complement' && g === null) { erreur.textContent = 'Indique la taille d’une dose, écrite sur l’étiquette.'; return; }
       const unite = g ? unitePortion(g, f.portion && f.portion.g === g ? f.portion.texte : (portion && portion.un ? `1 ${portion.un}` : '')) : null;

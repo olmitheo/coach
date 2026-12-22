@@ -3,14 +3,16 @@
 // ============================================================
 // Règles de sécurité :
 // - réservée aux personnes connectées : on vérifie le jeton Supabase avant tout ;
-// - plafond de 200 appels par jour et par compte, compté dans la base AVANT l'appel ;
+// - plafond de 200 appels par jour et par compte, et de 400 pour tous les comptes réunis,
+//   comptés dans la base AVANT l'appel ;
 // - la clé vient seulement des secrets Supabase (ANTHROPIC_API_KEY) ;
 // - rien de ce qui est écrit ici n'apparaît dans les logs : seulement des codes d'erreur ;
 // - cette fonction ne modifie aucune donnée : elle propose, l'appli vérifie, et tu acceptes.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.24.0';
 
-const PLAFOND_JOUR = 200;
+const PLAFOND_JOUR = 200;    // par compte
+const PLAFOND_GLOBAL = 400;  // tous les comptes réunis : protège le crédit Anthropic
 const TAILLE_MAX = 60_000; // caractères, pour tout l'envoi
 
 const CORS = {
@@ -161,6 +163,12 @@ Deno.serve(async (req) => {
     return repondre({ erreur: 'indisponible', raison: 'base_pas_prete' }, 503);
   }
   if (typeof total !== 'number') return repondre({ erreur: 'limite' }, 429);
+  const { data: tous, error: erreurTotal } = await db.from('coach_compteur').select('nombre').eq('jour', aujourdhui());
+  if (erreurTotal) {
+    console.error('coach : total du jour', erreurTotal.code);
+    return repondre({ erreur: 'indisponible', raison: 'base_pas_prete' }, 503);
+  }
+  if ((tous || []).reduce((t, x) => t + x.nombre, 0) > PLAFOND_GLOBAL) return repondre({ erreur: 'limite', raison: 'globale' }, 429);
 
   // La conversation : les derniers messages, puis les données du moment avec le nouveau message
   const messages: Anthropic.MessageParam[] = [];

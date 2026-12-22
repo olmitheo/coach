@@ -180,7 +180,7 @@ function htmlReels(date) {
         <button class="lien" type="button" data-action="annuler-reel">Annuler</button>
       </div>
       ${r.source === 'whoop' && r.statut === 'autre' ? '<button class="lien gauche-lien" type="button" data-action="en-plus">Ce n’était pas ma séance prévue</button>' : ''}
-      ${r.series ? `<div class="discret">${Object.values(r.series).flat().filter((x) => x.fait).length} série(s) cochée(s)</div>` : ''}
+      ${r.series ? `<div class="discret">${texteCochees(Object.values(r.series).flat().filter((x) => x.fait).length, (prevuDe(r) || {}).mode === 'poids')}</div>` : ''}
       ${r.repsTenues !== undefined ? `<div class="discret">${r.repsTenues ? 'Toutes les répétitions tenues' : 'Pas toutes les répétitions tenues'}</div>` : ''}
       ${r.douleur ? `<div class="discret">Douleur : ${echapper((ZONES_DOULEUR[r.douleur.zone] || {}).nom || '')}${r.douleur.levee ? ' (passée)' : ''}</div>` : ''}
       ${r.motCoach ? `<div class="discret">Coach : ${echapper(r.motCoach)}</div>` : ''}
@@ -474,15 +474,14 @@ function ouvrirFormulaireReel(date, statut, prevu) {
           <span class="avec-unite"><input class="saisie" name="allure" inputmode="text" placeholder="5:30"><span class="unite">/ km</span></span>
         </label>
       </div>
-      <fieldset class="champ"><legend>Ressenti <span class="discret">(facultatif)</span></legend>
-        <div class="segments">${Object.entries(RESSENTIS).map(([cle, nom]) => `<label><input type="radio" name="ressenti" value="${cle}">${nom}</label>`).join('')}</div>
-      </fieldset>
+      ${htmlFinSeance()}
       <div class="erreurs" id="erreur-reel" role="alert"></div>
       <button class="bouton" type="submit">Enregistrer</button>
     </form>`;
   feuille.showModal();
   feuille.querySelector('[data-fermer]').addEventListener('click', () => feuille.close());
   const form = document.getElementById('form-reel');
+  brancherFinSeance(form);
   const majBlocs = () => {
     const type = form.type.value;
     document.getElementById('bloc-zone').classList.toggle('masque', type !== 'muscu');
@@ -500,13 +499,15 @@ function ouvrirFormulaireReel(date, statut, prevu) {
     if (!duree || duree < 1 || duree > 600) { erreur.textContent = 'Indique la durée en minutes.'; return; }
     if (form.distance.value && (!distance || distance <= 0 || distance > 300)) { erreur.textContent = 'La distance doit être en km, par exemple 8,2.'; return; }
     if (allureTexte && !allure) { erreur.textContent = 'Écris l’allure en minutes et secondes, par exemple 5:30.'; return; }
+    const fin = lireFinSeance(form);
+    if (fin.erreur) { erreur.textContent = fin.erreur; return; }
     const type = form.type.value;
     noterSeance({
       date: form.date ? form.date.value : date, statut, type, duree: Math.round(duree),
       ...(type === 'muscu' ? { zone: form.zone.value } : {}),
       ...(distance ? { distance: Math.round(distance * 100) / 100 } : {}),
       ...(allure ? { allure } : (distance ? { allure: allureDe(duree, distance) } : {})),
-      ...(form.ressenti.value ? { ressenti: form.ressenti.value } : {}),
+      ...fin,
       ...(prevu ? { planId: prevu.id } : {})
     });
   });
@@ -603,15 +604,14 @@ function ouvrirResultatsTest(prevu, date) {
       ${prevu.footing ? `<label class="champ"><span>Distance en 20 minutes</span>
         <span class="avec-unite"><input class="saisie" name="distance" inputmode="decimal" placeholder="3,8"><span class="unite">km</span></span></label>` : ''}
       ${lignes.map(champ).join('')}
-      <fieldset class="champ"><legend>Ressenti <span class="discret">(facultatif)</span></legend>
-        <div class="segments">${Object.entries(RESSENTIS).map(([cle, nom]) => `<label><input type="radio" name="ressenti" value="${cle}">${nom}</label>`).join('')}</div>
-      </fieldset>
+      ${htmlFinSeance()}
       <div class="erreurs" id="erreur-test" role="alert"></div>
       <button class="bouton" type="submit">Enregistrer</button>
     </form>`;
   feuille.showModal();
   feuille.querySelector('[data-fermer]').addEventListener('click', () => feuille.close());
   const form = document.getElementById('form-test');
+  brancherFinSeance(form);
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const erreur = document.getElementById('erreur-test');
@@ -630,9 +630,11 @@ function ouvrirResultatsTest(prevu, date) {
       if (champKg) resultats[apprentissage ? 'chargesApprentissage' : 'charges'] = { ...(resultats[apprentissage ? 'chargesApprentissage' : 'charges'] || {}), [e.id]: valeur };
       else resultats.reps[e.id] = Math.round(valeur);
     }
+    const fin = lireFinSeance(form);
+    if (fin.erreur) { erreur.textContent = fin.erreur; return; }
     noterSeance({
       date, statut: 'fait', type: 'test', variante: prevu.variante, duree: prevu.duree, planId: prevu.id, resultats,
-      ...(form.ressenti.value ? { ressenti: form.ressenti.value } : {})
+      ...fin
     });
   });
 }
@@ -688,7 +690,7 @@ const ecranReglagesSport = {
         </section>
         <section>
           <h2>Tes préférences d’entraînement</h2>
-          <p class="discret">Plus de séances de ce que tu aimes. Ce que tu aimes pas trop reste au minimum utile, en version courte.</p>
+          <p class="discret">Plus de séances de ce que tu aimes. Ce que tu n’aimes pas trop reste au minimum utile, en version courte.</p>
           ${htmlPreferences(p.preferencesSport || {})}
         </section>
         ${htmlReferences(r)}

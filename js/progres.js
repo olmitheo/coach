@@ -79,11 +79,13 @@ function bilanSemaine(lundi) {
   const poidsAvant = moyennePesees(ajouterJours(lundi, -7), ajouterJours(lundi, -1));
   const variation = poids && poidsAvant ? poids.kg - poidsAvant.kg : null;
 
-  // 2. Les repas : jours remplis et moyenne des kcal mangées ces jours-là
+  // 2. Les repas : seulement les jours finis, avec au moins 2 repas notés (aujourd'hui n'est pas fini)
+  const hier = ajouterJours(aujourdhui, -1);
+  const finRepas = dimanche < hier ? dimanche : hier;
+  const joursFinis = Math.max(0, ecartEnJours(lundi, finRepas) + 1);
   let joursRemplis = 0, totalKcal = 0;
-  for (let j = lundi; j <= fin; j = ajouterJours(j, 1)) {
-    const kcal = totalJour(j, 'mange').kcal;
-    if (kcal > 0) { joursRemplis += 1; totalKcal += kcal; }
+  for (let j = lundi; j <= finRepas; j = ajouterJours(j, 1)) {
+    if (jourBienNote(j)) { joursRemplis += 1; totalKcal += totalJour(j, 'mange').kcal; }
   }
   const kcalMoyennes = joursRemplis ? Math.round(totalKcal / joursRemplis) : null;
 
@@ -94,7 +96,7 @@ function bilanSemaine(lundi) {
   const planAvant = calculerPlan(p, poidsDebut);
 
   return {
-    lundi, dimanche, fin, joursEcoules, complete: fin === dimanche,
+    lundi, dimanche, fin, joursEcoules, joursFinis, complete: fin === dimanche,
     poids, poidsAvant, variation, joursRemplis, kcalMoyennes,
     plan, planAvant, poidsDebut, poidsFin
   };
@@ -120,8 +122,9 @@ function messageCoach(b) {
   const objectif = etat.profil.objectif;
   const sens = objectif === 'perte' ? -1 : objectif === 'masse' ? 1 : 0;
   const v = b.variation;
+  if (!b.joursFinis) return 'La semaine commence. Note tes repas aujourd’hui : la moyenne apparaîtra dès demain.';
   if (!b.poids && !b.joursRemplis) return 'Une semaine sans données, ça arrive. Une pesée le matin et un repas noté suffisent pour repartir.';
-  if (b.joursRemplis < Math.ceil(b.joursEcoules / 2)) {
+  if (b.joursRemplis < Math.ceil(b.joursFinis / 2)) {
     return 'Noter tes repas plus souvent rendra tes chiffres plus justes. Même un repas noté à peu près, ça compte.';
   }
   if (v === null) return 'Bonne régularité sur tes repas. Ajoute deux ou trois pesées par semaine pour suivre ta tendance.';
@@ -182,10 +185,11 @@ const ecranBilan = {
         <section>
           <h2>Repas</h2>
           <div class="liste">
-            ${ligne('Jours remplis', `${b.joursRemplis} sur ${b.joursEcoules}`)}
+            ${ligne('Jours bien remplis', b.joursFinis ? `${b.joursRemplis} sur ${b.joursFinis}` : '–')}
             ${ligne('Moyenne mangée', b.kcalMoyennes !== null ? `${fmt(b.kcalMoyennes)} kcal` : '–')}
-            ${ligne('Objectif', `${fmt(plan.cible)} kcal`)}
+            ${ligne(b.complete && decalageBilan < 0 ? 'Objectif actuel' : 'Objectif', `${fmt(plan.cible)} kcal`)}
           </div>
+          <p class="discret">On compte les jours finis, avec au moins 2 repas notés.</p>
           ${ecartKcal !== null ? `<p class="discret">${Math.abs(ecartKcal) <= 100 ? 'Tu es proche de ton objectif, les jours où tu as noté tes repas.'
             : ecartKcal < 0 ? `En moyenne ${fmt(-ecartKcal)} kcal sous ton objectif, les jours notés.`
               : `En moyenne ${fmt(ecartKcal)} kcal au-dessus de ton objectif, les jours notés.`}</p>` : ''}

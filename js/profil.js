@@ -187,7 +187,7 @@ function htmlInstallation() {
   }
 
   if (etape === 'preferences') {
-    titre = `<h1>Ce que tu aimes</h1><p class="discret">L’appli te proposera plus de séances de ce que tu aimes. Ce que tu aimes pas trop reste au minimum utile, en version courte, pour éviter les blessures.</p>`;
+    titre = `<h1>Ce que tu aimes</h1><p class="discret">L’appli te proposera plus de séances de ce que tu aimes. Ce que tu n’aimes pas trop reste au minimum utile, en version courte, pour éviter les blessures.</p>`;
     corps = htmlPreferences(b.preferencesSport || {});
   }
 
@@ -448,7 +448,7 @@ function htmlResume() {
         ${ligne('Profil', `${p.sexe === 'homme' ? 'Homme' : 'Femme'}, ${p.age} ans, ${p.taille} cm`)}
         ${ligne('Travail', TRAVAILS[p.travail].nom)}
         ${ligne('Sport pratiqué', p.sport === '0' ? 'Non' : `${p.sportNom ? echapper(nomDuSport(p.sportNom, p.sportAutre)) + ', ' : ''}${SPORTS[p.sport].nom}${p.sportNom === 'Autre' && INTENSITES[p.intensite] ? `, intensité ${INTENSITES[p.intensite].nom.toLowerCase()}` : ''}`)}
-        ${p.depenseWhoop ? ligne('Dépense (Whoop)', `${fmt(p.depenseWhoop.kcal)} kcal par jour`) : ligne('Dépense (bracelet)', p.depenseBracelet ? `${fmt(p.depenseBracelet)} kcal par jour` : 'Non indiquée')}
+        ${depenseWhoopValable(p) ? ligne('Dépense (Whoop)', `${fmt(p.depenseWhoop.kcal)} kcal par jour`) : ligne('Dépense (bracelet)', p.depenseBracelet ? `${fmt(p.depenseBracelet)} kcal par jour` : 'Non indiquée')}
         ${objectifAvecPoids(p) ? ligne('Poids visé', `${fmt(p.poidsVise, 1)} kg, rythme ${RYTHMES[p.rythme].nom.toLowerCase()}`) : ''}
         ${ligne('Séances', jours.length ? `${jours.length} par semaine : ${jours.join(', ')}` : 'À choisir')}
       </div>
@@ -466,7 +466,7 @@ function htmlResume() {
     <section>
       <h2>Ajustement</h2>
       <p class="texte">Depuis le ${dateCourte(p.depenseAjustee.date)}, ta dépense est fixée à ${fmt(p.depenseAjustee.kcal)} kcal par jour, d’après tes repas notés et l’évolution de ton poids.</p>
-      <button class="bouton secondaire" type="button" id="annuler-ajustement">Revenir ${p.depenseWhoop ? 'à la dépense Whoop' : p.depenseBracelet ? 'à mon bracelet' : 'à la formule'}</button>
+      <button class="bouton secondaire" type="button" id="annuler-ajustement">Revenir ${depenseWhoopValable(p) ? 'à la dépense Whoop' : p.depenseBracelet ? 'à mon bracelet' : 'à la formule'}</button>
     </section>` : ''}
 
     <section>
@@ -608,12 +608,13 @@ function htmlDetailCalcul(profil, plan) {
   } else {
     depense = `<div class="rubrique-calcul">1. Dépense de la journée : ajustée selon tes résultats</div>
       ${etape(`Ajustement accepté le ${dateCourte(profil.depenseAjustee.date)}`, 'calculé à partir de tes repas notés et de ton poids moyen', k(plan.depense))}
-      <p class="discret">Pour comparer, ${profil.depenseWhoop ? `ton Whoop mesure ${k(profil.depenseWhoop.kcal)}` : profil.depenseBracelet ? `ton bracelet indique ${k(profil.depenseBracelet)}` : `la formule donnerait ${k(plan.depenseFormule)}`}.</p>`;
+      <p class="discret">Pour comparer, ${depenseWhoopValable(profil) ? `ton Whoop mesure ${k(profil.depenseWhoop.kcal)}` : profil.depenseBracelet ? `ton bracelet indique ${k(profil.depenseBracelet)}` : `la formule donnerait ${k(plan.depenseFormule)}`}.</p>`;
   }
 
   // 2. Le déficit (ou surplus) choisi
   let ecart;
-  if (plan.modeCalories && plan.modeCalories !== 'normal') ecart = etape(`2. Maintien ${plan.modeCalories === 'pause' ? 'pendant ta pause' : 'entre deux phases'}`, 'aucun déficit : tu manges à ta dépense');
+  if (plan.modeCalories && plan.modeCalories !== 'normal') ecart = etape(`2. Maintien ${plan.modeCalories === 'pause' ? 'pendant ta pause' : plan.modeCalories === 'atteint' ? 'car ton poids visé est atteint' : 'entre deux phases'}`, 'aucun déficit : tu manges à ta dépense');
+  else if (d.sansDeficit) ecart = etape('2. Maintien : pas de déficit avant 18 ans', 'tu manges à ta dépense');
   else if (plan.choisie) ecart = etape('2. Objectif choisi avec le coach', `${d.ecart < 0 ? '−' : '+'}${k(Math.abs(d.ecart))} par rapport à ta dépense`);
   else if (objectif.ajustement === 'deficit') ecart = etape(`2. Déficit, rythme ${d.rythme.nom.toLowerCase()}`, `−${k(-d.ecart)} par jour`);
   else if (objectif.ajustement === 'surplus') ecart = etape(`2. Surplus, rythme ${d.rythme.nom.toLowerCase()}`, `+${k(d.ecart)} par jour`);

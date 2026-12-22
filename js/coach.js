@@ -50,6 +50,7 @@ function contexteCoach({ seance = null } = {}) {
     `${p.sexe === 'homme' ? 'Homme' : 'Femme'}, ${p.age} ans, ${p.taille} cm. Objectif : ${OBJECTIFS[p.objectif].nom}${objectifAvecPoids(p) && p.poidsVise ? `, poids visé ${fmt(p.poidsVise, 1)} kg, rythme ${RYTHMES[p.rythme].nom.toLowerCase()}` : ' (sans poids visé)'}.`,
     `Calories du jour : ${plan.cible} kcal (dépense estimée ${plan.depense} kcal, source ${plan.source}${plan.choisie ? ', objectif choisi par la personne' : ''}). Minimum absolu : ${MINIMUM_KCAL[p.sexe]} kcal. Protéines ${plan.proteines} g, glucides ${plan.glucides} g, lipides ${plan.lipides} g.`);
   if (enPause()) L.push(`Mode pause en cours (${MOTIFS_PAUSE[p.pause.motif] || 'pause'})${p.pause.fin ? ` jusqu’au ${p.pause.fin}` : ''} : calories au maintien.`);
+  else if (plan.modeCalories === 'atteint') L.push('Poids visé atteint : calories au maintien, en attendant de choisir la suite.');
   else if (plan.modeCalories !== 'normal') L.push('Période de maintien entre deux phases : calories au maintien.');
   if (enReprise()) L.push('Semaine de reprise après une pause.');
   if (parcoursActif(p)) {
@@ -160,7 +161,7 @@ async function appelerCoach(corps) {
 // [texte affiché, peut-on réessayer ?]
 function messageErreurCoach(code, raison) {
   if (code === 'non_connecte') return ['Ta connexion a expiré. Reconnecte-toi dans le Profil.', false];
-  if (code === 'limite') return ['Le coach a reçu trop de demandes aujourd’hui. Il revient à minuit.', false];
+  if (code === 'limite') return [raison === 'globale' ? 'Le plafond du jour de l’appli est atteint, pour protéger le crédit. Le coach revient à minuit, heure de Paris.' : 'Le coach a reçu trop de demandes aujourd’hui. Il revient à minuit, heure de Paris.', false];
   if (code === 'trop_long') return ['Ce message est trop long. Raccourcis-le un peu.', false];
   const causes = {
     credit: ['Le crédit Anthropic est épuisé. Le coach reviendra quand il sera rechargé.', false],
@@ -380,6 +381,7 @@ async function direAuCoach(texte) {
       return prete.impossible ? { ...propre, statut: 'impossible', resume: { titre: 'Proposition écartée', lignes: [prete.impossible] } }
         : { ...propre, statut: 'attente', resume: { titre: prete.titre, lignes: prete.lignes, alerte: prete.alerte || '' } };
     }).filter(Boolean);
+    if (!String(r.texte || '').trim() && !actions.length) throw new Error('indisponible'); // réponse vide
     noterMessage({ id: nouvelId(), cree_le: maintenant(), auteur: 'coach', texte: String(r.texte || '').replace(/\*\*/g, '').slice(0, 5000), actions });
   } catch (e) {
     if (chat.compte === compte) chatErreur = messageErreurCoach(e.message, e.raison);
@@ -692,12 +694,29 @@ function modifierAction(message, action) {
     champs = `<label class="champ"><span>Poids visé, en kg</span><input class="saisie" name="kg" inputmode="decimal" value="${String(action.kg).replace('.', ',')}"></label>`;
     lire = (f) => ({ type: 'poids', kg: Math.round((lireNombre(f.kg.value) || 0) * 10) / 10 });
   }
-  const form = ouvrirPanneau(titre, `${champs}<div class="erreurs" role="alert"></div><button class="bouton" type="submit">Accepter</button>`);
+  const form = ouvrirPanneau(titre, `${champs}<div class="erreurs" role="alert"></div><p class="alerte masque" role="status"></p><button class="bouton" type="submit">Accepter</button>`);
+  let alerteVue = null;
+  form.addEventListener('input', () => { // la proposition change : l'avertissement sera revérifié
+    form.querySelector('.alerte').classList.add('masque');
+    form.querySelector('[type="submit"]').textContent = 'Accepter';
+    alerteVue = null;
+  });
   form.addEventListener('submit', (ev) => {
     ev.preventDefault();
     const nouvelle = lire(form.elements);
     const prete = preparerAction(nouvelle);
-    if (prete.impossible) { form.querySelector('.erreurs').textContent = prete.impossible; return; }
+    const zoneAlerte = form.querySelector('.alerte');
+    form.querySelector('.erreurs').textContent = prete.impossible || '';
+    if (prete.impossible) { zoneAlerte.classList.add('masque'); return; }
+    // Un avertissement : on le montre AVANT d'enregistrer, et il faut appuyer une seconde fois
+    const vu = JSON.stringify(nouvelle);
+    if (prete.alerte && alerteVue !== vu) {
+      alerteVue = vu;
+      zoneAlerte.textContent = prete.alerte;
+      zoneAlerte.classList.remove('masque');
+      form.querySelector('[type="submit"]').textContent = 'Accepter quand même';
+      return;
+    }
     prete.appliquer();
     sauver();
     Object.assign(action, nouvelle, { resume: { titre: prete.titre, lignes: prete.lignes, alerte: prete.alerte || '' } });
