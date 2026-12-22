@@ -374,8 +374,7 @@ dialog.feuille[open] { display: flex; flex-direction: column; }
 .jour-sport.aujourdhui { border-color: var(--bord); }
 .jour-sport.choisi { background: var(--texte); border-color: var(--texte); }
 .jour-sport.choisi span { color: var(--fond); }
-.tournois { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
-.tournois .pastilles.jours label:has(input:disabled) { opacity: 0.4; }
+.pastilles.jours label:has(input:disabled) { opacity: 0.4; }
 .seance-du-jour { display: grid; grid-template-columns: minmax(0, 1fr); gap: 10px; }
 .etiquette { display: inline-block; padding: 2px 10px; border-radius: 10px; font-size: 12px; font-weight: 600; border: 1px solid var(--bord); color: var(--discret); }
 .etiquette.intense { border-color: var(--accent); color: var(--accent-texte); }
@@ -513,11 +512,11 @@ dialog.message::backdrop { background: rgba(0, 0, 0, 0.45); }
 .activites-jour { font-size: 13px; color: var(--discret); line-height: 1.45; }
 
 /* ============================================================
-   Nouveau style, sobre (V29) : pour l'instant, l'écran Aujourd'hui seulement
+   Nouveau style, sobre : Aujourd'hui, Repas, Sport et Suivi
    ============================================================ */
-.auj { display: flex; flex-direction: column; gap: 16px; --surface: var(--carte); }
-html[data-theme="blanc"] .auj { --surface: #FFFFFF; } /* blanc sur blanc : une fine bordure suffit */
-.auj > * { min-width: 0; }
+.sobre { display: flex; flex-direction: column; gap: 16px; --surface: var(--carte); }
+html[data-theme="blanc"] .sobre { --surface: #FFFFFF; } /* blanc sur blanc : une fine bordure suffit */
+.sobre > * { min-width: 0; }
 .auj-haut { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
 .auj-haut > :first-child { min-width: 0; }
 .auj-haut h1 { font-size: 28px; margin-top: 2px; }
@@ -526,15 +525,15 @@ html[data-theme="blanc"] .auj { --surface: #FFFFFF; } /* blanc sur blanc : une f
 .auj-palier .discret { flex: none; }
 .auj-palier .barre, .auj-palier .barre > span { display: block; }
 .auj-sous-barre { margin-top: 0; }
-.auj .carte, .auj .carte.parcours, .auj .carte.bravo {
+.sobre .carte, .sobre .carte.parcours, .sobre .carte.bravo {
   display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 20px;
   background: var(--surface); border: 1px solid var(--ligne); border-radius: 16px; box-shadow: 0 1px 3px rgba(0, 0, 0, 0.04);
 }
-.auj .carte.auj-ligne, .auj .message-flamme, .auj .carte.acces-bilan { flex-direction: row; align-items: center; }
-.auj .carte-lien { color: var(--texte); text-decoration: none; }
-.auj .carte .carte-lien { display: flex; flex-direction: column; gap: 6px; }
-.auj h2 { font-size: 13px; font-weight: 500; color: var(--discret); }
-.auj .bravo h2, .auj .parcours h2 { font-size: 18px; font-weight: 600; color: var(--texte); }
+.sobre .carte.auj-ligne, .sobre .message-flamme, .sobre .carte.acces-bilan { flex-direction: row; align-items: center; }
+.sobre .carte-lien { color: var(--texte); text-decoration: none; }
+.sobre .carte .carte-lien { display: flex; flex-direction: column; gap: 6px; }
+.sobre h2 { font-size: 13px; font-weight: 500; color: var(--discret); }
+.sobre .bravo h2, .sobre .parcours h2 { font-size: 18px; font-weight: 600; color: var(--texte); }
 .auj-ligne { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .auj-titre { font-size: 20px; font-weight: 600; line-height: 1.25; }
 .auj-chiffre { font-size: 44px; font-weight: 600; letter-spacing: -0.02em; line-height: 1; color: var(--accent-texte); }
@@ -551,3 +550,57 @@ html[data-theme="blanc"] .auj { --surface: #FFFFFF; } /* blanc sur blanc : une f
 /* La petite icône « i » : l'explication s'ouvre dans un message (zone de toucher de 44 px) */
 .info { position: relative; flex: none; width: 22px; height: 22px; padding: 0; border: 1px solid var(--bord); border-radius: 50%; background: transparent; font-size: 13px; font-weight: 600; line-height: 1; color: var(--discret); }
 .info::after { content: ""; position: absolute; inset: -11px; }
+
+/* Titres des cartes, pages Repas, Sport et Suivi */
+.sobre h2.grand { font-size: 17px; font-weight: 600; color: var(--texte); }
+.sobre .titre-info { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.sobre .liens-discrets { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 16px; margin: -8px 0 -12px; }
+.sobre .liens-discrets .lien-discret { margin: 0; }
+.sobre .barre > .trop { background: var(--depasse); }
+.sobre .liste, .sobre .liste-exercices { border-top: 0; }
+.sobre .carte .exercice:last-child, .sobre .carte .aliment:last-of-type { border-bottom: 0; }
+/* Repas */
+.sobre .repas-vide { flex-direction: row; align-items: center; justify-content: space-between; padding: 12px 20px; }
+.sobre .repas-vide > div { display: flex; align-items: center; gap: 8px; }
+.sobre .repas-vide .lien-discret { margin: 0; }
+.sobre .repas-vide .bouton { width: auto; }
+.sobre .aliment { grid-template-columns: minmax(0, 1fr) 78px 32px; }
+.sobre .aliment .saisie { padding-right: 24px; }
+.sobre .aliment .unite { right: 9px; font-size: 13px; }
+.sobre .aliment .retirer { width: 32px; margin-right: -8px; }
+.sobre .total-repas { padding-top: 0; }
+/* Sport */
+.sobre .choix-semaine { border: 0; margin: -8px 0 -4px; }
+.sobre .choix-semaine .lien { color: var(--discret); font-weight: 500; min-width: 44px; }
+.sobre .choix-semaine .lien[data-semaine="-1"] { text-align: left; }
+.sobre .choix-semaine .lien[data-semaine="1"] { text-align: right; }
+.sobre .jour-sport { border-color: transparent; }
+.sobre .jour-sport.aujourdhui { border-color: var(--bord); }
+.sobre .jour-sport.choisi { border-color: var(--texte); }
+.sobre .jour-sport.intense:not(.choisi) .type { color: var(--discret); font-weight: 400; }
+.sobre .pourquoi { padding: 0; border: 0; background: transparent; color: var(--texte); }
+.sobre .consigne { padding: 0; border: 0; background: transparent; color: var(--discret); font-weight: 500; }
+.sobre .reels { border-top: 0; }
+.sobre .reel { padding: 0; border-bottom: 0; }
+.sobre .reel + .reel { border-top: 1px solid var(--ligne); margin-top: 12px; padding-top: 12px; }
+.sobre .reel .lien { color: var(--discret); font-size: 14px; font-weight: 400; text-decoration: underline; text-underline-offset: 3px; text-decoration-color: var(--bord); }
+.sobre .detail-seance { display: flex; flex-direction: column; gap: 10px; border-top: 1px solid var(--ligne); padding-top: 14px; }
+.sobre .record { color: var(--texte); }
+/* Suivi */
+.sobre .auj-chiffre.moyen { font-size: 36px; }
+.sobre .onglets-periode { border-bottom: 0; background: var(--piste); border-radius: 10px; padding: 3px; }
+.sobre .onglets-periode button { height: 38px; border: 0; border-radius: 8px; color: var(--texte); }
+.sobre .onglets-periode button[aria-pressed="true"] { background: var(--fond); }
+.sobre .pli { border: 0; }
+.sobre .pli summary { display: flex; justify-content: space-between; align-items: center; min-height: 44px; margin: -10px 0; cursor: pointer; list-style: none; font-size: 14px; color: var(--discret); }
+.sobre .pli summary::-webkit-details-marker { display: none; }
+.sobre .pli summary::after { content: "+"; font-size: 20px; }
+.sobre .pli[open] summary::after { content: "−"; }
+.sobre .pli[open] summary { margin-bottom: 0; }
+.sobre .liens-perso { margin: 0; }
+.sobre .chiffres-whoop { margin: 0; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 12px; }
+.sobre .chiffres-whoop div { display: flex; flex-direction: column; }
+.sobre .chiffres-whoop b { font-size: 20px; }
+.sobre h2.auj-titre { font-size: 20px; font-weight: 600; color: var(--texte); }
+.sobre .jour-sport.choisi .type, .sobre .jour-sport.choisi .marque { color: var(--fond); }
+.sobre .choix-semaine .lien { font-size: 26px; line-height: 1; }

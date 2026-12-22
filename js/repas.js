@@ -17,34 +17,34 @@ const ecranRepas = {
     const cartes = REPAS.map((r) => {
       const liste = jour[r.id];
       const lignes = liste.map((ligne) => htmlLigneAliment(ligne)).join('');
+      // Repas vide : une seule ligne ; sinon la liste, un bouton et deux liens discrets
+      if (!liste.length) {
+        return `
+        <section class="carte repas-vide" data-repas="${r.id}">
+          <h2 class="grand">${r.nom}</h2><span id="total-${r.id}" hidden></span>
+          <div>
+            <button class="lien-discret" type="button" data-action="scanner">Scanner</button>
+            <button class="bouton secondaire" type="button" data-action="ajouter">Ajouter</button>
+          </div>
+        </section>`;
+      }
       return `
         <section class="carte" data-repas="${r.id}">
-          <div class="titre-ligne">
-            <h2 class="grand">${r.nom}</h2>
-            <span id="total-${r.id}"></span>
+          <div class="auj-ligne"><h2 class="grand">${r.nom}</h2><b id="total-${r.id}"></b></div>
+          <div>${lignes}</div>
+          <div class="total-repas" id="macros-${r.id}"></div>
+          <button class="bouton secondaire" type="button" data-action="ajouter">Ajouter</button>
+          <div class="liens-discrets">
+            <button class="lien-discret" type="button" data-action="scanner">Scanner</button>
+            <button class="lien-discret" type="button" data-action="enregistrer-plat">Enregistrer le plat</button>
           </div>
-          ${liste.length ? `
-            <div>
-              <div class="tableau-entete"><span>Aliment</span><span>Mangé</span><span></span></div>
-              ${lignes}
-              <div class="total-repas" id="macros-${r.id}"></div>
-            </div>
-            <div class="deux-boutons">
-              <button class="bouton secondaire" type="button" data-action="ajouter">Ajouter</button>
-              <button class="bouton secondaire" type="button" data-action="scanner">Scanner</button>
-            </div>
-            <button class="lien" type="button" data-action="enregistrer-plat">Enregistrer le plat</button>`
-          : `<div class="deux-boutons">
-              <button class="bouton secondaire" type="button" data-action="ajouter">Ajouter un aliment</button>
-              <button class="bouton secondaire" type="button" data-action="scanner">Scanner</button>
-            </div>`}
         </section>`;
     }).join('');
 
     return `
-      <div id="ecran-repas" style="display: contents">
-        <header class="entete">
-          <div><h1>Repas</h1><div class="discret">${libelleJour(cle)}</div></div>
+      <div id="ecran-repas" class="sobre">
+        <header class="auj-haut">
+          <div><div class="discret">${libelleJour(cle)}</div><h1>Repas</h1></div>
           <div class="navigation-jour">
             <button class="icone" type="button" data-action="jour-precedent" aria-label="Jour précédent">
               <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M13.5 4L7 11l6.5 7"/></svg>
@@ -55,17 +55,16 @@ const ecranRepas = {
           </div>
         </header>
 
-        <section class="progression" aria-label="Ta journée">
-          <div class="titre-ligne">
-            <span><b id="kcal-mange">0</b> / ${fmt(plan.cible)} kcal</span>
-            <span class="reste" id="kcal-reste"></span>
-          </div>
-          <div class="barre epaisse"><div id="barre-kcal"></div></div>
-          <div class="macros-barres">
+        <section class="carte" aria-label="Ta journée">
+          <div class="auj-ligne"><h2>Calories</h2>${boutonInfo('Les quantités', 'Les quantités sont en grammes. Tu peux les corriger à tout moment : les totaux se mettent à jour.')}</div>
+          <div class="auj-chiffre" id="kcal-reste"></div>
+          <div class="barre epaisse"><div class="accent" id="barre-kcal"></div></div>
+          <div class="discret"><span id="kcal-mange">0</span> / ${fmt(plan.cible)} kcal</div>
+          <div class="auj-macros">
             ${[['p', 'Protéines', plan.proteines], ['g', 'Glucides', plan.glucides], ['l', 'Lipides', plan.lipides]].map(([cle, nom, objectif]) => `
               <div>
-                <div>${nom}</div>
-                <div class="haut"><span><b id="macro-${cle}">0</b> / ${objectif} g</span></div>
+                <span class="discret">${nom}</span>
+                <span><b id="macro-${cle}">0</b><span class="discret"> / ${objectif} g</span></span>
                 <div class="barre"><div id="barre-${cle}"></div></div>
               </div>`).join('')}
           </div>
@@ -73,7 +72,6 @@ const ecranRepas = {
 
         ${cartes}
 
-        <p class="discret">Les quantités sont en grammes. Tu peux les corriger à tout moment : les totaux se mettent à jour.</p>
       </div>`;
   },
 
@@ -145,7 +143,7 @@ function htmlLigneAliment(ligne) {
   return `
     <div class="aliment" data-ligne="${ligne.id}">
       <div class="nom"><span>${nom}</span><span class="discret" data-info></span><span class="discret macros-ligne" data-macros></span></div>
-      <input class="saisie mange" data-champ="mange" inputmode="decimal" value="${valeur(ligne.mange)}" placeholder="${ligne.prevu ?? 'g'}" aria-label="${nom}, mangé en grammes">
+      <span class="avec-unite"><input class="saisie mange" data-champ="mange" inputmode="decimal" value="${valeur(ligne.mange)}" placeholder="${ligne.prevu ?? '0'}" aria-label="${nom}, mangé en grammes"><span class="unite" aria-hidden="true">g</span></span>
       <button class="retirer" type="button" data-action="retirer" aria-label="Retirer ${nom}">${ICONE_CROIX}</button>
     </div>`;
 }
@@ -220,7 +218,7 @@ function mettreAJourChiffres() {
     // Le total du repas : kcal et macros de ce qui est mangé
     const t = totalAliments(liste, 'mange');
     document.getElementById(`macros-${r.id}`).innerHTML =
-      `<span>Total du repas</span><span><b>${fmt(Math.round(t.kcal))} kcal</b> · ${texteMacros(t)}</span>`;
+      `<span>Total</span><span>${texteMacros(t)}</span>`;
   });
 
   // La progression de la journée : la barre passe en orange discret si l'objectif est dépassé
@@ -233,8 +231,7 @@ function mettreAJourChiffres() {
   };
   document.getElementById('kcal-mange').textContent = fmt(kcal);
   const texteReste = document.getElementById('kcal-reste');
-  texteReste.textContent = reste >= 0 ? `reste ${fmt(reste)} kcal` : `+${fmt(-reste)} kcal`;
-  texteReste.classList.toggle('plus', reste < 0);
+  texteReste.innerHTML = `${fmt(Math.abs(reste))} <small>${reste >= 0 ? 'kcal restantes' : 'kcal en trop'}</small>`;
   remplir(document.getElementById('barre-kcal'), kcal, plan.cible);
   [['p', plan.proteines], ['g', plan.glucides], ['l', plan.lipides]].forEach(([cle, objectif]) => {
     const valeur = Math.round(mange[cle]);

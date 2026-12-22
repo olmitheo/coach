@@ -114,29 +114,30 @@ function htmlAllure(s, ref) {
   return `<p class="texte">Phases rapides à <b>${texteAllure(a.fractionne)}</b>, récupération lente. Échauffement et retour au calme vers ${texteAllure(a.facile)}.</p>`;
 }
 
-function htmlPrevu(s, date) {
-  if (!s) return '<p class="discret">Pas de séance prévue.</p>';
-  const ref = referenceSport();
+// Le haut de la carte : le nom, la durée, l'intensité. Le « pourquoi » de la séance est derrière le « i ».
+function htmlPrevuHaut(s) {
+  if (!s) return '<div class="discret">Pas de séance prévue</div>';
+  const pourquoi = [s.pourquoi, s.styleTexte, s.nouveaute, s.progres].filter(Boolean).join('\n\n');
+  const intensite = s.type === 'repos' ? '' : s.legere ? 'Allégée' : { intense: 'Intense', modere: 'Modérée', leger: 'Légère', test: 'Test' }[s.intensite] || '';
   return `
-    <div class="titre-ligne">
-      <h2 class="grand">${echapper(s.titre)}</h2>
-      ${s.duree ? `<span class="discret">${s.duree} min</span>` : ''}
-    </div>
-    ${s.intensite && s.type !== 'repos' ? `<div><span class="etiquette ${s.legere ? 'leger' : s.intensite}">${s.legere ? 'Allégée' : { intense: 'Intense', modere: 'Modérée', leger: 'Légère', test: 'Test', repos: '' }[s.intensite] || ''}</span></div>` : ''}
-    ${s.pourquoi ? `<p class="pourquoi">${echapper(s.pourquoi)}</p>` : ''}
-    ${s.styleTexte ? `<p class="discret">${echapper(s.styleTexte)}</p>` : ''}
-    ${s.nouveaute ? `<p class="discret">${echapper(s.nouveaute)}</p>` : ''}
-    ${s.progres ? `<p class="discret">${echapper(s.progres)}</p>` : ''}
-    ${(() => {
-      const d = courseDeconseillee(date);
-      if (d && s.type === 'cardio' && /footing|longue|fractionne|agilite/.test(s.sorte)) return `<p class="pourquoi">Douleur ${ZONES_DOULEUR[d.zone].texte} notée : pas de course tant que ça fait mal. Remplace par de la mobilité douce ou du repos.</p>`;
-      if (d && s.type === 'padel') return '<p class="pourquoi">Tu as noté une douleur : ne joue pas si elle est encore là.</p>';
-      return '';
-    })()}
+    <div>
+      <div class="auj-ligne"><h2 class="auj-titre">${echapper(s.titre)}</h2>${pourquoi ? boutonInfo('Pourquoi cette séance ?', pourquoi) : ''}</div>
+      <div class="discret">${[s.duree ? `${s.duree} min` : '', intensite].filter(Boolean).join(' · ')}</div>
+    </div>`;
+}
+// Le détail : consignes, allures, exercices
+function htmlPrevuDetail(s, date) {
+  if (!s) return '';
+  const ref = referenceSport();
+  const d = courseDeconseillee(date);
+  const douleur = d && s.type === 'cardio' && /footing|longue|fractionne|agilite/.test(s.sorte) ? `<p class="pourquoi">Douleur ${ZONES_DOULEUR[d.zone].texte} notée : pas de course tant que ça fait mal. Remplace par de la mobilité douce ou du repos.</p>`
+    : d && s.type === 'padel' ? '<p class="pourquoi">Tu as noté une douleur : ne joue pas si elle est encore là.</p>' : '';
+  const contenu = `${douleur}
     ${s.description ? `<p class="texte">${echapper(s.description)}</p>` : ''}
     ${htmlAllure(s, ref)}
     ${s.type === 'test' ? htmlExplicationTest(s) : ''}
     ${htmlExercices(s)}`;
+  return contenu.trim() ? `<div class="detail-seance">${contenu}</div>` : '';
 }
 
 // Une ligne de réel : « Fait comme prévu », « Footing 45 min · 8,1 km · 5:33 / km »…
@@ -198,12 +199,14 @@ const ecranSport = {
     const r = reglagesSport();
     if (!r) {
       return `
-        <header class="entete"><h1>Sport</h1>${boutonProfil()}</header>
+        <div class="sobre">
+        <header class="auj-haut"><h1>Sport</h1>${boutonProfil()}</header>
         <section class="carte">
           <h2 class="grand">Ta semaine de sport</h2>
-          <p class="texte">L’appli construit ta semaine toute seule : muscu, cardio, séances légères, en tenant compte de tes tournois de padel. Commence par quelques réglages.</p>
+          <p class="texte">L’appli construit ta semaine toute seule. Commence par quelques réglages.</p>
           <a class="bouton" href="#sport-reglages">Régler mon sport</a>
-        </section>`;
+        </section>
+        </div>`;
     }
     const auj = cleDuJour();
     const lundi = ajouterJours(lundiDe(auj), 7 * decalageSport);
@@ -237,66 +240,69 @@ const ecranSport = {
     const dejaNote = reels.some((x) => x.statut !== 'ajoutee');
     const enCours = prevu && prevu.type === 'muscu' && brouillonSeance(prevu);
     const estCourse = prevu && prevu.type === 'cardio' && prevu.sorte !== 'agilite';
+    // Un seul bouton principal, les autres choix en liens discrets
+    const lien = (action, nom) => `<button class="lien-discret" type="button" data-action="${action}">${nom}</button>`;
+    const avecBouton = prevu && (prevu.type === 'muscu' || estCourse);
     const actions = prevu && prevu.type !== 'repos' && passe && !dejaNote ? `
-      <div class="actions-seance">
         ${prevu.type === 'muscu' ? `<button class="bouton" type="button" data-action="commencer">${enCours ? 'Reprendre la séance' : 'Commencer'}</button>` : ''}
         ${estCourse ? '<button class="bouton" type="button" data-action="course">Noter ma séance</button>' : ''}
-        ${prevu.type !== 'muscu' && !estCourse ? '<button class="bouton" type="button" data-action="fait">Fait comme prévu</button>' : ''}
-        <div class="deux-boutons">
-          ${prevu.type === 'muscu' || estCourse ? '<button class="bouton secondaire" type="button" data-action="fait">Fait comme prévu</button>' : '<button class="bouton secondaire" type="button" data-action="autre">J’ai fait autre chose</button>'}
-          <button class="bouton secondaire" type="button" data-action="pas-faite">Pas faite</button>
-        </div>
-        ${prevu.type === 'muscu' || estCourse ? '<button class="lien" type="button" data-action="autre">J’ai fait autre chose</button>' : ''}
-        ${htmlVersionLegere(plan, d)}
-      </div>` : (prevu && !passe && prevu.type !== 'repos' ? `<p class="discret">À faire ${d === ajouterJours(auj, 1) ? 'demain' : `le ${dateLongue(d).toLowerCase()}`}.</p>` : '');
+        ${avecBouton ? '' : '<button class="bouton" type="button" data-action="fait">Fait comme prévu</button>'}
+        <div class="liens-discrets">
+          ${avecBouton ? lien('fait', 'Fait comme prévu') : ''}
+          ${htmlVersionLegere(plan, d)}
+          ${lien('autre', 'J’ai fait autre chose')}
+          ${lien('pas-faite', 'Pas faite')}
+        </div>` : '';
 
     return `
-      <div id="ecran-sport" style="display: contents">
-        <header class="entete"><h1>Sport</h1>${boutonProfil()}</header>
+      <div id="ecran-sport" class="sobre">
+        <header class="auj-haut"><h1>Sport</h1>${boutonProfil()}</header>
 
         ${proposition ? `
-        <section class="carte proposition">
-          <h2>Passer au niveau supérieur ?</h2>
-          <p class="texte">Tes séances de ${proposition.discipline === 'muscu' ? 'muscu' : 'course'} sont notées faciles depuis 3 semaines. Tu peux passer de « ${NIVEAUX_SPORT[proposition.actuel].nom} » à « ${NIVEAUX_SPORT[proposition.suivant].nom} » : ${NIVEAUX_SPORT[proposition.suivant].detail.toLowerCase()}.</p>
-          <div class="deux-boutons">
-            <button class="bouton secondaire" type="button" data-action="niveau-plus-tard" data-discipline="${proposition.discipline}">Plus tard</button>
-            <button class="bouton" type="button" data-action="niveau-accepter" data-discipline="${proposition.discipline}">Passer au niveau</button>
-          </div>
+        <section class="carte">
+          <div class="auj-ligne"><h2 class="grand">Passer au niveau supérieur ?</h2>${boutonInfo('Pourquoi ce niveau ?', `Tes séances de ${proposition.discipline === 'muscu' ? 'muscu' : 'course'} sont notées faciles depuis 3 semaines. Tu peux passer de « ${NIVEAUX_SPORT[proposition.actuel].nom} » à « ${NIVEAUX_SPORT[proposition.suivant].nom} » : ${NIVEAUX_SPORT[proposition.suivant].detail.toLowerCase()}.`)}</div>
+          <div class="discret">${proposition.discipline === 'muscu' ? 'Muscu' : 'Course'} : ${NIVEAUX_SPORT[proposition.suivant].nom}</div>
+          <button class="bouton" type="button" data-action="niveau-accepter" data-discipline="${proposition.discipline}">Passer au niveau</button>
+          <button class="lien-discret" type="button" data-action="niveau-plus-tard" data-discipline="${proposition.discipline}">Plus tard</button>
         </section>` : ''}
 
         <div class="choix-semaine">
-          <button class="lien" type="button" data-semaine="-1">‹ Précédente</button>
+          <button class="lien" type="button" data-semaine="-1" aria-label="Semaine précédente">‹</button>
           <span>Du ${dateCourte(lundi)} au ${dateCourte(ajouterJours(lundi, 6))}</span>
-          <button class="lien" type="button" data-semaine="1" ${decalageSport >= 1 ? 'disabled' : ''}>Suivante ›</button>
+          <button class="lien" type="button" data-semaine="1" aria-label="Semaine suivante" ${decalageSport >= 1 ? 'disabled' : ''}>›</button>
         </div>
 
         <div class="bandeau-semaine">${bandeau}</div>
 
-        <section class="tournois">
-          <div class="titre-ligne"><h2>Tournois de padel</h2><span class="discret">touche les jours</span></div>
-          <div class="pastilles jours" role="group" aria-label="Jours de tournoi de padel">${tournois}</div>
-        </section>
-
-        ${plan.allegee ? `<p class="pourquoi">${{
+        ${plan.allegee ? `<div class="titre-info discret"><span>${{ reprise: 'Semaine de reprise', maintien: 'Semaine de maintien' }[plan.allegee] || 'Semaine allégée'}</span>${boutonInfo('Semaine plus légère', {
           reprise: 'Semaine de reprise après ta pause : une séance de moins, et des séances de muscu plus courtes.',
           maintien: 'Semaine de maintien entre deux phases : une séance de moins, et des séances de muscu plus courtes.'
-        }[plan.allegee] || 'Semaine allégée : tu as noté plusieurs séances « dures » la semaine dernière. Une séance de moins pour bien récupérer.'}</p>` : ''}
+        }[plan.allegee] || 'Tu as noté plusieurs séances « dures » la semaine dernière. Une séance de moins pour bien récupérer.')}</div>` : ''}
         ${douleursActives(d).map((x) => `
-        <section class="carte douleur">
-          <p class="texte"><b>Douleur ${ZONES_DOULEUR[x.zone].texte}</b>, notée le ${dateCourte(x.date)} : les exercices qui sollicitent cette zone sont retirés jusqu’au ${dateCourte(ajouterJours(x.date, JOURS_DOULEUR))}, et les charges n’augmentent pas. Ne t’entraîne pas sur une douleur. Si elle dure plus de quelques jours, consulte un médecin ou un kiné.</p>
-          <button class="lien gauche-lien" type="button" data-action="douleur-passee" data-seance="${x.seanceId}">La douleur est passée</button>
+        <section class="carte">
+          <div class="auj-ligne"><h2 class="grand">Douleur ${ZONES_DOULEUR[x.zone].texte}</h2>${boutonInfo('Douleur notée', `Notée le ${dateCourte(x.date)} : les exercices qui sollicitent cette zone sont retirés jusqu’au ${dateCourte(ajouterJours(x.date, JOURS_DOULEUR))}, et les charges n’augmentent pas.`)}</div>
+          <div class="discret">Ne t’entraîne pas sur une douleur. Si elle dure plus de quelques jours, consulte un médecin ou un kiné.</div>
+          <button class="lien-discret" type="button" data-action="douleur-passee" data-seance="${x.seanceId}">La douleur est passée</button>
         </section>`).join('')}
 
         <section class="carte seance-du-jour">
-          <div class="discret">${dateLongue(d)}${d === auj ? ' · aujourd’hui' : ''}</div>
-          ${htmlPrevu(prevu, d)}
+          <div class="discret">${dateLongue(d)}</div>
+          ${htmlPrevuHaut(prevu)}
           ${htmlReels(d)}
           ${htmlActivites(d)}
           ${actions}
+          ${htmlPrevuDetail(prevu, d)}
         </section>
 
-        ${d <= auj ? '<button class="bouton secondaire" type="button" data-action="ajouter">Ajouter une séance non prévue</button>' : ''}
-        <p class="discret">Ce que tu as vraiment fait compte pour tes statistiques et tes allures. Quand tu notes autre chose que le prévu, la suite de la semaine se réorganise.</p>
+        ${passe ? `<div class="liens-discrets titre-info">
+          <button class="lien-discret" type="button" data-action="ajouter">Ajouter une séance non prévue</button>
+          ${boutonInfo('Ce que tu as vraiment fait', 'Ce que tu as vraiment fait compte pour tes statistiques et tes allures. Quand tu notes autre chose que le prévu, la suite de la semaine se réorganise.')}
+        </div>` : ''}
+
+        <section class="carte">
+          <div class="auj-ligne"><h2>Tournois de padel</h2>${boutonInfo('Tournois de padel', 'Touche les jours où tu joues un tournoi : le reste de la semaine se réorganise autour.')}</div>
+          <div class="pastilles jours" role="group" aria-label="Jours de tournoi de padel">${tournois}</div>
+        </section>
       </div>`;
   },
 

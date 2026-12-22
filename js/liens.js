@@ -224,13 +224,12 @@ function htmlLiensPersonnels() {
   const l = etat.profil && etat.profil.liens;
   const liste = (l && l.liste) || [];
   return `
-    <section>
-      <h2>Ce qu’on remarque</h2>
+    <section class="carte">
+      <div class="auj-ligne"><h2>Ce qu’on remarque</h2>${boutonInfo('Ce qu’on remarque', `Mis à jour chaque dimanche, avec le bilan${l ? ` (dernier calcul : ${dateCourte(l.date)}${l.donnees ? `, sur ${l.donnees.nuits} nuits et ${l.donnees.recups} récups Whoop${l.donnees.depuis ? ` depuis le ${dateCourte(l.donnees.depuis)}` : ''}` : ''})` : ''}. Il faut au moins 20 jours dans chaque groupe comparé, et un écart net.\n\nCe sont des observations sur tes données, pas des causes certaines ni des conseils médicaux.`)}</div>
       ${liste.length
         ? `<ul class="liens-perso">${liste.map((x) => `<li>${echapper(x.texte)}</li>`).join('')}</ul>`
-        : '<p class="discret">Pas encore assez de données pour remarquer un lien : il faut au moins 20 jours dans chaque groupe comparé, et un écart net.</p>'}
-      <p class="discret">Mis à jour chaque dimanche, avec le bilan${l ? ` (dernier calcul : ${dateCourte(l.date)}${l.donnees ? `, sur ${l.donnees.nuits} nuits et ${l.donnees.recups} récups Whoop${l.donnees.depuis ? ` depuis le ${dateCourte(l.donnees.depuis)}` : ''}` : ''})` : ''}. Ce sont des observations sur tes données, pas des causes certaines ni des conseils médicaux.</p>
-      ${l && l.details ? `<details class="detail-liens"><summary>Détail des calculs</summary>
+        : '<p class="discret">Pas encore assez de données</p>'}
+      ${l && l.details ? `<details class="detail-liens pli" data-pli="liens"${plisOuverts.has('liens') ? ' open' : ''}><summary>Détail des calculs</summary>
         <ul>${l.details.map((d) => `<li><b>${echapper(d.nom)}</b><br>
           ${echapper(d.groupes[0])} : ${d.na} j${d.ma !== null ? ` (moy. ${fmt(d.ma, 1)})` : ''} · ${echapper(d.groupes[1])} : ${d.nb} j${d.mb !== null ? ` (moy. ${fmt(d.mb, 1)})` : ''}<br>
           ${d.ecart !== null ? `Écart : ${d.ecart > 0 ? '+' : ''}${fmt(d.ecart, 1)} ${echapper(d.unite)}. ` : ''}${d.retenu ? 'Affiché.' : `Pas affiché : ${echapper(d.raison)}.`}</li>`).join('')}</ul>

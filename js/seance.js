@@ -217,12 +217,12 @@ function htmlRecords() {
   const lignesCourse = DISTANCES_RECORD.filter((d) => course[d.nom]).map((d) => [d.nom, course[d.nom]]);
   const ligne = (nom, valeur, date) => `<div class="ligne"><span>${echapper(nom)}<span class="discret" style="display: block">${dateCourte(date)}</span></span><span class="valeur">${valeur}</span></div>`;
   return `
-    <section>
+    <section class="carte">
       <h2>Mes records</h2>
       ${lignesMuscu.length || lignesCourse.length ? `
-        ${lignesCourse.length ? `<div class="rubrique">Course : meilleure allure</div><div class="liste">${lignesCourse.map(([nom, c]) => ligne(nom, `${texteAllure(c.allure)}`, c.date)).join('')}</div>` : ''}
-        ${lignesMuscu.length ? `<div class="rubrique">Muscu : charge la plus lourde</div><div class="liste">${lignesMuscu.map(([id, m]) => ligne(nomExercice(id), `${fmt(m.kg, m.kg % 1 ? 1 : 0)} kg × ${m.reps}`, m.date)).join('')}</div>` : ''}`
-      : '<p class="discret">Tes records apparaîtront ici quand tu noteras tes charges pendant la séance, ou la distance de tes courses.</p>'}
+        ${lignesCourse.length ? `<div class="liste">${lignesCourse.map(([nom, c]) => ligne(nom, `${texteAllure(c.allure)}`, c.date)).join('')}</div>` : ''}
+        ${lignesMuscu.length ? `<details class="pli" data-pli="records"${plisOuverts.has('records') ? ' open' : ''}><summary>Muscu, charge la plus lourde (${lignesMuscu.length})</summary><div class="liste">${lignesMuscu.map(([id, m]) => ligne(nomExercice(id), `${fmt(m.kg, m.kg % 1 ? 1 : 0)} kg × ${m.reps}`, m.date)).join('')}</div></details>` : ''}`
+      : '<p class="discret">Note tes charges ou la distance de tes courses pour les voir ici.</p>'}
     </section>`;
 }
 

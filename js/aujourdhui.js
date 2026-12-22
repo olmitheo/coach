@@ -11,7 +11,7 @@ const ecranAujourdhui = {
     const rappels = [htmlMessageFlamme(), htmlCartesParcours(), htmlAccesBilan(true), htmlProposition(), htmlRappelPesee()].join('');
 
     return `
-      <div class="auj">
+      <div class="sobre">
         <header class="auj-haut">
           <div>
             <div class="discret">${dateLongue(cle)}</div>

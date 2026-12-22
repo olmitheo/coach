@@ -46,16 +46,13 @@ function htmlCompteARebours() {
   }
   return `
     <section class="carte" aria-label="Compte à rebours vers ton objectif">
-      <div class="titre-ligne">
-        <h2 class="grand">Semaine ${c.semaine} sur ${c.totalSemaines}</h2>
-        <span class="fort">encore ${fmt(c.reste, 1)} kg</span>
-      </div>
+      <div class="auj-ligne"><h2>Objectif ${fmt(vise, 1)} kg</h2>${c.dateFin ? boutonInfo('Date estimée', `Au rythme actuel, objectif atteint vers le ${dateCourte(c.dateFin).replace(/\.$/, '')}. Le nombre de semaines s’ajuste chaque jour selon ton poids moyen.`) : ''}</div>
+      <div class="auj-titre">Encore ${fmt(c.reste, 1)} kg</div>
       <div class="barre epaisse"><div style="width: ${Math.round(c.fait * 100)}%"></div></div>
       <div class="titre-ligne discret">
-        <span>Départ ${fmt(c.debut.kg, 1)} kg, le ${dateCourte(c.debut.date)}</span>
-        <span>Objectif ${fmt(vise, 1)} kg</span>
+        <span>Départ ${fmt(c.debut.kg, 1)} kg</span>
+        <span>Semaine ${c.semaine} sur ${c.totalSemaines}</span>
       </div>
-      ${c.dateFin ? `<p class="discret">Au rythme actuel, objectif atteint vers le ${dateCourte(c.dateFin).replace(/\.$/, '')}. Le nombre de semaines s’ajuste chaque jour selon ton poids moyen.</p>` : ''}
     </section>`;
 }
 
@@ -225,7 +222,6 @@ function htmlAccesBilan(accueil) {
     <a class="carte acces-bilan${dimanche ? ' pret' : ''}" href="#bilan" data-bilan>
       <span>
         <span class="fort">${dimanche ? 'Ton bilan de la semaine est prêt' : 'Bilan de la semaine en cours'}</span>
-        <span class="discret">Poids, repas et objectif de la semaine prochaine</span>
       </span>
       <svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 4L15 11l-6.5 7"/></svg>
     </a>`;
@@ -297,13 +293,12 @@ function htmlFlamme() {
     <section class="carte">
       <div class="titre-ligne">
         <h2 class="grand flamme-titre">${ICONE_FLAMME} ${f.serie} jour${f.serie > 1 ? 's' : ''}</h2>
-        <span class="discret">Record : ${f.record} jour${f.record > 1 ? 's' : ''}</span>
+        ${boutonInfo('La flamme', `+1 chaque jour où tu ouvres l’appli. ${f.jokers < JOKERS_MAXIMUM ? `Prochain joker dans ${prochain} jour${prochain > 1 ? 's' : ''}. ` : ''}Si tu oublies un jour, un joker s’utilise tout seul quand tu reviens dans les 48 h.`)}
       </div>
       <div class="titre-ligne">
-        <span>Jokers en réserve</span>
+        <span class="discret">Record : ${f.record} jour${f.record > 1 ? 's' : ''} · Jokers</span>
         <span class="jokers" aria-label="${f.jokers} joker${f.jokers > 1 ? 's' : ''} sur ${JOKERS_MAXIMUM}">${Array.from({ length: JOKERS_MAXIMUM }, (_, i) => `<span class="joker${i < f.jokers ? ' plein' : ''}"></span>`).join('')}</span>
       </div>
-      <p class="discret">+1 chaque jour où tu ouvres l’appli. ${f.jokers < JOKERS_MAXIMUM ? `Prochain joker dans ${prochain} jour${prochain > 1 ? 's' : ''}. ` : ''}Si tu oublies un jour, un joker s’utilise tout seul quand tu reviens dans les 48 h.</p>
     </section>`;
 }
 

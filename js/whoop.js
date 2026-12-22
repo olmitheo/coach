@@ -463,21 +463,20 @@ function htmlSommeilRecuperation() {
   const auj = cleDuJour();
   const jours = Array.from({ length: 7 }, (_, i) => ajouterJours(auj, -i));
   const lignes = jours.map((d) => ({ d, s: sommeilDu(d), r: recuperationDu(d) })).filter((x) => x.s || x.r);
-  if (!lignes.length) return `<section><h2>Sommeil et récupération</h2><p class="discret">Pas encore de données Whoop sur les 7 derniers jours.</p></section>`;
+  if (!lignes.length) return '<section class="carte"><h2>Sommeil et récupération</h2><div class="discret">Pas encore de données Whoop cette semaine</div></section>';
   const dernier = lignes[0];
   return `
-    <section>
-      <h2>Sommeil et récupération</h2>
+    <section class="carte">
+      <h2>Sommeil et récupération${dernier.d === auj ? '' : `, ${dateCourte(dernier.d)}`}</h2>
       <div class="chiffres-whoop">
         ${dernier.r ? `<div><span class="discret">Récupération</span><b class="recup-${couleurRecup(dernier.r.score)}">${fmt(dernier.r.score)} %</b></div>` : ''}
         ${dernier.s ? `<div><span class="discret">Sommeil</span><b>${texteMinutes(dernier.s.minutes)}</b></div>` : ''}
         ${dernier.r && dernier.r.vfc ? `<div><span class="discret">VFC</span><b>${fmt(Math.round(dernier.r.vfc))} ms</b></div>` : ''}
         ${dernier.r && dernier.r.fcRepos ? `<div><span class="discret">FC repos</span><b>${fmt(dernier.r.fcRepos)}</b></div>` : ''}
       </div>
-      <p class="discret">${dernier.d === auj ? 'Cette nuit' : dateCourte(dernier.d)}, d’après ton Whoop.</p>
-      <div class="liste">
+      <details class="pli" data-pli="whoop"${plisOuverts.has('whoop') ? ' open' : ''}><summary>7 derniers jours</summary><div class="liste">
         ${lignes.map(({ d, s, r }) => `<div class="ligne"><span>${d === auj ? 'Aujourd’hui' : dateCourte(d)}</span><span class="valeur">${s ? texteMinutes(s.minutes) : '–'} · ${r ? `<span class="recup-${couleurRecup(r.score)}">${fmt(r.score)} %</span>` : '–'}</span></div>`).join('')}
-      </div>
+      </div></details>
     </section>`;
 }
 

@@ -42,3 +42,12 @@ function demander(titre, texte, { oui = 'Confirmer', non = 'Annuler', danger = f
     { nom: non, valeur: false, style: 'secondaire' }
   ]);
 }
+
+// La petite icône « i » : l'explication s'ouvre dans un message, au lieu d'être affichée en permanence
+function boutonInfo(titre, texte) {
+  return `<button class="info" type="button" data-aide="${echapper(titre)}" data-aide-texte="${echapper(texte)}" aria-label="Explication : ${echapper(titre)}">i</button>`;
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-aide]');
+  if (b) informer(b.dataset.aide, b.dataset.aideTexte);
+});

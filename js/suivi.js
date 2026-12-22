@@ -2,6 +2,7 @@
 // suivi.js : les pesées, le poids moyen sur 7 jours et la courbe
 // ============================================================
 
+const plisOuverts = new Set(); // les listes dépliées restent ouvertes quand l'écran se redessine
 let periodeSuivi = 28; // nombre de jours montrés : 28, 91 ou 365
 
 const ecranSuivi = {
@@ -18,7 +19,7 @@ const ecranSuivi = {
         if (m !== null && j < aujourdhui) {
           const ecart = moyenne - m;
           const signe = ecart > 0.05 ? '+' : ecart < -0.05 ? '−' : '';
-          evolution = `${signe}${fmt(Math.abs(ecart), 1)} kg<div class="discret">depuis le ${dateCourte(j)}</div>`;
+          evolution = `${signe}${fmt(Math.abs(ecart), 1)} kg depuis le ${dateCourte(j)}`;
           break;
         }
       }
@@ -30,34 +31,20 @@ const ecranSuivi = {
     const recentes = etat.pesees.slice().sort((a, b) => b.date.localeCompare(a.date)).slice(0, 10);
 
     return `
-      <div id="ecran-suivi" style="display: contents">
-        <header class="entete"><h1>Suivi</h1>${boutonProfil()}</header>
+      <div id="ecran-suivi" class="sobre">
+        <header class="auj-haut"><h1>Suivi</h1>${boutonProfil()}</header>
 
-        ${enPause() ? '' : htmlCartePalier()}
-        ${htmlCompteARebours()}
-        ${htmlAccesBilan(false)}
-
-        <section>
+        <section class="carte">
+          <div class="auj-ligne"><h2>Poids moyen sur 7 jours</h2>${boutonInfo('Poids moyen', 'Pèse-toi le matin, à jeun. Le poids varie chaque jour avec l’eau et le sel : la moyenne sur 7 jours montre la vraie tendance.')}</div>
+          <div class="auj-chiffre">${moyenne !== null ? fmt(moyenne, 1) : '–'} <small>kg</small></div>
+          ${evolution ? `<div class="discret">${evolution}</div>` : ''}
+          ${htmlGraphique(debut, aujourdhui)}
           <div class="onglets-periode">
             ${periode(28, '4 semaines')}${periode(91, '3 mois')}${periode(365, '1 an')}
           </div>
-          <div class="titre-ligne" style="align-items: flex-end">
-            <div>
-              <div class="discret">Poids moyen sur 7 jours</div>
-              <div class="gros-chiffre">${moyenne !== null ? fmt(moyenne, 1) : '–'} <small>kg</small></div>
-            </div>
-            <span>${evolution}</span>
-          </div>
-          ${htmlGraphique(debut, aujourdhui)}
         </section>
 
-        ${htmlFlamme()}
-
-        ${htmlSommeilRecuperation()}
-        ${htmlLiensPersonnels()}
-        ${htmlRecords()}
-
-        <section>
+        <section class="carte">
           <h2>Ajouter une pesée</h2>
           <form class="ajout-pesee" id="form-pesee" novalidate>
             <label class="champ champ-date">Date<input class="saisie" type="date" name="date" value="${aujourdhui}" max="${aujourdhui}"></label>
@@ -65,27 +52,34 @@ const ecranSuivi = {
             <button class="bouton" type="submit">Ajouter</button>
           </form>
           <div class="erreurs" id="erreur-pesee" role="alert"></div>
-          <p class="discret">Pèse-toi le matin, à jeun. Le poids varie chaque jour avec l'eau et le sel : la moyenne sur 7 jours montre la vraie tendance.</p>
+          <details class="pli" data-pli="pesees"${plisOuverts.has('pesees') ? ' open' : ''}>
+            <summary>Dernières pesées</summary>
+            <div class="liste">
+              ${recentes.length ? recentes.map((p) => `
+                <div class="ligne">
+                  <span>${dateLongue(p.date)}</span>
+                  <span style="display: flex; align-items: center; gap: 4px">
+                    <span class="valeur fort">${fmt(p.kg, 1)} kg</span>
+                    <button class="icone droite" type="button" data-supprimer="${p.date}" aria-label="Supprimer la pesée du ${dateLongue(p.date).toLowerCase()}" style="color: var(--discret)">${ICONE_CROIX}</button>
+                  </span>
+                </div>`).join('') : '<p class="discret">Aucune pesée pour l’instant.</p>'}
+            </div>
+          </details>
         </section>
 
-        <section>
-          <h2>Dernières pesées</h2>
-          <div class="liste">
-            ${recentes.length ? recentes.map((p) => `
-              <div class="ligne">
-                <span>${dateLongue(p.date)}</span>
-                <span style="display: flex; align-items: center; gap: 4px">
-                  <span class="valeur fort">${fmt(p.kg, 1)} kg</span>
-                  <button class="icone droite" type="button" data-supprimer="${p.date}" aria-label="Supprimer la pesée du ${dateLongue(p.date).toLowerCase()}" style="color: var(--discret)">${ICONE_CROIX}</button>
-                </span>
-              </div>`).join('') : '<p class="discret" style="padding: 12px 0">Aucune pesée pour l\'instant.</p>'}
-          </div>
-        </section>
+        ${enPause() ? '' : htmlCartePalier()}
+        ${htmlCompteARebours()}
+        ${htmlAccesBilan(false)}
+        ${htmlSommeilRecuperation()}
+        ${htmlFlamme()}
+        ${htmlRecords()}
+        ${htmlLiensPersonnels()}
       </div>`;
   },
 
   brancher() {
     const zone = document.getElementById('ecran-suivi');
+    zone.querySelectorAll('[data-pli]').forEach((p) => p.addEventListener('toggle', () => { plisOuverts[p.open ? 'add' : 'delete'](p.dataset.pli); }));
 
     zone.addEventListener('click', async (e) => {
       const boutonPeriode = e.target.closest('[data-periode]');
@@ -122,7 +116,7 @@ const ecranSuivi = {
 function htmlGraphique(debut, fin) {
   const pesees = etat.pesees.filter((p) => p.date >= debut && p.date <= fin);
   if (pesees.length === 0) {
-    return '<p class="carte texte">Ajoute une pesée pour voir apparaître ta courbe.</p>';
+    return '<p class="discret">Ajoute une pesée pour voir apparaître ta courbe.</p>';
   }
 
   const L = 350, H = 180;
