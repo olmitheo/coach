@@ -32,6 +32,19 @@ function compteARebours() {
   return { atteint: false, semaine, totalSemaines: semaine - 1 + Math.max(1, restantes), reste, debut, fait, actuel, dateFin: plan.dateFin };
 }
 
+// L'avancée vers le poids visé : la barre, le départ, la semaine et la date estimée
+function htmlAvanceeObjectif(c) {
+  return `
+    <div class="avancee-objectif">
+      <div class="barre epaisse" role="img" aria-label="${Math.round(c.fait * 100)} % de l’objectif"><div style="width: ${Math.round(c.fait * 100)}%"></div></div>
+      <div class="titre-ligne discret">
+        <span>Départ ${fmt(c.debut.kg, 1)} kg</span>
+        <span>Semaine ${c.semaine} sur ${c.totalSemaines}</span>
+      </div>
+      ${c.dateFin ? `<div class="titre-info discret"><span>Vers le ${dateCourte(c.dateFin)}</span>${boutonInfo('Date estimée', `Au rythme actuel, objectif atteint vers le ${dateCourte(c.dateFin).replace(/\.$/, '')}. Le nombre de semaines s’ajuste chaque jour selon ton poids moyen.`)}</div>` : ''}
+    </div>`;
+}
+// La carte seule, quand il n'y a pas de palier (prise de masse, pause)
 function htmlCompteARebours() {
   const c = compteARebours();
   if (!c) return '';
@@ -46,13 +59,9 @@ function htmlCompteARebours() {
   }
   return `
     <section class="carte" aria-label="Compte à rebours vers ton objectif">
-      <div class="auj-ligne"><h2>Objectif ${fmt(vise, 1)} kg</h2>${c.dateFin ? boutonInfo('Date estimée', `Au rythme actuel, objectif atteint vers le ${dateCourte(c.dateFin).replace(/\.$/, '')}. Le nombre de semaines s’ajuste chaque jour selon ton poids moyen.`) : ''}</div>
+      <h2>Objectif ${fmt(vise, 1)} kg</h2>
       <div class="auj-titre">Encore ${fmt(c.reste, 1)} kg</div>
-      <div class="barre epaisse"><div style="width: ${Math.round(c.fait * 100)}%"></div></div>
-      <div class="titre-ligne discret">
-        <span>Départ ${fmt(c.debut.kg, 1)} kg</span>
-        <span>Semaine ${c.semaine} sur ${c.totalSemaines}</span>
-      </div>
+      ${htmlAvanceeObjectif(c)}
     </section>`;
 }
 

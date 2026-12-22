@@ -482,18 +482,21 @@ function htmlSommeilRecuperation() {
   const lignes = jours.map((d) => ({ d, s: sommeilDu(d), r: recuperationDu(d) })).filter((x) => x.s || x.r);
   if (!lignes.length) return '<section class="carte"><h2>Sommeil et récupération</h2><div class="discret">Pas encore de données Whoop cette semaine</div></section>';
   const dernier = lignes[0];
+  const autres = [ // en plus petit : la variabilité et la fréquence cardiaque au repos
+    dernier.r && dernier.r.vfc ? `VFC ${fmt(Math.round(dernier.r.vfc))} ms` : '',
+    dernier.r && dernier.r.fcRepos ? `FC repos ${fmt(dernier.r.fcRepos)}` : ''
+  ].filter(Boolean);
   return `
     <section class="carte">
       <h2>Sommeil et récupération${dernier.d === auj ? '' : `, ${dateCourte(dernier.d)}`}</h2>
       <div class="chiffres-whoop">
         ${dernier.r ? `<div><span class="discret">Récupération</span><b class="recup-${couleurRecup(dernier.r.score)}">${fmt(dernier.r.score)} %</b></div>` : ''}
         ${dernier.s ? `<div><span class="discret">Sommeil</span><b>${texteMinutes(dernier.s.minutes)}</b></div>` : ''}
-        ${dernier.r && dernier.r.vfc ? `<div><span class="discret">VFC</span><b>${fmt(Math.round(dernier.r.vfc))} ms</b></div>` : ''}
-        ${dernier.r && dernier.r.fcRepos ? `<div><span class="discret">FC repos</span><b>${fmt(dernier.r.fcRepos)}</b></div>` : ''}
       </div>
-      <details class="pli" data-pli="whoop"${plisOuverts.has('whoop') ? ' open' : ''}><summary>7 derniers jours</summary><div class="liste">
+      ${autres.length ? `<div class="discret">${autres.join(' · ')}</div>` : ''}
+      ${htmlPli('whoop', 'Voir les 7 derniers jours', 'Sommeil et récupération, jour par jour', `<div class="liste">
         ${lignes.map(({ d, s, r }) => `<div class="ligne"><span>${d === auj ? 'Aujourd’hui' : dateCourte(d)}</span><span class="valeur">${s ? texteMinutes(s.minutes) : '–'} · ${r ? `<span class="recup-${couleurRecup(r.score)}">${fmt(r.score)} %</span>` : '–'}</span></div>`).join('')}
-      </div></details>
+      </div>`)}
     </section>`;
 }
 

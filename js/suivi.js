@@ -44,15 +44,14 @@ const ecranSuivi = {
         </section>
 
         <section class="carte">
-          <h2>Ajouter une pesée</h2>
+          <h2>Me peser</h2>
           <form class="ajout-pesee" id="form-pesee" novalidate>
-            <label class="champ champ-date">Date<input class="saisie" type="date" name="date" value="${aujourdhui}" max="${aujourdhui}"></label>
-            <label class="champ">Poids<span class="avec-unite"><input class="saisie" name="kg" inputmode="decimal" placeholder="87,5"><span class="unite">kg</span></span></label>
+            <span class="avec-unite"><input class="saisie" name="kg" inputmode="decimal" placeholder="87,5" aria-label="Ton poids en kilos"><span class="unite">kg</span></span>
             <button class="bouton" type="submit">Ajouter</button>
+            ${htmlPli('date-pesee', 'Jour de la pesée', dateLongue(aujourdhui), `<input class="saisie" type="date" name="date" value="${aujourdhui}" max="${aujourdhui}" aria-label="Jour de la pesée">`)}
           </form>
           <div class="erreurs" id="erreur-pesee" role="alert"></div>
-          <details class="pli" data-pli="pesees"${plisOuverts.has('pesees') ? ' open' : ''}>
-            <summary>Dernières pesées</summary>
+          ${htmlPli('pesees', 'Dernières pesées', recentes.length ? `${dateLongue(recentes[0].date)} : ${fmt(recentes[0].kg, 1)} kg` : 'Aucune pour l’instant', `
             <div class="liste">
               ${recentes.length ? recentes.map((p) => `
                 <div class="ligne">
@@ -62,12 +61,10 @@ const ecranSuivi = {
                     <button class="icone droite" type="button" data-supprimer="${p.date}" aria-label="Supprimer la pesée du ${dateLongue(p.date).toLowerCase()}" style="color: var(--discret)">${ICONE_CROIX}</button>
                   </span>
                 </div>`).join('') : '<p class="discret">Aucune pesée pour l’instant.</p>'}
-            </div>
-          </details>
+            </div>`)}
         </section>
 
-        ${enPause() ? '' : htmlCartePalier()}
-        ${htmlCompteARebours()}
+        ${(enPause() ? '' : htmlCartePalier()) || htmlCompteARebours()}
         ${htmlAccesBilan(false)}
         ${htmlSommeilRecuperation()}
         ${htmlFlamme()}
@@ -91,6 +88,12 @@ const ecranSuivi = {
         sauver();
         afficher();
       }
+    });
+
+    // Le jour choisi se lit même quand le volet est fermé
+    const formPesee = document.getElementById('form-pesee');
+    formPesee.date.addEventListener('change', () => {
+      formPesee.querySelector('.pli-noms').textContent = formPesee.date.value ? dateLongue(formPesee.date.value) : 'Choisis une date';
     });
 
     document.getElementById('form-pesee').addEventListener('submit', (e) => {

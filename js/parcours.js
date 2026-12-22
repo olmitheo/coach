@@ -352,12 +352,14 @@ function htmlCartePalier() {
   const { numero, cible, reste, pourcent } = chiffresPalier();
   const semaine = Math.min(pc.phase.semaines, Math.floor(Math.max(0, ecartEnJours(pc.phase.debut, auj)) / 7) + 1);
   const maintien = enMaintienPrevu(auj);
+  const c = compteARebours(); // l'objectif final, replié sous le palier
   return `
     <section class="carte palier" id="carte-palier">
       <h2>Palier ${numero} sur ${pc.paliers.length}</h2>
       <div class="auj-titre">Prochain palier : ${fmt(cible, 1)} kg</div>
       <div class="barre epaisse" role="img" aria-label="${pourcent} % du palier"><div class="accent" style="width: ${pourcent}%"></div></div>
       <div class="titre-ligne discret"><span>Encore ${fmt(reste, 1)} kg</span><span>${maintien ? `Maintien jusqu’au ${dateCourte(pc.maintien.fin)}` : `Phase ${pc.phase.numero}, semaine ${semaine} sur ${pc.phase.semaines}`}</span></div>
+      ${c && !c.atteint ? htmlPli('objectif', `Objectif final : ${fmt(etat.profil.poidsVise, 1)} kg`, `Encore ${fmt(c.reste, 1)} kg · semaine ${c.semaine} sur ${c.totalSemaines}`, htmlAvanceeObjectif(c)) : ''}
     </section>`;
 }
 

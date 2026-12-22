@@ -221,7 +221,7 @@ function htmlRecords() {
       <h2>Mes records</h2>
       ${lignesMuscu.length || lignesCourse.length ? `
         ${lignesCourse.length ? `<div class="liste">${lignesCourse.map(([nom, c]) => ligne(nom, `${texteAllure(c.allure)}`, c.date)).join('')}</div>` : ''}
-        ${lignesMuscu.length ? `<details class="pli" data-pli="records"${plisOuverts.has('records') ? ' open' : ''}><summary>Muscu, charge la plus lourde (${lignesMuscu.length})</summary><div class="liste">${lignesMuscu.map(([id, m]) => ligne(nomExercice(id), `${fmt(m.kg, m.kg % 1 ? 1 : 0)} kg × ${m.reps}`, m.date)).join('')}</div></details>` : ''}`
+        ${lignesMuscu.length ? `${htmlPli('records', `Muscu, charge la plus lourde · ${lignesMuscu.length}`, lignesMuscu.map(([id]) => nomExercice(id)).join(', '), `<div class="liste">${lignesMuscu.map(([id, m]) => ligne(nomExercice(id), `${fmt(m.kg, m.kg % 1 ? 1 : 0)} kg × ${m.reps}`, m.date)).join('')}</div>`)}` : ''}`
       : '<p class="discret">Note tes charges ou la distance de tes courses pour les voir ici.</p>'}
     </section>`;
 }

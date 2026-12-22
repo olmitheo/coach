@@ -695,3 +695,11 @@ html[data-theme="nuit"] .effort-whoop, html[data-theme="sapin"] .effort-whoop { 
 .sobre .pli-detail > .discret { margin: 0 0 12px; }
 .sobre .seance-du-jour { gap: 14px; }
 .notes-reel { display: flex; flex-direction: column; gap: 4px; padding: 4px 0; font-size: 14px; color: var(--discret); }
+
+/* Suivi : la pesée sur une ligne, l'objectif final replié sous le palier */
+.sobre .ajout-pesee { align-items: center; gap: 8px; }
+.sobre .ajout-pesee .pli { grid-column: 1 / -1; margin-top: 4px; }
+.sobre #erreur-pesee:empty { display: none; }
+.avancee-objectif { display: flex; flex-direction: column; gap: 8px; }
+.sobre .pli-detail > .avancee-objectif { padding: 6px 0; }
+.sobre .pli-detail > .liens-perso { padding-top: 6px; }
