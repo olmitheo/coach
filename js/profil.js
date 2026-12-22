@@ -405,6 +405,8 @@ function terminerInstallation() {
   if (nouveau || !ancien || ancien.objectif !== brouillon.objectif || ancien.poidsVise !== brouillon.poidsVise) {
     brouillon.debut = { date: cleDuJour(), kg: nouveau ? brouillon.poids : Math.round(poidsActuel().kg * 10) / 10 };
   }
+  // Un autre objectif, un autre rythme : le calcul automatique reprend la main
+  if (ancien && ['objectif', 'rythme', 'poidsVise'].some((c) => ancien[c] !== brouillon[c])) delete brouillon.cibleChoisie;
   etat.profil = brouillon;
   // Au premier lancement, le poids de départ devient la première pesée
   if (nouveau && etat.pesees.length === 0) etat.pesees.push({ date: cleDuJour(), kg: brouillon.poids });
@@ -453,6 +455,13 @@ function htmlResume() {
       <button class="bouton secondaire" type="button" id="modifier-reponses">Modifier mes réponses</button>
     </section>
 
+    ${p.cibleChoisie ? `
+    <section>
+      <h2>Objectif choisi</h2>
+      <p class="texte">Depuis le ${dateCourte(p.cibleChoisie.date)}, ton objectif est fixé à ${fmt(p.cibleChoisie.kcal)} kcal par jour, avec le coach.</p>
+      <button class="bouton secondaire" type="button" id="annuler-cible">Revenir au calcul automatique</button>
+    </section>` : ''}
+
     ${p.depenseAjustee && planDuJour().source === 'ajustement' ? `
     <section>
       <h2>Ajustement</h2>
@@ -466,6 +475,7 @@ function htmlResume() {
     </section>
 
     ${htmlResumeSport()}
+    ${htmlCoachProfil()}
     ${htmlPauseProfil()}
     ${htmlNotificationsProfil()}
     ${htmlCompte()}
@@ -491,8 +501,15 @@ function brancherResume() {
   brancherCompte();
   brancherWhoop();
   brancherPauseProfil();
+  brancherCoachProfil();
   brancherNotificationsProfil();
 
+  const auto = document.getElementById('annuler-cible');
+  if (auto) auto.addEventListener('click', () => {
+    delete etat.profil.cibleChoisie;
+    sauver();
+    afficher();
+  });
   const annuler = document.getElementById('annuler-ajustement');
   if (annuler) annuler.addEventListener('click', () => {
     delete etat.profil.depenseAjustee;
@@ -593,6 +610,7 @@ function htmlDetailCalcul(profil, plan) {
   // 2. Le déficit (ou surplus) choisi
   let ecart;
   if (plan.modeCalories && plan.modeCalories !== 'normal') ecart = etape(`2. Maintien ${plan.modeCalories === 'pause' ? 'pendant ta pause' : 'entre deux phases'}`, 'aucun déficit : tu manges à ta dépense');
+  else if (plan.choisie) ecart = etape('2. Objectif choisi avec le coach', `${d.ecart < 0 ? '−' : '+'}${k(Math.abs(d.ecart))} par rapport à ta dépense`);
   else if (objectif.ajustement === 'deficit') ecart = etape(`2. Déficit, rythme ${d.rythme.nom.toLowerCase()}`, `−${k(-d.ecart)} par jour`);
   else if (objectif.ajustement === 'surplus') ecart = etape(`2. Surplus, rythme ${d.rythme.nom.toLowerCase()}`, `+${k(d.ecart)} par jour`);
   else ecart = etape(`2. Ajustement pour « ${objectif.nom} »`, d.ecart ? `${d.ecart > 0 ? '+' : '−'}${k(Math.abs(d.ecart))} par jour` : 'aucun (on mange ce que l’on dépense)');

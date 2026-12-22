@@ -620,3 +620,29 @@ html[data-theme="nuit"] .effort-whoop, html[data-theme="sapin"] .effort-whoop { 
 .photo-choix { display: flex; flex-direction: column; gap: 2px; min-height: 44px; padding: 0; border: 0; background: transparent; color: inherit; font: inherit; text-align: left; overflow-wrap: anywhere; }
 .photo-choix .discret { font-size: 13px; }
 .photo-choix.manque .photo-nom { color: var(--accent-texte, var(--accent)); font-weight: 600; }
+
+/* ----- Le coach : bouton, phrase du matin et chat ----- */
+.bouton-coach { width: auto; padding: 0 6px; gap: 6px; display: inline-flex; align-items: center; font-size: 14px; font-weight: 600; color: var(--accent-texte); }
+.mot-coach { display: flex; align-items: flex-start; gap: 10px; width: 100%; min-height: 44px; padding: 4px 0; border: 0; background: transparent; color: var(--texte); font: inherit; font-size: 15px; line-height: 1.4; text-align: left; }
+.mot-coach svg { flex: none; color: var(--accent-texte); }
+.chat-fil { flex: 1; min-height: 0; overflow-y: auto; overflow-x: hidden; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; width: 100%; max-width: 480px; margin: 0 auto; padding: 16px 20px; display: flex; flex-direction: column; gap: 12px; }
+.chat-jour { text-align: center; font-size: 13px; }
+.chat-message { display: flex; flex-direction: column; gap: 8px; align-items: flex-start; }
+.chat-message.moi { align-items: flex-end; }
+.chat-bulle { max-width: 86%; padding: 10px 14px; border-radius: 16px; background: var(--piste); line-height: 1.45; font-size: 16px; overflow-wrap: anywhere; }
+.chat-message.moi .chat-bulle { background: var(--texte); color: var(--fond); }
+.chat-bulle.discret { color: var(--texte); }
+.chat-carte { width: 100%; gap: 8px; border: 1px solid var(--bord); }
+.chat-carte .discret { font-size: 14px; overflow-wrap: anywhere; }
+.chat-carte .bouton { margin-top: 4px; }
+.chat-alerte { font-size: 14px; font-weight: 600; }
+.chat-statut { font-size: 14px; font-weight: 600; color: var(--discret); }
+.chat-idees { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.chat-idees button { min-height: 44px; padding: 8px 14px; border: 1px solid var(--bord); border-radius: 22px; background: transparent; color: var(--texte); font: inherit; font-size: 15px; text-align: left; }
+.chat-fil > .lien-discret { margin: 4px 0 0; }
+.chat-saisie { flex: none; display: flex; align-items: flex-end; gap: 8px; width: 100%; max-width: 480px; margin: 0 auto; padding: 10px 20px calc(env(safe-area-inset-bottom) + 10px); border-top: 1px solid var(--ligne); }
+.chat-saisie textarea { flex: 1; min-width: 0; min-height: 48px; height: 48px; padding-top: 12px; padding-bottom: 12px; line-height: 1.4; font-family: inherit; font-size: 16px; resize: none; }
+.chat-envoyer { flex: none; width: 48px; height: 48px; border: 0; border-radius: 50%; background: var(--texte); color: var(--fond); display: flex; align-items: center; justify-content: center; padding: 0; }
+.auj-haut h1, .auj-whoop b { white-space: nowrap; }
+.auj-haut .entete-droite { flex: none; }
+@media (max-width: 359px) { .bouton-coach span { display: none; } } /* petit écran : la bulle seule */

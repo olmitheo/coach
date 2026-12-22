@@ -104,6 +104,7 @@ function bilanSemaine(lundi) {
 function phraseAjustement(b) {
   const { plan, planAvant } = b;
   const minimum = plan.detail.auMinimum ? ` Il ne descend jamais sous ${fmt(plan.detail.minimum)} kcal.` : '';
+  if (plan.choisie) return `Ton objectif reste à ${fmt(plan.cible)} kcal par jour : c’est celui que tu as choisi avec le coach.${minimum}`;
   if (plan.source === 'whoop') return `Ton objectif est à ${fmt(plan.cible)} kcal par jour : il suit la dépense mesurée par ton Whoop.${minimum}`;
   if (plan.source === 'bracelet') return `Ton objectif reste à ${fmt(plan.cible)} kcal par jour : il suit la dépense de ton bracelet.${minimum}`;
   if (plan.source === 'ajustement') return `Ton objectif reste à ${fmt(plan.cible)} kcal par jour : il suit la dépense ajustée que tu as acceptée.${minimum}`;

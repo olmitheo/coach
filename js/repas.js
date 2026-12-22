@@ -250,7 +250,8 @@ function mettreAJourChiffres() {
 // ============================================================
 // Le panneau plein écran : choisir un aliment, la quantité, ou en créer un
 // ============================================================
-function ouvrirFeuilleAjout(repasId, mode, fichier) {
+// mode « lignes » : des aliments déjà proposés par le coach, à vérifier (pret : { jour, lignes, apres })
+function ouvrirFeuilleAjout(repasId, mode, fichier, pret) {
   const feuille = document.getElementById('feuille');
   const titres = {
     petitdej: 'Ajouter au petit-déjeuner',
@@ -696,9 +697,9 @@ function ouvrirFeuilleAjout(repasId, mode, fichier) {
 
   if (mode === 'enregistrer') etapeEnregistrerPlat();
   else if (mode === 'scanner') etapeScan(etapeListe);
-  else if (mode !== 'photo') etapeListe();
+  else if (mode !== 'photo' && mode !== 'lignes') etapeListe();
   feuille.showModal();
-  if (mode === 'photo') etapesPhoto(fichier, { remplirPanneau, feuille, fermer, etapeListe, repasId }); // js/photo.js
+  if (mode === 'photo' || mode === 'lignes') etapesPhoto(fichier, { remplirPanneau, feuille, fermer, etapeListe, repasId }, pret); // js/photo.js
   ajusterHauteurPanneau();
 }
 

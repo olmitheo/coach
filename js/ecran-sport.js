@@ -183,6 +183,7 @@ function htmlReels(date) {
       ${r.series ? `<div class="discret">${Object.values(r.series).flat().filter((x) => x.fait).length} série(s) cochée(s)</div>` : ''}
       ${r.repsTenues !== undefined ? `<div class="discret">${r.repsTenues ? 'Toutes les répétitions tenues' : 'Pas toutes les répétitions tenues'}</div>` : ''}
       ${r.douleur ? `<div class="discret">Douleur : ${echapper((ZONES_DOULEUR[r.douleur.zone] || {}).nom || '')}${r.douleur.levee ? ' (passée)' : ''}</div>` : ''}
+      ${r.motCoach ? `<div class="discret">Coach : ${echapper(r.motCoach)}</div>` : ''}
       ${(r.records || []).map((x) => `<div class="record">Record : ${echapper(x)}</div>`).join('')}
       ${r.charges ? `<div class="discret">${Object.entries(r.charges).map(([id, c]) => `${echapper((EXERCICES[id] || {}).nom || id)} ${fmt(c.kg, c.kg % 1 ? 1 : 0)} kg × ${c.reps}`).join(' · ')}</div>` : ''}
       ${seanceRealisee(r) && r.type === 'muscu' && exercicesACharger(r).length ? `<button class="lien gauche-lien" type="button" data-action="charges">${r.charges ? 'Modifier mes charges' : 'Noter mes charges'}</button>` : ''}
@@ -423,6 +424,7 @@ function noterSeance(donnees) {
   document.getElementById('feuille').close();
   afficher();
   if (avant) montrerReorganisation(avant);
+  motApresSeance(seance); // js/coach.js
 }
 // Le message qui dit ce qui a changé dans la suite de la semaine
 function montrerReorganisation(avant) {

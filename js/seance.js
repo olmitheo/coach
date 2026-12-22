@@ -269,6 +269,7 @@ function enregistrerSeance(donnees) {
     if (!feuille.open) feuille.showModal();
   } else if (feuille.open) feuille.close();
   if (seance.douleur) conseilDouleur(seance);
+  motApresSeance(seance); // js/coach.js
   return seance;
 }
 
@@ -424,6 +425,10 @@ function ouvrirSeanceEnCours(date, prevu) {
       kg: kg || null, reps: hautFourchette(e.reps) || e.reps, fait: false
     }))]))
   };
+  // Un exercice remplacé en cours de séance (avec le coach) : ses séries arrivent vides
+  exos.forEach(({ e, kg }) => {
+    if (!brouillon.series[e.id]) brouillon.series[e.id] = Array.from({ length: e.series || 1 }, () => ({ kg: kg || null, reps: hautFourchette(e.reps) || e.reps, fait: false }));
+  });
   const garder = () => localStorage.setItem(CLE_SEANCE_EN_COURS, JSON.stringify(brouillon));
   garder();
   const val = (v) => (v === null || v === undefined ? '' : String(v).replace('.', ','));

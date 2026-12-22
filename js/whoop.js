@@ -135,6 +135,7 @@ async function demanderHistoriqueWhoop() {
 function rafraichirApresWhoop() {
   const enSaisie = document.getElementById('feuille').open || document.activeElement?.matches('input, select, textarea');
   if (!enSaisie) afficher();
+  majMotMatin(); // la récup du jour vient peut-être d'arriver
 }
 
 // ============================================================
@@ -371,7 +372,10 @@ function brancherVersionLegere(plan, date) {
     plan.choixRecup[date] = b.dataset.recup;
     const s = plan.jours[date];
     if (b.dataset.recup === 'legere' && seanceAAlleger(s)) plan.jours[date] = versionLegere(s, date);
-    if (b.dataset.recup === 'normale' && s && s.legere) plan.jours[date] = s.normale;
+    if (b.dataset.recup === 'normale' && s && s.legere) {
+      plan.jours[date] = { ...s.normale, id: s.id };
+      if (etat.profil.modifsSport) delete etat.profil.modifsSport[date]; // allégée avec le coach
+    }
     sauver();
     afficher();
   }));

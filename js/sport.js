@@ -606,6 +606,8 @@ function placerElements(jours, fixes, elements, avant, options = {}) {
     if (veille && (estDure(c) || el === 'test')) return false;
     if (c.jambesDur && p.jambesDur) return false;
     if (c.hautDur && p.hautDur) return false;
+    const n = i + 1 < jours.length && fixes[jours[i + 1]] ? CHARGE_ELEMENT[fixes[jours[i + 1]]] : null; // un jour fixé juste après
+    if (n && ((c.jambesDur && n.jambesDur) || (c.hautDur && n.hautDur))) return false;
     if (el === 'bas' && p.course) return false;
     if (el === 'test' && estDure(p)) return false;
     return true;
@@ -703,6 +705,18 @@ function planifierSemaine(lundi, depuis = lundi) {
     else if (estTournoi(d)) fixes[d] = 'padel';
     else if (estTournoi(ajouterJours(d, -1))) fixes[d] = 'lendemain';
   });
+  // Les séances posées avec le coach (décalées, allégées, changées) : gardées telles quelles
+  const choisies = {};
+  jours.forEach((d) => {
+    const s = (etat.profil.modifsSport || {})[d];
+    if (!s || fixes[d] === 'pause' || fixes[d] === 'padel') return;
+    if (estTournoi(ajouterJours(d, 1)) && (estDure(chargeSeance(s)) || s.type === 'test')) return; // jamais d'intense la veille d'un tournoi
+    choisies[d] = s;
+    const e = elementsDe(s);
+    fixes[d] = e.length > 1 ? 'complet' : CHARGE_ELEMENT[e[0]] ? e[0] : 'repos';
+    e.forEach((x) => { faits[x] += 1; });
+    if (compteCommeSeance(s)) seancesFaites += 1;
+  });
   const nbFixes = Object.values(fixes).filter((f) => f !== 'pause').length;
   const nbPause = Object.values(fixes).filter((f) => f === 'pause').length;
   const libres = jours.length - nbFixes - nbPause;
@@ -716,7 +730,8 @@ function planifierSemaine(lundi, depuis = lundi) {
   // La séance légère du lendemain de tournoi ne prend pas la place d'une vraie séance.
   // On garde quand même un jour de repos dans la semaine (sauf si tu as choisi 7 séances).
   let aPlacer = Math.max(0, Math.min(libres, n - seancesFaites - tournoisAVenir));
-  const joursOccupes = semaineJours.filter((d) => d < debut && seancesQuiComptent(d).some(compteCommeSeance)).length;
+  const joursOccupes = semaineJours.filter((d) => d < debut && seancesQuiComptent(d).some(compteCommeSeance)).length
+    + Object.values(choisies).filter(compteCommeSeance).length;
   if (n < 7 && aPlacer > 0 && !nbPause && joursOccupes + tournoisAVenir + lendemains + aPlacer >= 7) aPlacer -= 1;
   const elements = [];
   // Séance test : en premier, tant qu'elle n'est pas faite ; pour un débutant en muscu,
@@ -804,7 +819,8 @@ function planifierSemaine(lundi, depuis = lundi) {
     numero += 1;
     const el = fixes[d] || choix[d];
     let s;
-    if (el === 'pause') s = { type: 'repos', intensite: 'repos', pause: true, titre: 'Pause', description: 'Pas de séance imposée pendant ta pause. Bouge si tu en as envie.' };
+    if (choisies[d]) s = { ...choisies[d] };
+    else if (el === 'pause') s = { type: 'repos', intensite: 'repos', pause: true, titre: 'Pause', description: 'Pas de séance imposée pendant ta pause. Bouge si tu en as envie.' };
     else if (el === 'padel') s = { type: 'padel', intensite: 'intense', titre: 'Tournoi de padel', description: 'Compte comme une séance intense. Échauffe-toi 10 min avant le premier match et bois régulièrement.' };
     else if (el === 'lendemain') {
       s = seanceLegere(false, numero, r, pref);

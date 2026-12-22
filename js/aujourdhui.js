@@ -17,9 +17,10 @@ const ecranAujourdhui = {
             <div class="discret">${dateLongue(cle)}</div>
             <h1>Aujourd’hui</h1>
           </div>
-          <div class="entete-droite">${htmlBadgeFlamme()}${boutonProfil()}</div>
+          <div class="entete-droite">${boutonCoach()}${htmlBadgeFlamme()}${boutonProfil()}</div>
         </header>
         ${htmlBarresWhoop(cle)}
+        ${htmlMotCoach(cle)}
         ${htmlPalierCourt()}
         ${htmlCarteCalories(cle)}
         ${htmlSeanceAujourdhui()}
@@ -38,6 +39,7 @@ const ecranAujourdhui = {
     const proposition = propositionAjustement();
     accepter.addEventListener('click', () => {
       etat.profil.depenseAjustee = { kcal: proposition.nouvelleDepense, date: cleDuJour() };
+      delete etat.profil.cibleChoisie;
       etat.derniereProposition = cleDuJour();
       sauver();
       afficher();

@@ -182,13 +182,26 @@ function chercherPartout(texte) {
   return { courte, reste };
 }
 
+// Ajoute des lignes { alimentId, g } à un repas (photo vérifiée, ou proposition du coach acceptée)
+function ajouterLignesRepas(jour, repasId, lignes) {
+  lignes.forEach((l) => {
+    jourEnregistre(jour)[repasId].push({ id: nouvelId(), alimentId: l.alimentId, mange: l.g, prevu: null });
+  });
+  // Dans les récents, comme un ajout à la main
+  const nouveaux = lignes.map((l) => ({ alimentId: l.alimentId, unite: 'g', nombre: l.g }))
+    .filter((r, i, tous) => tous.findIndex((x) => x.alimentId === r.alimentId) === i);
+  etat.recents = nouveaux.concat(etat.recents.filter((r) => !nouveaux.some((n) => n.alimentId === r.alimentId))).slice(0, 12);
+}
+
 // ============================================================
 // Les étapes dans le panneau (appelées par js/repas.js)
 // ============================================================
 // outils : { remplirPanneau, feuille, fermer, etapeListe, repasId }
-function etapesPhoto(fichier, outils) {
-  const { remplirPanneau, feuille, fermer, etapeListe, repasId } = outils;
-  const jour = jourRepas; // le jour choisi au départ
+// pret : des lignes déjà proposées par le coach ; on commence directement par la vérification
+function etapesPhoto(fichier, outils, pret = null) {
+  const { remplirPanneau, feuille, fermer, etapeListe } = outils;
+  let { repasId } = outils;
+  const jour = pret ? pret.jour : jourRepas; // le jour choisi au départ
   let lignes = []; // { cle, vu: nom donné par l'IA, alimentId ou null, g }
 
   // Étape 1 : l'analyse
@@ -231,7 +244,8 @@ function etapesPhoto(fichier, outils) {
   function verifier() {
     fichier = null; // la photo ne sert plus
     remplirPanneau('Vérifie ton repas', '',
-      `<p class="discret">Les quantités sont des estimations faites sur la photo. Corrige-les si besoin : les calories viennent de la table Ciqual ou de tes aliments.</p>
+      `${pret ? `<fieldset class="champ"><legend>Repas</legend><div class="pastilles" id="choix-repas">${REPAS.map((r) => `<label><input type="radio" name="repas-coach" value="${r.id}" ${r.id === repasId ? 'checked' : ''}>${r.nom}</label>`).join('')}</div></fieldset>` : ''}
+       <p class="discret">Les quantités sont des estimations${pret ? '' : ' faites sur la photo'}. Corrige-les si besoin : les calories viennent de la table Ciqual ou de tes aliments.</p>
        <div id="photo-lignes">${lignes.map((l) => {
         const a = l.alimentId && trouverAliment(l.alimentId);
         const nom = a ? a.nom : 'Choisis un aliment';
@@ -239,7 +253,7 @@ function etapesPhoto(fichier, outils) {
           <div class="photo-ligne" data-cle="${l.cle}">
             <button type="button" class="photo-choix${a ? '' : ' manque'}" data-changer aria-label="${echapper(nom)}, changer d’aliment">
               <span class="photo-nom">${echapper(nom)}</span>
-              <span class="discret">${l.vu ? `Vu : ${echapper(l.vu)} · ` : ''}<u>Changer</u></span>
+              <span class="discret">${l.vu ? `${pret ? 'Dit' : 'Vu'} : ${echapper(l.vu)} · ` : ''}<u>Changer</u></span>
               <span class="discret" data-kcal></span>
             </button>
             <span class="avec-unite"><input class="saisie" inputmode="decimal" value="${l.g === null ? '' : String(l.g).replace('.', ',')}" placeholder="0" aria-label="${echapper(nom)}, quantité en grammes"><span class="unite" aria-hidden="true">g</span></span>
@@ -251,6 +265,7 @@ function etapesPhoto(fichier, outils) {
        <div class="erreurs" id="photo-erreur" role="alert"></div>
        <button class="bouton" type="button" id="photo-valider">Ajouter au repas</button>`);
 
+    if (pret) document.getElementById('choix-repas').addEventListener('change', (e) => { repasId = e.target.value; });
     const zone = document.getElementById('photo-lignes');
     const ligneDe = (el) => lignes.find((l) => l.cle === el.closest('[data-cle]').dataset.cle);
     const chiffres = () => {
@@ -288,16 +303,11 @@ function etapesPhoto(fichier, outils) {
       if (!lignes.length) return dire('Ajoute au moins un aliment.');
       if (lignes.some((l) => !l.alimentId)) return dire('Choisis un aliment pour chaque ligne, ou retire la ligne.');
       if (lignes.some((l) => !(l.g > 0))) return dire('Indique une quantité pour chaque aliment.');
-      lignes.forEach((l) => {
-        jourEnregistre(jour)[repasId].push({ id: nouvelId(), alimentId: l.alimentId, mange: l.g, prevu: null });
-      });
-      // Dans les récents, comme un ajout à la main
-      const nouveaux = lignes.map((l) => ({ alimentId: l.alimentId, unite: 'g', nombre: l.g }))
-        .filter((r, i, tous) => tous.findIndex((x) => x.alimentId === r.alimentId) === i);
-      etat.recents = nouveaux.concat(etat.recents.filter((r) => !nouveaux.some((n) => n.alimentId === r.alimentId))).slice(0, 12);
+      ajouterLignesRepas(jour, repasId, lignes);
       sauver();
       fermer();
       afficher();
+      if (pret) pret.apres(repasId, lignes.map(({ vu, alimentId, g }) => ({ vu, alimentId, g })));
     });
   }
 
@@ -329,5 +339,8 @@ function etapesPhoto(fichier, outils) {
     });
   }
 
-  analyser();
+  if (pret) {
+    lignes = pret.lignes.map((l) => ({ ...l, cle: nouvelId() }));
+    verifier();
+  } else analyser();
 }

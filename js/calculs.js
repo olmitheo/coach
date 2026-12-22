@@ -165,6 +165,9 @@ function calculerPlan(profil, poids) {
   // Pause (vacances, maladie…) ou maintien entre deux phases : on mange à sa dépense
   const modeCal = modeCalories(profil);
   if (modeCal !== 'normal') ecart = 0;
+  // Un objectif choisi avec le coach remplace le calcul (jamais sous le minimum, et pas pendant une pause)
+  const choisie = modeCal === 'normal' && profil.cibleChoisie ? profil.cibleChoisie : null;
+  if (choisie) ecart = choisie.kcal - depense;
   const auMinimum = depense + ecart < minimum;
   const cible = Math.round(Math.max(minimum, depense + ecart) / 10) * 10;
   const variationParSemaine = ((cible - depense) * 7) / KCAL_PAR_KG; // négatif = perte
@@ -212,7 +215,7 @@ function calculerPlan(profil, poids) {
     base: Math.round(base),
     depense: Math.round(depense),
     depenseFormule: Math.round(depenseFormule),
-    source, modeCalories: modeCal,
+    source, modeCalories: modeCal, choisie,
     cible, proteines, glucides, lipides,
     variationParSemaine, perteParSemaine: Math.max(0, -variationParSemaine),
     semaines, dateFin, alertes,
@@ -220,6 +223,11 @@ function calculerPlan(profil, poids) {
     detail: { poids, facteurTravail, ajoutSport, ajoutFrequence, intensite, facteur,
       ecart, minimum, auMinimum, avantArrondi: Math.max(minimum, depense + ecart), reference, rythme }
   };
+}
+
+// Les limites d'un objectif de calories choisi : jamais sous le minimum, ni trop loin de la dépense
+function bornesKcal(depense, profil = etat.profil) {
+  return { min: Math.max(MINIMUM_KCAL[profil.sexe], Math.ceil((depense - 750) / 10) * 10), max: Math.max(MINIMUM_KCAL[profil.sexe], Math.floor((depense + 500) / 10) * 10) };
 }
 
 // Le plan avec le poids du moment
@@ -268,7 +276,8 @@ function propositionAjustement() {
   const plan = planDuJour();
   const changement = Math.max(-CHANGEMENT_MAXIMUM, Math.min(CHANGEMENT_MAXIMUM, estimation.depense - plan.depense));
   const nouvelleDepense = Math.round((plan.depense + changement) / 10) * 10;
-  const nouveauPlan = calculerPlan({ ...p, depenseAjustee: { kcal: nouvelleDepense } }, poidsActuel().kg);
+  // (accepter cette proposition remplace un objectif choisi avec le coach)
+  const nouveauPlan = calculerPlan({ ...p, cibleChoisie: null, depenseAjustee: { kcal: nouvelleDepense, date: cleDuJour() } }, poidsActuel().kg);
   if (Math.abs(nouveauPlan.cible - plan.cible) < 50) return null; // l'objectif actuel est déjà juste
   return { ...estimation, nouvelleDepense, limite: Math.abs(changement) < Math.abs(estimation.depense - plan.depense),
     ancienneCible: plan.cible, nouvelleCible: nouveauPlan.cible };

@@ -326,6 +326,7 @@ function quitterCompte() {
   messageConnexion = '';
   localStorage.removeItem(CLE_STOCKAGE);
   oublierWhoopIci(); // la copie de ce téléphone seulement : Whoop reste relié au compte
+  oublierChatIci(); // la conversation reste dans le compte
   etat = etatVide();
   installation = null;
   appliquerTheme();
