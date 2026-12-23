@@ -254,6 +254,7 @@ function appliquerWhoop() {
 
   whoopDe('seance').forEach(({ whoop_id: id, jour, donnees: w }) => {
     if (jour > auj || (w.minutes || 0) < SEANCE_WHOOP_MIN || ignorees.has(id)) return;
+    if (etat.depart && jour < etat.depart.date) return; // d'avant le nouveau départ : reste dans l'historique Whoop, pas dans tes séances
     const infos = { id, sport: w.sport, kcal: w.kcal, fcMoy: w.fcMoy, fcMax: w.fcMax, effort: w.effort };
     const type = typeDepuisWhoop(w.sport);
     const distance = w.distance ? Math.round(w.distance / 10) / 100 : null;

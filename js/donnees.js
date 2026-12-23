@@ -22,6 +22,7 @@ function etatVide() {
     bilanVu: null,     // le dimanche où le bilan a été ouvert (la carte disparaît d'Aujourd'hui)
     tournois: [],      // les jours de tournoi de padel : ['2026-12-19', ...]
     creatine: null,    // { suivie: true, jours: ['2026-12-21', ...] } : les jours où elle a été prise
+    depart: null,      // le dernier « Recommencer l'installation » : { date, quand, garde } (voir recommencer.js)
     menus: null,       // les menus de la semaine, les avis, les courses (voir menus.js)
     plansSport: {},    // les semaines prévues : { lundi: { jours: { date: séance }, genere } }
     seances: []        // le réel : ce qui a vraiment été fait [{ id, date, statut, type, duree, ... }]

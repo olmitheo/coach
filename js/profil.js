@@ -27,7 +27,7 @@ function commencerInstallation() {
   installation = {
     etape: 'objectif',
     nouveau,
-    brouillon: nouveau ? { objectif: 'perte', rythme: 'normal', jours: [] } : JSON.parse(JSON.stringify(etat.profil))
+    brouillon: nouveau ? { objectif: 'perte', rythme: 'normal', jours: [], ...((etat.depart && etat.depart.garde) || {}) } : JSON.parse(JSON.stringify(etat.profil))
   };
 }
 
@@ -447,7 +447,7 @@ function htmlResume() {
   const donnees = `
     <p class="discret">${synchro.compte ? 'Tes données sont sur ce téléphone et dans ton compte en ligne.' : 'Tes données restent sur ce téléphone, dans ce navigateur.'}</p>
     <button class="bouton secondaire" type="button" id="recommencer">Recommencer l'installation</button>
-    <p class="discret">Efface ton profil, tes repas, tes pesées, tes favoris et tes plats${synchro.compte ? ', sur ce téléphone et dans ton compte' : ''}, puis repose les questions depuis le début.</p>`;
+    <p class="discret">Pour repartir de zéro : efface ton programme et ton suivi, garde tes aliments, tes plats et tes réglages. Le détail s’affiche avant de confirmer.</p>`;
 
   // Un message à lire ou une action à faire : la ligne s'ouvre toute seule
   if (messageWhoop || (cacheWhoop.connecte && cacheWhoop.reconnecter)) plisOuverts.add('p-whoop');
@@ -590,20 +590,7 @@ function brancherResume() {
     });
   });
 
-  // Recommencer l'installation : on efface tout (après confirmation), puis on repart de la première question
-  document.getElementById('recommencer').addEventListener('click', async () => {
-    const ok = await demander('Recommencer l’installation ?', `Ton profil, tes repas, tes pesées, tes favoris et tes plats enregistrés seront effacés${synchro.compte ? ', sur ce téléphone et dans ton compte en ligne' : ''}. Cette action est définitive.`, { oui: 'Tout effacer', danger: true });
-    if (!ok) return;
-    etat = etatVide();
-    synchro.effacementVoulu = true; // demandé et confirmé : l'effacement peut partir dans le compte
-    ecrireSynchro();
-    sauver(); // si connecté, l'effacement part aussi dans le compte
-    installation = null;
-    appliquerTheme();
-    history.replaceState(null, '', '#profil');
-    afficher(); // sans profil, l'écran Profil lance l'installation à l'étape 1
-    window.scrollTo(0, 0);
-  });
+  document.getElementById('recommencer').addEventListener('click', ouvrirRecommencer);
 }
 
 // Le plan à la fin de l'installation, avant de valider

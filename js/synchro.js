@@ -87,7 +87,7 @@ function versLignes(e, uid) {
     donnees: {
       profil: e.profil, theme: e.theme, poidsUnites: e.poidsUnites,
       recents: e.recents, derniereProposition: e.derniereProposition,
-      flamme: e.flamme, bilanVu: e.bilanVu, tournois: e.tournois, menus: e.menus, creatine: e.creatine
+      flamme: e.flamme, bilanVu: e.bilanVu, tournois: e.tournois, menus: e.menus, creatine: e.creatine, depart: e.depart || undefined
     }
   });
   Object.keys(e.journal).forEach((jour) => {
@@ -115,7 +115,7 @@ function versLignes(e, uid) {
 function depuisLignes(t) {
   const e = etatVide();
   const d = (t.profils[0] && t.profils[0].donnees) || {};
-  ['profil', 'theme', 'poidsUnites', 'recents', 'derniereProposition', 'flamme', 'bilanVu', 'tournois', 'menus', 'creatine'].forEach((cle) => {
+  ['profil', 'theme', 'poidsUnites', 'recents', 'derniereProposition', 'flamme', 'bilanVu', 'tournois', 'menus', 'creatine', 'depart'].forEach((cle) => {
     if (d[cle] !== undefined && d[cle] !== null) e[cle] = d[cle];
   });
   const nombre = (v) => (v === null || v === undefined ? null : Number(v));
@@ -168,6 +168,7 @@ const listeDeTextes = (v) => Array.isArray(v) && v.every((x) => typeof x === 'st
 const BLOCS_ENTIERS = /^(flamme|menus\.semaines\.[^.]+\.[^.]+|menus\.ajust\.[^.]+|profil\.(parcours|pause|reprise|modifsSport|depenseWhoop|depenseAjustee|cibleChoisie|debut|epreuve|liens|coachMatin))$/;
 
 function fusionner(base, compte, ici, iciRecent, chemin = '') {
+  if (chemin === 'depart') return quandDepart(ici) > quandDepart(compte) ? ici : compte || ici;
   if (memeContenu(ici, base)) return compte;
   if (memeContenu(compte, base) || memeContenu(ici, compte)) return ici;
   if (chemin === 'profil' && !compte) return base ? compte : ici; // remis à zéro depuis un autre appareil
@@ -195,14 +196,27 @@ function fusionner(base, compte, ici, iciRecent, chemin = '') {
   return iciRecent ? ici : compte;
 }
 
+// « Recommencer l'installation » fait d'un seul côté : ce côté gagne en entier pour ce qui a été effacé.
+// Sans ça, un appareil resté en arrière ramènerait l'ancienne flamme ou d'anciens repas.
+const quandDepart = (d) => (d && d.quand) || '';
+const TABLES_EFFACEES = ['lignes_repas', 'pesees', 'seances_sport', 'semaines_sport'];
+function coteDuDepart(base, compte, ici) { // les « donnees » du profil de chaque côté
+  const [b, c, i] = [base, compte, ici].map((d) => quandDepart(d && d.depart));
+  if (c > i) return 'compte';
+  return i > c && i !== b ? 'ici' : null; // i === b : le départ était déjà connu du compte
+}
+
 // Réunit toutes les lignes. Renvoie { 'table|clé': ligne }.
 function fusionnerLignes(base, compte, ici, iciRecent) {
   const resultat = {};
   const sansOrdre = (l) => (l ? { ...l, ordre: undefined } : l);
+  const profil = (lignes) => lignes['profils|'] && lignes['profils|'].donnees;
+  const depart = coteDuDepart(profil(base), profil(compte), profil(ici));
   new Set([...Object.keys(compte), ...Object.keys(ici)]).forEach((cle) => {
     const [b, c, i] = [base[cle], compte[cle], ici[cle]];
     let choix;
-    if (cle === 'profils|') {
+    if (depart && (cle === 'profils|' || TABLES_EFFACEES.includes(cle.split('|')[0]))) choix = depart === 'ici' ? i : c;
+    else if (cle === 'profils|') {
       choix = c && i ? { ...i, donnees: fusionner(b && b.donnees, c.donnees, i.donnees, iciRecent) } : c || i;
     } else if (memeContenu(sansOrdre(i), sansOrdre(b))) {
       choix = c && i && i.ordre !== b.ordre ? { ...c, ordre: i.ordre } : c;
@@ -247,6 +261,7 @@ let minuteur = null;
 let envoiEnCours = null;
 let receptionEnCours = null;
 let relancer = false;
+let relireTout = false; // un autre appareil a recommencé l'installation : on relit le compte avant tout envoi
 const LOT_ENVOI = 200;       // lignes par envoi
 const LOT_SUPPRESSION = 100; // les identifiants partent dans l'adresse, qui ne doit pas être trop longue
 function enLots(liste, taille) {
@@ -269,13 +284,14 @@ function envoyer() {
   if (!client || !synchro.compte) return Promise.resolve();
   if (receptionEnCours) { relancer = true; return receptionEnCours; }
   if (envoiEnCours) { relancer = true; return envoiEnCours; }
-  if (aRecharger()) return recevoir();
+  if (aRecharger() || (synchro.effacementVoulu && !synchro.effacementLu)) return recevoir(); // avant d'effacer : tout ce que le compte contient
   envoiEnCours = envoyerDifferences()
     .then(() => { derniereErreur = null; })
     .catch((erreur) => { derniereErreur = erreur; })
     .finally(() => {
       envoiEnCours = null;
       majIndicateur();
+      if (relireTout) { relireTout = false; relancer = false; return recevoir(); }
       if (relancer) { relancer = false; planifierSynchro(); }
     });
   return envoiEnCours;
@@ -283,11 +299,14 @@ function envoyer() {
 
 async function envoyerDifferences() {
   const uid = synchro.compte.id;
-  // Le profil tient sur une seule ligne : avant de l'envoyer, on vérifie qu'un autre appareil ne l'a pas changé
-  if (differences(versLignes(etat, uid)).aEnvoyer.includes('profils|')) {
+  // Avant d'envoyer, on relit la ligne du profil : un autre appareil l'a peut-être changée, ou a tout recommencé
+  const prevu = differences(versLignes(etat, uid));
+  if (prevu.aEnvoyer.length || prevu.aSupprimer.length) {
     const { data, error } = await client.from('profils').select('*').eq('user_id', uid);
     if (error) throw error;
-    if (data[0] && synchro.compte && synchro.compte.id === uid) reunirProfil(data[0]);
+    if (!synchro.compte || synchro.compte.id !== uid) return;
+    if (data[0] && quandDepart((data[0].donnees || {}).depart) > quandDepart(etat.depart)) { relireTout = true; return; }
+    if (data[0]) reunirProfil(data[0]);
   }
   const actuelles = versLignes(etat, uid);
   const { aEnvoyer, aSupprimer } = differences(actuelles);
@@ -333,7 +352,7 @@ async function envoyerDifferences() {
       ecrireSynchro();
     }
   }
-  if (synchro.effacementVoulu) { delete synchro.effacementVoulu; ecrireSynchro(); }
+  if (synchro.effacementVoulu) { delete synchro.effacementVoulu; delete synchro.effacementLu; ecrireSynchro(); }
 }
 
 // Le profil du compte a changé depuis la dernière fois : on réunit les deux
@@ -343,7 +362,8 @@ function reunirProfil(ligneCompte) {
   const iciRecent = gestePlusRecent(ligneCompte);
   if (memeContenu(compte, base)) return;
   const ici = versLignes(etat, synchro.compte.id)['profils|'];
-  const d = fusionner(base && base.donnees, compte.donnees, ici.donnees, iciRecent);
+  const d = coteDuDepart(base && base.donnees, compte.donnees, ici.donnees) === 'ici' ? ici.donnees
+    : fusionner(base && base.donnees, compte.donnees, ici.donnees, iciRecent);
   synchro.envoye['profils|'] = JSON.stringify(compte);
   const change = !memeContenu(d, ici.donnees);
   Object.assign(etat, d);
@@ -391,6 +411,7 @@ async function recevoir() {
     }
     const lignes = fusionnerLignes(lignesDeBase(), compte, ici, gestePlusRecent(t.profils[0]));
     delete synchro.aRecharger;
+    if (synchro.effacementVoulu) synchro.effacementLu = true;
     synchro.envoye = Object.fromEntries(Object.entries(compte).map(([c, l]) => [c, JSON.stringify(l)]));
     adopter(depuisLignes(lignesVersTables(lignes)));
     derniereErreur = null;
@@ -479,7 +500,8 @@ function envoyerDonneesTelephone() {
     compte,
     envoye: Object.fromEntries(Object.entries(lignesCompte).map(([c, l]) => [c, JSON.stringify(l)])),
     refusees: {},
-    effacementVoulu: true // le choix vient d'être confirmé
+    effacementVoulu: true, // le choix vient d'être confirmé
+    effacementLu: true
   };
   ecrireSynchro();
   afficher();
