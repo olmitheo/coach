@@ -728,13 +728,15 @@ function modifierAction(message, action) {
 // ============================================================
 // La phrase du matin et le mot d'après séance
 // ============================================================
+// L'interrupteur du Profil. Allumé par défaut ; coupé, rien ne part vers l'IA sans que tu écrives.
+function motsAutoActifs() { return !etat.profil?.coachSilencieux; }
 function peutRedessiner() {
   return !document.getElementById('feuille').open && !document.activeElement?.matches('input, select, textarea');
 }
 let essaiMatin = 0;
 // Une seule fois par jour, le matin, à l'ouverture de l'appli. En cas d'échec : rien ne s'affiche.
 async function majMotMatin() {
-  if (!etat.profil || !coachPossible() || choixRecuperation) return;
+  if (!etat.profil || !motsAutoActifs() || !coachPossible() || choixRecuperation) return;
   const auj = cleDuJour();
   const heure = new Date().getHours();
   if (heure < 4 || heure >= 12 || (etat.profil.coachMatin && etat.profil.coachMatin.date === auj)) return;
@@ -754,7 +756,7 @@ async function majMotMatin() {
   } catch (e) { /* pas grave : l'appli marche sans */ }
 }
 async function motApresSeance(seance) {
-  if (!coachPossible() || !seanceRealisee(seance)) return;
+  if (!motsAutoActifs() || !coachPossible() || !seanceRealisee(seance)) return;
   chatDuCompte();
   const compte = synchro.compte.id;
   try {
@@ -769,6 +771,7 @@ async function motApresSeance(seance) {
 }
 // Sur Aujourd'hui : le mot de la séance du jour, sinon la phrase du matin
 function htmlMotCoach(cle) {
+  if (!motsAutoActifs()) return '';
   const s = seancesDuJour(cle).filter((x) => x.motCoach).pop();
   const matin = etat.profil.coachMatin;
   const texte = s ? s.motCoach : matin && matin.date === cle ? matin.texte : '';
@@ -782,9 +785,15 @@ function htmlCoachProfil() {
   const n = etat.profil.coachNotes || {};
   return `
     <label class="champ"><span>Mes écarts prévus</span><input class="saisie" data-note-coach="ecarts" maxlength="300" value="${echapper(n.ecarts || '')}" placeholder="Un restaurant le samedi soir…"></label>
-      <p class="discret">Le coach en tient compte dans ses idées de repas, comme de tes allergies et de tes aliments refusés.</p>`;
+      <p class="discret">Le coach en tient compte dans ses idées de repas, comme de tes allergies et de tes aliments refusés.</p>
+    <label class="case"><input type="checkbox" id="coach-auto" ${motsAutoActifs() ? 'checked' : ''}><span class="nom">Messages automatiques</span></label>
+      <p class="discret">Une phrase le matin et un mot après une séance. Pour les écrire, un résumé de tes données est envoyé à l’IA (Claude), sans ton nom ni ton e-mail. Coupés, rien ne part tout seul : le coach répond seulement quand tu lui écris.</p>`;
 }
 function brancherCoachProfil() {
+  document.getElementById('coach-auto').addEventListener('change', (e) => {
+    if (e.target.checked) delete etat.profil.coachSilencieux; else etat.profil.coachSilencieux = true;
+    sauver();
+  });
   document.querySelectorAll('[data-note-coach]').forEach((c) => c.addEventListener('change', () => {
     etat.profil.coachNotes = { ...(etat.profil.coachNotes || {}), [c.dataset.noteCoach]: c.value.trim() };
     majMenus(); // les recettes concernées sont remplacées

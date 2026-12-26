@@ -509,7 +509,7 @@ function apercusProfil() {
     'p-reponses': `${OBJECTIFS[p.objectif].nom}${objectifAvecPoids(p) ? ` : ${fmt(p.poidsVise, 1)} kg, rythme ${RYTHMES[p.rythme].nom.toLowerCase()}` : ''}`,
     'p-sport': r ? `${r.seances} séances par semaine · ${r.lieux.map((l) => LIEUX[l].nom).join(', ')}` : 'À régler',
     'p-menus': `${MODES_MENUS[menus().mode].nom} · ${n.allergies ? `allergies : ${n.allergies}` : 'aucune allergie notée'}`,
-    'p-coach': n.ecarts ? `Écarts prévus : ${n.ecarts}` : 'Aucun écart prévu',
+    'p-coach': `${n.ecarts ? `Écarts prévus : ${n.ecarts}` : 'Aucun écart prévu'}${motsAutoActifs() ? '' : ' · messages automatiques coupés'}`,
     'p-pause': enPause() ? `En pause${p.pause.fin ? ` jusqu’au ${dateCourte(p.pause.fin)}` : ''}` : enReprise() ? `Semaine de reprise jusqu’au ${dateCourte(p.reprise.fin)}` : 'Programme en cours',
     'p-notif': pushPossible() && Notification.permission === 'denied' ? 'Bloquées dans les réglages du téléphone' : pushIci ? `Activées ici · ${actifs} rappel${actifs > 1 ? 's' : ''}` : 'Pas activées sur ce téléphone',
     'p-theme': THEMES[etat.theme].nom,

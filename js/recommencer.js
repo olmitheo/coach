@@ -13,7 +13,7 @@ function etatApresRecommencer(e, maintenant = new Date()) {
   const auj = cleDuJour();
   const garde = { ...((e.depart && e.depart.garde) || {}) }; // si on recommence avant d'avoir fini l'installation
   if (e.profil) {
-    ['notifications', 'whoopHistorique'].forEach((c) => { if (p[c]) garde[c] = p[c]; else delete garde[c]; });
+    ['notifications', 'whoopHistorique', 'coachSilencieux'].forEach((c) => { if (p[c]) garde[c] = p[c]; else delete garde[c]; });
     // Les allergies restent : l'installation ne les redemande pas, et les menus doivent les connaître
     const notes = Object.fromEntries(['allergies', 'refus'].filter((c) => n[c]).map((c) => [c, n[c]]));
     if (Object.keys(notes).length) garde.coachNotes = notes; else delete garde.coachNotes;
@@ -55,7 +55,7 @@ function ouvrirRecommencer() {
     <h3 class="titre-liste">Ce qui est gardé</h3>
     ${liste([
     ...(synchro.compte ? ['Ton compte et ta conversation avec le coach', 'Ta connexion et ton historique Whoop'] : []),
-    'Tes aliments perso, tes compléments et tes favoris', 'Tes plats enregistrés', 'Tes réglages de notifications et ton thème',
+    'Tes aliments perso, tes compléments et tes favoris', 'Tes plats enregistrés', 'Tes réglages de notifications, des messages du coach et ton thème',
     'Tes allergies et tes aliments refusés', 'Tes tournois à venir'])}
     <p class="texte">${synchro.compte ? 'L’effacement vaut pour ce téléphone, ton compte et tes autres appareils. ' : ''}On ne peut pas revenir en arrière.</p>
     <label class="champ">Tape ${MOT_RECOMMENCER} pour confirmer
