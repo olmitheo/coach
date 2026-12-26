@@ -258,6 +258,12 @@ function brancherCompte() {
   if (supprimer) supprimer.addEventListener('click', ouvrirSuppressionCompte);
 }
 
+async function demanderSuppression(sansWhoop = false) {
+  const { data, error } = await client.functions.invoke('compte', { body: { action: 'supprimer', confirmation: 'SUPPRIMER', sansWhoop } });
+  if (!error) return data || {};
+  try { return await error.context.json(); } catch (e) { return {}; }
+}
+
 // ----- Supprimer son compte : définitif, il faut taper SUPPRIMER -----
 function ouvrirSuppressionCompte() {
   const form = ouvrirPanneau('Supprimer mon compte', `
@@ -277,14 +283,24 @@ function ouvrirSuppressionCompte() {
     bouton.disabled = true;
     bouton.textContent = 'Suppression…';
     try {
-      // On prévient d'abord Whoop, pour qu'il retire l'accès (si ça échoue, les clés partent avec le compte)
-      if (cacheWhoop.connecte) await appelerWhoop('deconnecter').catch(() => {});
-      const { data, error } = await client.functions.invoke('compte', { body: { action: 'supprimer', confirmation: 'SUPPRIMER' } });
-      if (error || !data || !data.supprime) throw new Error('indisponible');
+      // Le serveur retire l'accès chez Whoop, puis supprime le compte. Si Whoop ne répond pas, rien n'est supprimé.
+      let r = await demanderSuppression();
+      if (r.erreur === 'whoop') {
+        if (!await demander('Whoop ne répond pas', 'L’accès à ton Whoop n’a pas pu être retiré. Ton compte n’est pas supprimé.\n\nTu peux annuler et réessayer plus tard, ou supprimer quand même : il faudra alors retirer l’accès de Coach toi-même, dans ton compte Whoop.', { oui: 'Supprimer quand même', danger: true })) {
+          bouton.disabled = false;
+          bouton.textContent = 'Supprimer définitivement';
+          return;
+        }
+        r = await demanderSuppression(true);
+      }
+      if (!r.supprime) throw new Error('indisponible');
+      // « whoop » absent : le serveur n'est pas encore à jour, on ne sait pas si l'accès a été retiré
+      const accesRestant = r.whoop === 'non_retire' || (!r.whoop && cacheWhoop.connecte);
+      await desabonnerCeTelephone();
       await client.auth.signOut({ scope: 'local' }).catch(() => {});
       document.getElementById('feuille').close();
       quitterCompte();
-      informer('Compte supprimé', 'Ton compte et tes données ont été effacés.');
+      informer('Compte supprimé', `Ton compte et tes données ont été effacés.${accesRestant ? '\n\nPense à retirer l’accès de Coach dans ton compte Whoop.' : ''}`);
     } catch (e) {
       form.querySelector('.erreurs').textContent = 'La suppression n’a pas marché : ton compte est toujours là (ton Whoop a pu être déconnecté). Réessaie avec du réseau.';
       bouton.disabled = false;
