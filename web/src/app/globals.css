@@ -1,0 +1,181 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+
+/* Les classes « dark: » de shadcn/ui suivent les deux thèmes sombres */
+@custom-variant dark (&:is([data-theme="nuit"] *, [data-theme="sapin"] *));
+
+/* ===== Les cinq thèmes : mêmes couleurs que l'appli actuelle (css/style.css) =====
+   « marque » s'appelait « accent » : chez shadcn/ui, « accent » est un fond de survol. */
+html,
+html[data-theme="blanc"] {
+  --depasse: #E9A46E;
+  --depasse-texte: #A9561D;
+  --fond: #FFFFFF;
+  --carte: #F5F6F7;
+  --ligne: #E2E5E8;
+  --piste: #E2E5E8;
+  --texte: #12171A;
+  --discret: #59636A;
+  --bord: #8B959B;
+  --marque: #F26A1B;
+  --marque-texte: #B5460B;
+  --sur-marque: #1A0B03;
+  --remplissage: #12171A;
+  color-scheme: light;
+}
+
+html[data-theme="nuit"] {
+  --depasse: #D9925A;
+  --depasse-texte: #E8A774;
+  --fond: #0E1113;
+  --carte: #171B1E;
+  --ligne: #272D31;
+  --piste: #2F373C;
+  --texte: #F2F4F5;
+  --discret: #9AA4AB;
+  --bord: #59646C;
+  --marque: #FF7A33;
+  --marque-texte: #FF8B4D;
+  --sur-marque: #1A0B03;
+  --remplissage: #F2F4F5;
+  color-scheme: dark;
+}
+
+html[data-theme="ciel"] {
+  --depasse: #E3A06A;
+  --depasse-texte: #A3561F;
+  --fond: #EDF3F8;
+  --carte: #FFFFFF;
+  --ligne: #D3DEE8;
+  --piste: #D3DEE8;
+  --texte: #0F2233;
+  --discret: #4C6073;
+  --bord: #768BA0;
+  --marque: #1E5FA8;
+  --marque-texte: #1E5FA8;
+  --sur-marque: #FFFFFF;
+  --remplissage: #0F2233;
+  color-scheme: light;
+}
+
+html[data-theme="sapin"] {
+  --depasse: #D9925A;
+  --depasse-texte: #EDB287;
+  --fond: #0F1F18;
+  --carte: #172A21;
+  --ligne: #294036;
+  --piste: #2F4A3E;
+  --texte: #F0F4EF;
+  --discret: #9DB3A7;
+  --bord: #5C7B6C;
+  --marque: #E9B93A;
+  --marque-texte: #E9B93A;
+  --sur-marque: #1F1602;
+  --remplissage: #F0F4EF;
+  color-scheme: dark;
+}
+
+html[data-theme="menthe"] {
+  --depasse: #E3A06A;
+  --depasse-texte: #A0531C;
+  --fond: #EFF6F1;
+  --carte: #FFFFFF;
+  --ligne: #D2E0D7;
+  --piste: #D2E0D7;
+  --texte: #11261C;
+  --discret: #4E6558;
+  --bord: #758E81;
+  --marque: #14694A;
+  --marque-texte: #14694A;
+  --sur-marque: #FFFFFF;
+  --remplissage: #11261C;
+  color-scheme: light;
+}
+
+/* ===== Noms attendus par shadcn/ui, reliés à nos couleurs ===== */
+html {
+  --background: var(--fond);
+  --foreground: var(--texte);
+  --card: var(--carte);
+  --card-foreground: var(--texte);
+  --popover: var(--carte);
+  --popover-foreground: var(--texte);
+  --primary: var(--marque);
+  --primary-foreground: var(--sur-marque);
+  --secondary: var(--ligne);
+  --secondary-foreground: var(--texte);
+  --muted: var(--carte);
+  --muted-foreground: var(--discret);
+  --accent: var(--ligne);
+  --accent-foreground: var(--texte);
+  --destructive: light-dark(oklch(0.577 0.245 27.325), oklch(0.704 0.191 22.216));
+  --border: var(--ligne);
+  --input: var(--bord);
+  --ring: var(--marque);
+  --radius: 0.75rem;
+}
+
+@theme inline {
+  --font-sans: var(--font-archivo), -apple-system, system-ui, sans-serif;
+  --font-heading: var(--font-sans);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+
+  /* Couleurs propres à Coach */
+  --color-marque-texte: var(--marque-texte);
+  --color-piste: var(--piste);
+  --color-remplissage: var(--remplissage);
+  --color-depasse: var(--depasse);
+  --color-depasse-texte: var(--depasse-texte);
+
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    touch-action: manipulation; /* pas de zoom quand on touche deux fois vite */
+    text-size-adjust: 100%;
+    overflow-x: clip;
+  }
+  body {
+    @apply bg-background text-foreground tabular-nums antialiased;
+    overflow-x: clip;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+  }
+  button:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Safari zoome sur les champs de moins de 16 px : 16 px partout, sans exception */
+input,
+select,
+textarea {
+  font-size: 16px !important;
+}
