@@ -1,0 +1,29 @@
+"use client";
+
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Icone } from "@/components/icone";
+import { ONGLETS } from "@/lib/onglets";
+
+export function BarreOnglets() {
+  const chemin = usePathname();
+
+  return (
+    <nav
+      aria-label="Navigation"
+      className="fixed inset-x-0 bottom-0 mx-auto grid max-w-[480px] grid-cols-4 border-t bg-background px-2 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+8px)]"
+    >
+      {ONGLETS.map(({ href, nom, icone }) => (
+        <Link
+          key={href}
+          href={href}
+          aria-current={chemin === href ? "page" : undefined}
+          className="flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-md text-xs text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
+        >
+          <Icone nom={icone} />
+          {nom}
+        </Link>
+      ))}
+    </nav>
+  );
+}
