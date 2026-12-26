@@ -125,20 +125,32 @@ async function activerNotifications() {
   }
 }
 
-async function desactiverSurCeTelephone() {
-  messageNotif = '';
+// Coupe les rappels de CE téléphone, des deux côtés : sa ligne dans le compte, puis l'abonnement du navigateur.
+// Un seul des deux suffit pour que plus rien n'arrive. Jamais bloquant : chaque étape a 5 secondes au plus.
+// À appeler AVANT de fermer la session : sans elle, on n'a plus le droit d'effacer la ligne.
+const avantDelai = (promesse) => Promise.race([promesse, new Promise((_, non) => { setTimeout(() => non(new Error('délai')), 5000); })]);
+async function desabonnerCeTelephone() {
+  clearTimeout(minuterieNotif);
+  if (!pushPossible()) return { ligne: true, navigateur: true };
+  let abo = null;
   try {
-    const reg = await navigator.serviceWorker.ready;
-    const abo = await reg.pushManager.getSubscription();
-    if (abo) {
-      if (clientPret()) await client.from('notif_abonnements').delete().eq('endpoint', abo.endpoint);
-      await abo.unsubscribe();
-    }
-    pushIci = false;
-    messageNotif = 'Notifications désactivées sur ce téléphone.';
-  } catch (e) {
-    messageNotif = 'Impossible de désactiver pour le moment.';
+    const reg = await avantDelai(navigator.serviceWorker.getRegistration());
+    abo = reg ? await avantDelai(reg.pushManager.getSubscription()) : null;
+  } catch (e) { return { ligne: false, navigateur: false }; }
+  const fait = { ligne: !abo, navigateur: !abo };
+  if (abo) {
+    try {
+      const { error } = await avantDelai(client.from('notif_abonnements').delete().eq('endpoint', abo.endpoint));
+      fait.ligne = !error;
+    } catch (e) { /* hors ligne : l'adresse coupée juste après sera oubliée par le serveur */ }
+    try { fait.navigateur = await avantDelai(abo.unsubscribe()); } catch (e) { /* on regarde si la ligne est partie */ }
   }
+  if (fait.navigateur) pushIci = false;
+  return fait;
+}
+async function desactiverSurCeTelephone() {
+  const { navigateur } = await desabonnerCeTelephone();
+  messageNotif = navigateur ? 'Notifications désactivées sur ce téléphone.' : 'Impossible de désactiver pour le moment.';
 }
 
 async function envoyerNotificationTest() {

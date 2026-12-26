@@ -204,6 +204,7 @@ const ecranRecuperation = {
     });
     document.getElementById('annuler-recuperation').addEventListener('click', async () => {
       choixRecuperation = null;
+      await desabonnerCeTelephone(); // avant de fermer la session
       await client.auth.signOut({ scope: 'local' });
       localStorage.setItem(CLE_SANS_COMPTE, '1'); // les données restent sur le téléphone
       afficher();
