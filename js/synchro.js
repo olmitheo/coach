@@ -460,7 +460,10 @@ function toutEnvoye(e, uid) {
 
 async function apresConnexion(user) {
   // Un autre compte que celui d'avant : la copie Whoop de ce téléphone n'est pas la sienne
-  if (synchro.compte && synchro.compte.id !== user.id) oublierWhoopIci();
+  if (synchro.compte && synchro.compte.id !== user.id) {
+    oublierWhoopIci();
+    await desabonnerCeTelephone(); // et ses rappels ne doivent plus arriver ici
+  }
   connexionPerdue = false;
   localStorage.removeItem(CLE_SANS_COMPTE);
   const compte = { id: user.id, email: user.email };
@@ -524,7 +527,12 @@ async function seDeconnecter() {
   const message = reste
     ? `${reste} changement${reste > 1 ? 's' : ''} n’${reste > 1 ? 'ont' : 'a'} pas encore pu être envoyé${reste > 1 ? 's' : ''} (pas de réseau ?). Ils seront perdus.`
     : 'Tes données restent dans ton compte et reviendront à ta prochaine connexion. Elles seront retirées de ce téléphone.';
-  if (!await demander('Se déconnecter ?', message, { oui: 'Me déconnecter', danger: !!reste })) return;
+  const seance = localStorage.getItem(CLE_SEANCE_EN_COURS) ? '\n\nTa séance en cours, pas encore enregistrée, sera effacée.' : '';
+  if (!await demander('Se déconnecter ?', message + seance, { oui: 'Me déconnecter', danger: !!(reste || seance) })) return;
+  // Les rappels d'abord : il faut encore être connecté pour effacer la ligne de ce téléphone
+  const rappels = await desabonnerCeTelephone();
+  if (!rappels.ligne && !rappels.navigateur
+    && !await demander('Rappels pas coupés', 'Ce téléphone n’a pas pu être désabonné des notifications (pas de réseau ?). Si tu te déconnectes maintenant, des rappels peuvent encore arriver.', { oui: 'Me déconnecter quand même', danger: true })) return;
   await client.auth.signOut({ scope: 'local' }); // marche aussi sans réseau
   quitterCompte();
 }
@@ -537,6 +545,10 @@ function quitterCompte() {
   modeConnexion = 'connexion';
   messageConnexion = '';
   localStorage.removeItem(CLE_STOCKAGE);
+  localStorage.removeItem(CLE_SEANCE_EN_COURS); // une séance commencée appartient au compte qu'on quitte
+  localStorage.removeItem(CLE_SIGNATURE_NOTIF); // à la prochaine connexion, les rappels seront reprogrammés
+  clearTimeout(minuterieNotif);
+  messageNotif = '';
   oublierWhoopIci(); // la copie de ce téléphone seulement : Whoop reste relié au compte
   oublierChatIci(); // la conversation reste dans le compte
   etat = etatVide();

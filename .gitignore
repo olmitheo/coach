@@ -1,3 +1,19 @@
 .DS_Store
 .claude/
 supabase/.temp/
+
+# Sauvegardes et exports : données de santé, jamais dans ce dépôt public.
+# Elles se rangent hors du projet (voir docs/sauvegarde.md).
+*.sql
+*.sql.gz
+*.dump
+*.backup
+coach-export-*.json
+# Les seuls scripts SQL permis : ceux qui créent les tables, sans aucune donnée
+!/supabase/coach.sql
+!/supabase/notifications.sql
+!/supabase/photo.sql
+!/supabase/sport.sql
+!/supabase/tables.sql
+!/supabase/whoop.sql
+!/supabase/migrations/*.sql

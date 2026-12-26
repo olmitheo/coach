@@ -446,6 +446,7 @@ function htmlResume() {
     <button class="bouton secondaire" type="button" id="modifier-reponses">Modifier mes réponses</button>`;
   const donnees = `
     <p class="discret">${synchro.compte ? 'Tes données sont sur ce téléphone et dans ton compte en ligne.' : 'Tes données restent sur ce téléphone, dans ce navigateur.'}</p>
+    ${synchro.compte ? '<button class="bouton secondaire" type="button" id="exporter-donnees">Exporter mes données</button>' : ''}
     <button class="bouton secondaire" type="button" id="recommencer">Recommencer l'installation</button>
     <p class="discret">Pour repartir de zéro : efface ton programme et ton suivi, garde tes aliments, tes plats et tes réglages. Le détail s’affiche avant de confirmer.</p>`;
 
@@ -509,13 +510,13 @@ function apercusProfil() {
     'p-reponses': `${OBJECTIFS[p.objectif].nom}${objectifAvecPoids(p) ? ` : ${fmt(p.poidsVise, 1)} kg, rythme ${RYTHMES[p.rythme].nom.toLowerCase()}` : ''}`,
     'p-sport': r ? `${r.seances} séances par semaine · ${r.lieux.map((l) => LIEUX[l].nom).join(', ')}` : 'À régler',
     'p-menus': `${MODES_MENUS[menus().mode].nom} · ${n.allergies ? `allergies : ${n.allergies}` : 'aucune allergie notée'}`,
-    'p-coach': n.ecarts ? `Écarts prévus : ${n.ecarts}` : 'Aucun écart prévu',
+    'p-coach': `${n.ecarts ? `Écarts prévus : ${n.ecarts}` : 'Aucun écart prévu'}${motsAutoActifs() ? '' : ' · messages automatiques coupés'}`,
     'p-pause': enPause() ? `En pause${p.pause.fin ? ` jusqu’au ${dateCourte(p.pause.fin)}` : ''}` : enReprise() ? `Semaine de reprise jusqu’au ${dateCourte(p.reprise.fin)}` : 'Programme en cours',
     'p-notif': pushPossible() && Notification.permission === 'denied' ? 'Bloquées dans les réglages du téléphone' : pushIci ? `Activées ici · ${actifs} rappel${actifs > 1 ? 's' : ''}` : 'Pas activées sur ce téléphone',
     'p-theme': THEMES[etat.theme].nom,
     'p-compte': synchro.compte ? texteSynchro() : 'Pas connecté',
     'p-whoop': !synchro.compte ? 'Demande un compte' : cacheWhoop.connecte ? `Connecté · mis à jour ${texteIlYA(cacheWhoop.derniereSynchro)}` : cacheWhoop.connecte === null ? 'À vérifier' : 'Pas connecté',
-    'p-donnees': 'Recommencer l’installation'
+    'p-donnees': synchro.compte ? 'Exporter, recommencer l’installation' : 'Recommencer l’installation'
   };
 }
 
@@ -591,6 +592,8 @@ function brancherResume() {
   });
 
   document.getElementById('recommencer').addEventListener('click', ouvrirRecommencer);
+  const exporter = document.getElementById('exporter-donnees');
+  if (exporter) exporter.addEventListener('click', ouvrirExport); // js/export.js
 }
 
 // Le plan à la fin de l'installation, avant de valider
