@@ -8,14 +8,10 @@
 // Règles : au maximum 3 notifications par jour, jamais entre 22 h et 8 h (à l'heure du téléphone).
 import { admin } from '../_shared/whoop.ts';
 import { envoyerPush } from '../_shared/webpush.ts';
+import { avecCors } from '../_shared/cors.ts';
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
-};
 const repondre = (corps: unknown, status = 200) =>
-  new Response(JSON.stringify(corps), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(corps), { status, headers: { 'Content-Type': 'application/json' } });
 
 const MAX_PAR_JOUR = 3;
 const HEURE_DEBUT = 8;  // pas avant 8 h…
@@ -87,8 +83,7 @@ async function envoyerLesRappels(db: Db) {
   return { aEnvoyer: (dues || []).length, envoyees };
 }
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+Deno.serve(avecCors(async (req) => {
   if (req.method !== 'POST') return repondre({ erreur: 'méthode' }, 405);
   let corps: { action?: string } = {};
   try { corps = await req.json(); } catch (_e) { /* corps vide */ }
@@ -125,4 +120,4 @@ Deno.serve(async (req) => {
     console.log(`erreur : ${(e as Error).message}`);
     return repondre({ erreur: 'erreur serveur' }, 500);
   }
-});
+}));

@@ -10,18 +10,14 @@
 // - cette fonction ne modifie aucune donnée : elle propose, l'appli vérifie, et tu acceptes.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.24.0';
+import { avecCors } from '../_shared/cors.ts';
 
 const PLAFOND_JOUR = 200;    // par compte
 const PLAFOND_GLOBAL = 400;  // tous les comptes réunis : protège le crédit Anthropic
 const TAILLE_MAX = 60_000; // caractères, pour tout l'envoi
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
-};
 const repondre = (corps: unknown, status = 200) =>
-  new Response(JSON.stringify(corps), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(corps), { status, headers: { 'Content-Type': 'application/json' } });
 
 // ----- La forme exacte des réponses -----
 const objet = (properties: Record<string, unknown>) =>
@@ -123,8 +119,7 @@ const aujourdhui = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Pa
 
 type Envoi = { mode?: unknown; donnees?: unknown; message?: unknown; historique?: unknown };
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+Deno.serve(avecCors(async (req) => {
   if (req.method !== 'POST') return repondre({ erreur: 'methode' }, 405);
 
   // Qui appelle ? (jeton de session Supabase de l'appli)
@@ -218,4 +213,4 @@ Deno.serve(async (req) => {
     console.error('coach : échec', e instanceof Error ? e.name : 'erreur');
     return repondre({ erreur: 'indisponible', raison: 'reseau' }, 502);
   }
-});
+}));

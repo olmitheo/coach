@@ -9,18 +9,14 @@
 // - l'IA ne donne ni calories ni macros : l'appli les calcule avec la table Ciqual.
 import { createClient } from 'npm:@supabase/supabase-js@2';
 import Anthropic from 'npm:@anthropic-ai/sdk@1.24.0';
+import { avecCors } from '../_shared/cors.ts';
 
 const LIMITE_JOUR = 15;
 const LIMITE_GLOBALE = 40; // photos par jour pour tous les comptes réunis : protège le crédit Anthropic
 const TAILLE_MAX = 3_000_000; // caractères (une photo réduite en fait environ 300 000)
 
-const CORS = {
-  'Access-Control-Allow-Origin': '*',
-  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
-  'Access-Control-Allow-Methods': 'POST, OPTIONS'
-};
 const repondre = (corps: unknown, status = 200) =>
-  new Response(JSON.stringify(corps), { status, headers: { ...CORS, 'Content-Type': 'application/json' } });
+  new Response(JSON.stringify(corps), { status, headers: { 'Content-Type': 'application/json' } });
 
 // La forme exacte de la réponse demandée à Claude
 const FORME = {
@@ -59,8 +55,7 @@ Si la photo ne montre ni aliment ni boisson, réponds nourriture = false avec un
 // Le jour en France : la limite repart à minuit
 const aujourdhui = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Paris' }).format(new Date());
 
-Deno.serve(async (req) => {
-  if (req.method === 'OPTIONS') return new Response('ok', { headers: CORS });
+Deno.serve(avecCors(async (req) => {
   if (req.method !== 'POST') return repondre({ erreur: 'methode' }, 405);
 
   // Qui appelle ? (jeton de session Supabase de l'appli)
@@ -150,4 +145,4 @@ Deno.serve(async (req) => {
     console.error('photo-repas : échec', e instanceof Error ? e.name : 'erreur');
     return repondre({ erreur: 'indisponible', raison: 'reseau' }, 502);
   }
-});
+}));
