@@ -7,23 +7,24 @@
 // La clé privée VAPID vient SEULEMENT des secrets Supabase (VAPID_PRIVATE_KEY) et n'est jamais affichée.
 
 const enc = new TextEncoder();
+type Octets = Uint8Array<ArrayBuffer>; // seulement pour le contrôle des types
 
-export function b64uDecode(s: string): Uint8Array {
+export function b64uDecode(s: string): Octets {
   const b = atob(s.replace(/-/g, '+').replace(/_/g, '/') + '==='.slice((s.length + 3) % 4));
   return Uint8Array.from(b, (c) => c.charCodeAt(0));
 }
-export function b64uEncode(octets: Uint8Array): string {
+export function b64uEncode(octets: Octets): string {
   let s = '';
   octets.forEach((o) => { s += String.fromCharCode(o); });
   return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
 }
-function concat(...parts: Uint8Array[]): Uint8Array {
+function concat(...parts: Octets[]): Octets {
   const out = new Uint8Array(parts.reduce((n, p) => n + p.length, 0));
   let i = 0;
   for (const p of parts) { out.set(p, i); i += p.length; }
   return out;
 }
-async function hkdf(sel: Uint8Array, ikm: Uint8Array, info: Uint8Array, longueur: number): Promise<Uint8Array> {
+async function hkdf(sel: Octets, ikm: Octets, info: Octets, longueur: number): Promise<Octets> {
   const k = await crypto.subtle.importKey('raw', ikm, 'HKDF', false, ['deriveBits']);
   return new Uint8Array(await crypto.subtle.deriveBits({ name: 'HKDF', hash: 'SHA-256', salt: sel, info }, k, longueur * 8));
 }
@@ -60,7 +61,7 @@ async function jetonVapid(endpoint: string): Promise<string> {
 }
 
 // ----- Le chiffrement du message pour UN téléphone (RFC 8291) -----
-async function chiffrer(message: Uint8Array, p256dh: string, auth: string): Promise<Uint8Array> {
+async function chiffrer(message: Octets, p256dh: string, auth: string): Promise<Octets> {
   const clePublicTel = b64uDecode(p256dh);
   const secretAuth = b64uDecode(auth);
   const nosCles = await crypto.subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, true, ['deriveBits']) as CryptoKeyPair;
