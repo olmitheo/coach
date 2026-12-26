@@ -446,6 +446,7 @@ function htmlResume() {
     <button class="bouton secondaire" type="button" id="modifier-reponses">Modifier mes réponses</button>`;
   const donnees = `
     <p class="discret">${synchro.compte ? 'Tes données sont sur ce téléphone et dans ton compte en ligne.' : 'Tes données restent sur ce téléphone, dans ce navigateur.'}</p>
+    ${synchro.compte ? '<button class="bouton secondaire" type="button" id="exporter-donnees">Exporter mes données</button>' : ''}
     <button class="bouton secondaire" type="button" id="recommencer">Recommencer l'installation</button>
     <p class="discret">Pour repartir de zéro : efface ton programme et ton suivi, garde tes aliments, tes plats et tes réglages. Le détail s’affiche avant de confirmer.</p>`;
 
@@ -515,7 +516,7 @@ function apercusProfil() {
     'p-theme': THEMES[etat.theme].nom,
     'p-compte': synchro.compte ? texteSynchro() : 'Pas connecté',
     'p-whoop': !synchro.compte ? 'Demande un compte' : cacheWhoop.connecte ? `Connecté · mis à jour ${texteIlYA(cacheWhoop.derniereSynchro)}` : cacheWhoop.connecte === null ? 'À vérifier' : 'Pas connecté',
-    'p-donnees': 'Recommencer l’installation'
+    'p-donnees': synchro.compte ? 'Exporter, recommencer l’installation' : 'Recommencer l’installation'
   };
 }
 
@@ -591,6 +592,8 @@ function brancherResume() {
   });
 
   document.getElementById('recommencer').addEventListener('click', ouvrirRecommencer);
+  const exporter = document.getElementById('exporter-donnees');
+  if (exporter) exporter.addEventListener('click', ouvrirExport); // js/export.js
 }
 
 // Le plan à la fin de l'installation, avant de valider
