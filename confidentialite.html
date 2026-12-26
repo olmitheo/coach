@@ -23,25 +23,37 @@
 <body>
 <main>
   <h1>Politique de confidentialité</h1>
-  <p class="discret">Coach, application personnelle de suivi du sport et de la nutrition · mise à jour le 22 décembre 2026</p>
+  <p class="discret">Coach, application personnelle de suivi du sport et de la nutrition · mise à jour le 26 décembre 2026</p>
 
   <h2>En bref</h2>
   <p>Coach est une application personnelle. Les données servent uniquement à te proposer tes séances et tes objectifs. Elles ne sont ni vendues, ni louées, et ne servent à aucune publicité. Deux choses sont envoyées à une intelligence artificielle (Claude, d’Anthropic) : la photo d’un repas, si tu choisis de l’analyser, et ce qu’il faut au coach pour te répondre (voir plus bas).</p>
+
+  <h2>Qui est responsable</h2>
+  <p>Le responsable de l’application est <b>olmitheo</b> (son nom sur GitHub). Coach est aujourd’hui à usage personnel : les inscriptions sont fermées. Pour le contacter, voir la fin de cette page.</p>
 
   <h2>Les données utilisées</h2>
   <ul>
     <li><b>Ce que tu saisis</b> : profil (âge, taille, poids, objectif), repas, pesées, séances de sport, ressentis, charges et douleurs notées, allergies et aliments refusés, boissons et compléments, menus, avis sur les plats, liste de courses et aliments que tu as chez toi.</li>
     <li><b>Ce qui vient de Whoop, si tu connectes ton compte</b> : séances d’entraînement (sport, durée, calories, fréquence cardiaque), sommeil, récupération et dépense de calories sur la journée. L’application ne fait que lire ces données ; elle n’écrit rien dans ton compte Whoop.</li>
     <li><b>La photo d’un repas, si tu utilises le bouton « Photo »</b> : elle est réduite sur ton téléphone, puis envoyée à l’intelligence artificielle d’Anthropic (Claude) pour reconnaître les aliments et estimer les quantités. Ton nom et ton adresse e-mail ne sont pas envoyés avec.</li>
-    <li><b>Le coach</b> : quand tu lui écris, ton message, les derniers messages de la conversation et un résumé de tes données (profil, allergies et aliments refusés, repas et menu du jour, séances, douleurs notées, pesées, récupération et sommeil Whoop, liens personnels) sont envoyés à Claude. Le même résumé est envoyé, sans message, pour la phrase du matin (une fois par jour) et après une séance enregistrée. Ton nom et ton adresse e-mail n’en font pas partie.</li>
+    <li><b>Le coach</b> : quand tu lui écris, ton message, les derniers messages de la conversation et un résumé de tes données (profil, allergies et aliments refusés, repas et menu du jour, séances, douleurs notées, pesées, récupération et sommeil Whoop, liens personnels) sont envoyés à Claude. Le même résumé est envoyé, sans message, pour la phrase du matin (une fois par jour) et après une séance enregistrée. Tu peux couper ces deux envois automatiques : Profil › Coach › Messages automatiques. Ton nom et ton adresse e-mail n’en font pas partie.</li>
   </ul>
+
+  <h2>Les services qui travaillent pour l’application</h2>
+  <ul>
+    <li><b>Supabase</b> : garde la base de données, les comptes et les petits programmes du serveur. La base est aux <b>États-Unis</b> (région us-east-1, Virginie).</li>
+    <li><b>Anthropic</b> (États-Unis) : l’intelligence artificielle Claude, pour les photos de repas et le coach. Par défaut, les envois ne servent pas à entraîner ses modèles.</li>
+    <li><b>GitHub Pages</b> (États-Unis) : héberge les fichiers de l’application et voit ton adresse IP. Tes données n’y sont pas.</li>
+  </ul>
+  <p>Tes données, dont des données de santé, sont donc traitées en dehors de l’Union européenne.</p>
 
   <h2>Les autres services contactés</h2>
   <ul>
+    <li><b>Whoop</b> : si tu relies ton compte, l’application y lit tes données. Whoop applique sa propre politique.</li>
     <li><b>Open Food Facts</b> : quand tu scannes ou tapes un code-barres, ce code est envoyé à cette base publique pour trouver le produit. Ton nom et ton e-mail ne partent pas, mais, comme pour tout site, ton adresse IP est visible.</li>
+    <li><b>jsDelivr</b> : au premier scan d’un code-barres, l’outil de lecture est téléchargé depuis ce service, qui voit ton adresse IP. L’image de la caméra reste sur ton téléphone.</li>
     <li><b>Google Fonts</b> : la police de l’application est téléchargée chez Google, qui voit ton adresse IP. Aucune donnée de l’application ne lui est envoyée.</li>
-    <li><b>Notifications</b> : si tu les actives, elles passent par le service de ton téléphone (Apple, Google ou Mozilla).</li>
-    <li><b>GitHub Pages</b> : c’est lui qui héberge les fichiers de l’application.</li>
+    <li><b>Notifications</b> : si tu les actives, elles passent par le service de ton téléphone (Apple, Google ou Mozilla). Leur contenu est chiffré. Si tu te déconnectes, ce téléphone est désabonné.</li>
   </ul>
 
   <h2>À quoi elles servent</h2>
@@ -52,20 +64,41 @@
     <li>Afficher ton sommeil et ta récupération dans l’écran Suivi.</li>
   </ul>
 
+  <h2>Ce qui nous y autorise</h2>
+  <p>L’application utilise tes données, y compris celles de santé (poids, douleurs, allergies, sommeil, récupération), avec ton <b>accord</b>. Tu peux le retirer à tout moment : couper les messages automatiques, ne plus utiliser la photo ou le coach, déconnecter Whoop, ou supprimer ton compte. Si l’application s’ouvre un jour à d’autres personnes, un accord exprès leur sera demandé avant toute utilisation.</p>
+
   <h2>Où elles sont gardées</h2>
   <p>Les données sont enregistrées sur ton téléphone et, si tu as un compte, dans une base de données Supabase. Chaque compte ne peut lire et modifier que ses propres données.</p>
   <p>Les clés de connexion à Whoop sont gardées uniquement côté serveur, dans une table que l’application elle-même ne peut pas lire. Elles ne sont jamais affichées ni écrites dans les journaux techniques.</p>
 
-  <p>Les photos de repas ne sont gardées ni sur ton téléphone par l’application, ni dans Supabase, ni dans les journaux techniques : seul le nombre de photos analysées dans la journée est compté. Anthropic peut conserver les envois pendant une durée limitée, selon ses propres règles.</p>
+  <p>Les photos de repas ne sont gardées ni sur ton téléphone par l’application, ni dans Supabase, ni dans les journaux techniques : seul le nombre de photos analysées dans la journée est compté.</p>
 
   <p>La conversation avec le coach est gardée dans ton compte, et une copie sur ton téléphone. Rien de son contenu n’est écrit dans les journaux techniques : seul le nombre d’appels de la journée est compté.</p>
+
+  <h2>Combien de temps</h2>
+  <ul>
+    <li><b>Tes données et ton compte</b> : jusqu’à ce que tu les supprimes.</li>
+    <li><b>Les rappels programmés</b> : effacés 14 jours après leur date limite.</li>
+    <li><b>Les journaux techniques de Supabase</b> : 1 jour avec l’offre actuelle. Ils ne contiennent ni tes repas, ni tes messages, ni tes photos.</li>
+    <li><b>Les envois à Anthropic</b> : supprimés en général sous 30 jours. Un contenu signalé comme contraire à ses règles peut être gardé plus longtemps (jusqu’à 2 ans).</li>
+    <li><b>Sur ton téléphone</b> : jusqu’à ta déconnexion ou la suppression de ton compte. Sans compte, jusqu’à ce que tu effaces les données du navigateur.</li>
+  </ul>
+
+  <h2>Tes droits</h2>
+  <ul>
+    <li><b>Voir et récupérer tes données</b> : Profil › Données › Exporter mes données.</li>
+    <li><b>Les corriger</b> : directement dans l’application.</li>
+    <li><b>Les effacer</b> : voir ci-dessous.</li>
+    <li><b>Retirer ton accord, limiter leur utilisation ou t’y opposer</b> : avec les réglages cités plus haut, ou en nous contactant.</li>
+    <li><b>Te plaindre</b> à la CNIL : <a href="https://www.cnil.fr/fr/plaintes">cnil.fr/fr/plaintes</a>.</li>
+  </ul>
 
   <h2>Supprimer tes données</h2>
   <ul>
     <li><b>Déconnecter Whoop</b> (Profil › Déconnecter mon Whoop) supprime les clés de connexion à Whoop et les données Whoop copiées dans l’application. Tu peux aussi retirer l’accès depuis ton compte Whoop.</li>
     <li><b>Effacer la conversation</b> (en bas du chat) supprime tous les messages échangés avec le coach.</li>
     <li>Tu peux supprimer tes repas, pesées et séances une par une dans l’application.</li>
-    <li><b>Supprimer ton compte</b> (Profil › Compte › Supprimer mon compte) efface tout de suite ton compte et toutes tes données en ligne.</li>
+    <li><b>Supprimer ton compte</b> (Profil › Compte › Supprimer mon compte) retire l’accès de Coach à ton Whoop, puis efface tout de suite ton compte et toutes tes données en ligne. Si Whoop ne répond pas, l’application te le dit et te laisse choisir.</li>
   </ul>
 
   <h2>Contact</h2>
