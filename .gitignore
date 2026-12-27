@@ -17,3 +17,4 @@ coach-export-*.json
 !/supabase/tables.sql
 !/supabase/whoop.sql
 !/supabase/migrations/*.sql
+!/supabase/tests/*.sql

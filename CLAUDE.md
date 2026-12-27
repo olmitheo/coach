@@ -6,7 +6,7 @@ Coach : appli de suivi repas, sport et poids, pour téléphone, en français.
 
 - `main` (racine : `index.html`, `js/`, `css/`) : l'appli en service sur GitHub Pages, avec de vraies données. **Ne pas y toucher**, sauf correction de sécurité ou de bug demandée.
 - `refonte`, dossier `web/` : la nouvelle appli. Chaque phase part de `refonte` et y revient par une PR.
-- `supabase/` : tables et Edge Functions de l'appli en service.
+- `supabase/migrations/`, `supabase/tests/` : la base de la nouvelle appli. Le reste de `supabase/` (scripts SQL, Edge Functions) : l'appli en service. L'ancien projet Supabase est en lecture seule.
 
 ## Stack (web/)
 
@@ -19,6 +19,7 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 
 - dev : `npm run dev` · build : `npm run build` · lint : `npm run lint`
 - types : `npm run typecheck` · cache du service worker, après un build : `npm run verifier-sw`
+- base locale (Docker requis) : `npm run db:start`, `db:test` (RLS à deux comptes), `db:types` après chaque migration, `db:stop`
 
 ## Règles
 
