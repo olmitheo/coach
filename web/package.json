@@ -9,6 +9,7 @@
     "lint": "eslint",
     "typecheck": "next typegen && tsc --noEmit",
     "verifier-sw": "node scripts/verifier-sw.mjs",
+    "verifier-pages": "node scripts/verifier-pages.mjs",
     "db:start": "supabase db start",
     "db:stop": "supabase stop",
     "db:test": "supabase test db",
@@ -16,12 +17,15 @@
   },
   "dependencies": {
     "@base-ui/react": "^1.10.0",
+    "@supabase/ssr": "^0.12.7",
+    "@supabase/supabase-js": "^2.121.0",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "lucide-react": "^1.96.0",
     "next": "16.5.3",
     "react": "19.3.1",
     "react-dom": "19.3.1",
+    "server-only": "^0.0.1",
     "shadcn": "^4.24.1",
     "tw-animate-css": "^1.5.0"
   },
