@@ -20,6 +20,9 @@ jobs:
         working-directory: web
     env:
       NEXT_TELEMETRY_DISABLED: 1
+      # Fausses valeurs, juste pour construire : aucun projet n'est contacté
+      NEXT_PUBLIC_SUPABASE_URL: http://127.0.0.1:54321
+      NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_ci
     steps:
       - uses: actions/checkout@v7
         with:
@@ -34,6 +37,7 @@ jobs:
       - run: npm run typecheck
       - run: npm run build
       - run: npm run verifier-sw
+      - run: npm run verifier-pages
 
   base:
     name: Migrations, RLS et types de la base

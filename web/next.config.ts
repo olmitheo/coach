@@ -3,9 +3,9 @@ import type { NextConfig } from "next";
 
 const enDev = process.env.NODE_ENV === "development";
 
-// 'unsafe-inline' : nécessaire tant que les pages sont statiques.
-// Phase 3 (connexion) : à remplacer par des nonces.
-const csp = [
+// Seulement pour /offline et le service worker, gardés dans le téléphone : un nonce
+// n'y changerait jamais. Les autres pages ont la CSP stricte (src/lib/csp.ts).
+const cspHorsLigne = [
   "default-src 'self'",
   `script-src 'self' 'unsafe-inline'${enDev ? " 'unsafe-eval'" : ""}`,
   "style-src 'self' 'unsafe-inline'",
@@ -35,7 +35,6 @@ const nextConfig: NextConfig = {
       {
         source: "/(.*)",
         headers: [
-          { key: "Content-Security-Policy", value: csp },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
@@ -45,6 +44,10 @@ const nextConfig: NextConfig = {
           },
         ],
       },
+      ...["/offline", "/serwist/:fichier*"].map((source) => ({
+        source,
+        headers: [{ key: "Content-Security-Policy", value: cspHorsLigne }],
+      })),
       {
         // Toujours revérifié, pour que les mises à jour arrivent
         source: "/serwist/:fichier*",

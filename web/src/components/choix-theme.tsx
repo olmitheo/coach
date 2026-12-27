@@ -44,7 +44,7 @@ export function ChoixTheme() {
   return (
     <fieldset className="flex flex-col gap-2.5">
       <legend className="mb-2.5 text-[15px] font-semibold">Thème</legend>
-      {Object.entries(THEMES).map(([nom, { nom: libelle, fond }]) => (
+      {Object.entries(THEMES).map(([nom, { nom: libelle, pastille }]) => (
         <label
           key={nom}
           className="flex min-h-13 cursor-pointer items-center gap-3 rounded-lg border bg-card px-4 has-checked:border-ring has-focus-visible:outline-2"
@@ -60,8 +60,7 @@ export function ChoixTheme() {
           <span className="flex-1">{libelle}</span>
           <span
             aria-hidden="true"
-            className="size-6 rounded-full border border-input"
-            style={{ backgroundColor: fond }}
+            className={`size-6 rounded-full border border-input ${pastille}`}
           />
         </label>
       ))}

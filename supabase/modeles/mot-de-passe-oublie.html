@@ -1,0 +1,9 @@
+<h2>Ton code Coach</h2>
+<p>Tape ce code dans l'appli pour choisir un nouveau mot de passe :</p>
+<p style="font-size: 28px; font-weight: bold; letter-spacing: 4px">{{ .Token }}</p>
+<p>
+  Ou ouvre ce lien :
+  <a href="{{ .SiteURL }}/auth/confirm?token_hash={{ .TokenHash }}&type=recovery">choisir un nouveau mot de passe</a>
+</p>
+<p>Le code et le lien expirent au bout d'une heure et ne servent qu'une fois.</p>
+<p>Tu n'as rien demandé ? Ignore cet e-mail : ton mot de passe ne change pas.</p>
