@@ -19,7 +19,8 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 
 - dev : `npm run dev` · build : `npm run build` · lint : `npm run lint`
 - types : `npm run typecheck` · cache du service worker, après un build : `npm run verifier-sw` · pages privées et nonces, après un build : `npm run verifier-pages`
-- base locale (Docker requis) : `npm run db:start`, `db:test` (RLS à deux comptes), `db:types` après chaque migration, `db:stop`
+- base locale (Docker requis) : `npm run db:start`, `db:test` (RLS à deux comptes), `db:types` après chaque migration, `test:copie` (copie des données entre deux bases d'essai), `db:stop`
+- sauvegarde : `npm run sauvegarder`, `tester-sauvegarde`, `copier-donnees`, voir `docs/sauvegarde.md`. Jamais vers l'ancien projet sans le mot de passe tapé par l'utilisateur
 
 ## Règles
 

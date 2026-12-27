@@ -59,5 +59,6 @@ jobs:
       # Une base locale et jetable : aucun secret, aucun projet en ligne
       - run: npm run db:start
       - run: npm run db:test
+      - run: npm run test:copie
       - name: Vérifier que les types sont à jour
         run: npm run db:types && git diff --exit-code src/lib/database.types.ts
