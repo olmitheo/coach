@@ -11,14 +11,14 @@ Coach : appli de suivi repas, sport et poids, pour téléphone, en français.
 ## Stack (web/)
 
 Next.js App Router, TypeScript strict, Tailwind, shadcn/ui, Serwist (PWA), Vercel (Paris, `cdg1`).
-Supabase (`@supabase/ssr`) arrive en phase 3.
+Supabase avec `@supabase/ssr`, côté serveur seulement pour l’instant (client du navigateur : phase 5).
 
 Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version installée est dans `web/node_modules/next/dist/docs/`.
 
 ## Commandes (à lancer dans web/)
 
 - dev : `npm run dev` · build : `npm run build` · lint : `npm run lint`
-- types : `npm run typecheck` · cache du service worker, après un build : `npm run verifier-sw`
+- types : `npm run typecheck` · cache du service worker, après un build : `npm run verifier-sw` · pages privées et nonces, après un build : `npm run verifier-pages`
 - base locale (Docker requis) : `npm run db:start`, `db:test` (RLS à deux comptes), `db:types` après chaque migration, `db:stop`
 
 ## Règles
@@ -27,6 +27,8 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - Jamais de clé secrète côté client, jamais de `NEXT_PUBLIC_` sur un secret.
 - Dépôt public : aucun secret, aucune donnée de santé, aucune adresse e-mail.
 - Toute nouvelle table Supabase : RLS activée + policies, via une migration.
+- Toute page privée va dans `src/app/(prive)/` et commence par `await exigerUtilisateur()`. Même règle pour chaque action serveur privée. Une page publique s’ajoute aussi dans `src/lib/routes.ts`.
+- CSP à nonces : page calculée à chaque visite, pas d’attribut `style` dans le HTML.
 - Aucune page privée ni réponse de serveur dans le cache du service worker. Ne pas utiliser `defaultCache` de Serwist.
 - Composants dans `web/src/components`, un composant par fichier.
 - Textes de l'interface en français, avec « tu ».
