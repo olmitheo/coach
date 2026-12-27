@@ -18,3 +18,4 @@ coach-export-*.json
 !/supabase/whoop.sql
 !/supabase/migrations/*.sql
 !/supabase/tests/*.sql
+!/web/scripts/donnees-inventees.sql
