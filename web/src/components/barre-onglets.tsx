@@ -5,8 +5,10 @@ import { usePathname } from "next/navigation";
 import { Icone } from "@/components/icone";
 import { ONGLETS } from "@/lib/onglets";
 
-export function BarreOnglets() {
+export function BarreOnglets({ rechargement = false }: { rechargement?: boolean }) {
   const chemin = usePathname();
+  // Une page hors ligne garde sa propre CSP : la quitter doit recharger
+  const Lien = rechargement ? "a" : Link;
 
   return (
     <nav
@@ -14,7 +16,7 @@ export function BarreOnglets() {
       className="fixed inset-x-0 bottom-0 mx-auto grid max-w-[480px] grid-cols-4 border-t bg-background px-2 pt-1.5 pb-[calc(env(safe-area-inset-bottom)+8px)]"
     >
       {ONGLETS.map(({ href, nom, icone }) => (
-        <Link
+        <Lien
           key={href}
           href={href}
           aria-current={chemin === href ? "page" : undefined}
@@ -22,7 +24,7 @@ export function BarreOnglets() {
         >
           <Icone nom={icone} />
           {nom}
-        </Link>
+        </Lien>
       ))}
     </nav>
   );

@@ -18,6 +18,21 @@
     "site_url": "http://localhost:3000",
     "enable_signup": false,
     "enable_anonymous_sign_ins": false,
-    "minimum_password_length": 10
+    "minimum_password_length": 10,
+    "email": {
+      "enable_confirmations": true,
+      "otp_length": 8,
+      "otp_expiry": 3600,
+      "max_frequency": "1s",
+      "template": {
+        // Le même modèle est à coller dans le projet en ligne (Email Templates › Reset password)
+        "recovery": {
+          "subject": "Ton code Coach",
+          "content_path": "./supabase/modeles/mot-de-passe-oublie.html"
+        }
+      }
+    },
+    // Assez d'envois pour les essais automatiques
+    "rate_limit": { "email_sent": 100 }
   }
 }

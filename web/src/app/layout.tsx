@@ -1,6 +1,5 @@
 import type { Metadata, Viewport } from "next";
 import { Archivo } from "next/font/google";
-import { BarreOnglets } from "@/components/barre-onglets";
 import { FournisseurPwa } from "@/components/fournisseur-pwa";
 import { ScriptTheme } from "@/components/script-theme";
 import { THEME_PAR_DEFAUT } from "@/lib/themes";
@@ -37,14 +36,7 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
         <ScriptTheme />
       </head>
       <body>
-        <FournisseurPwa>
-          <div className="mx-auto min-h-dvh max-w-[480px]">
-            <main className="flex flex-col gap-[22px] px-5 pt-[calc(env(safe-area-inset-top)+16px)] pb-[calc(env(safe-area-inset-bottom)+104px)]">
-              {children}
-            </main>
-            <BarreOnglets />
-          </div>
-        </FournisseurPwa>
+        <FournisseurPwa>{children}</FournisseurPwa>
       </body>
     </html>
   );
