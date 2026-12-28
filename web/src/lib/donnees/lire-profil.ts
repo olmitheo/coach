@@ -5,15 +5,15 @@ import { z } from "zod";
 import { ajouterJours, cleDepuisDate } from "@/lib/calculs/dates";
 import { rangerJournal } from "@/lib/calculs/journal";
 import { migrerProfil, type AncienProfil } from "@/lib/calculs/migration";
-import { grammes, jour, kilos, lire, texte } from "@/lib/formes/commun";
-import { formeAlimentPerso } from "@/lib/formes/aliments";
+import { grammes, id, jour, kilos, lire, texte } from "@/lib/formes/commun";
+import { formeAlimentPerso, formeLignesPlat, formeRecents } from "@/lib/formes/aliments";
 import { formeLignesRepas } from "@/lib/formes/repas";
 import { formeProfil } from "@/lib/formes/profil";
 import { formeDonneesWhoop } from "@/lib/formes/sport";
 import { formeFlamme } from "@/lib/formes/suivi";
 import { exigerUtilisateur } from "@/lib/session";
 import { creerClient } from "@/lib/supabase/server";
-import type { Aliment, Flamme, JournalNote, LigneWhoop, Pesee, Profil } from "@/lib/types";
+import type { Aliment, Flamme, JournalNote, LigneWhoop, Pesee, Plat, Profil, Recent } from "@/lib/types";
 
 /** Tout ce dont les écrans Installation et Profil ont besoin. Aucune date du jour ici : c'est le téléphone qui la connaît. */
 export type DonneesProfil = {
@@ -35,6 +35,10 @@ export type DonneesProfil = {
   creatine: { suivie: boolean; jours: string[] };
   /** Les poids d'unités corrigés par l'utilisateur (« c22000|oeuf » → 60) */
   poidsUnites: Record<string, number>;
+  /** Du plus récent au plus ancien */
+  recents: Recent[];
+  plats: Plat[];
+  favoris: string[];
 };
 
 const formePesees = z.array(z.object({ date: jour, kg: kilos }));
@@ -73,15 +77,18 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
   // 20 jours : les 14 utiles, plus de la marge pour le fuseau
   const debutWhoop = ajouterJours(cleDepuisDate(new Date()), -20);
   const debutRepas = ajouterJours(cleDepuisDate(new Date()), -JOURS_DE_REPAS);
-  const [bloc, pesees, whoop, perso, repas, creatine] = await Promise.all([
+  const [bloc, pesees, whoop, perso, repas, creatine, plats, favoris] = await Promise.all([
     supabase.from("profils").select("donnees").maybeSingle(),
     supabase.from("pesees").select("date:jour, kg").order("jour", { ascending: false }).limit(PESEES_MAX),
     supabase.from("whoop_donnees").select("type, whoop_id, jour, donnees").eq("type", "cycle").gte("jour", debutWhoop).limit(100),
-    supabase.from("aliments_perso").select("donnees").limit(1000),
+    supabase.from("aliments_perso").select("donnees").order("modifie_le", { ascending: false }).limit(PAR_PAGE),
     lireRepas(supabase, debutRepas),
     supabase.from("creatine_jours").select("jour").eq("prise", true).gte("jour", debutRepas).order("jour").limit(PAR_PAGE),
+    // Un nouveau a toujours l'ordre 0 : le dernier ajouté passe devant, sans renuméroter les autres
+    supabase.from("plats").select("id, nom, lignes").order("ordre").order("modifie_le", { ascending: false }).limit(PAR_PAGE),
+    supabase.from("favoris").select("aliment_id").order("ordre").order("modifie_le", { ascending: false }).limit(PAR_PAGE),
   ]);
-  const panne = bloc.error ?? pesees.error ?? whoop.error ?? perso.error ?? repas.erreur ?? creatine.error;
+  const panne = bloc.error ?? pesees.error ?? whoop.error ?? perso.error ?? repas.erreur ?? creatine.error ?? plats.error ?? favoris.error;
   if (panne) throw new Error(`Lecture du compte impossible (${panne.code})`);
 
   const donnees = exiger("Bloc du profil", z.record(z.string(), z.unknown()), bloc.data?.donnees ?? {});
@@ -102,5 +109,8 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
       jours: exiger("Jours de créatine", z.array(z.object({ jour })), creatine.data).map((l) => l.jour),
     },
     poidsUnites: exiger("Poids des unités", z.record(texte(160), grammes).nullish(), donnees.poidsUnites) ?? {},
+    recents: exiger("Aliments récents", formeRecents.nullish(), donnees.recents) ?? [],
+    plats: exiger("Plats", z.array(z.object({ id, nom: texte(200), lignes: formeLignesPlat })), plats.data),
+    favoris: exiger("Favoris", z.array(z.object({ aliment_id: id })), favoris.data).map((f) => f.aliment_id),
   };
 });

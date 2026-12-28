@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { formeAlimentPerso, formeLignesPlat } from "./aliments";
+import { formeAlimentPerso, formeLignesPlat, formeRecents } from "./aliments";
 import { grammes, id, jour, kilos, liste, texte } from "./commun";
 import { formeProfil } from "./profil";
 import { formeFlamme } from "./suivi";
@@ -19,7 +19,7 @@ const PARTIES = {
   flamme: formeFlamme,
   theme: texte(20),
   creatine: z.object({ suivie: z.boolean() }),
-  recents: liste(z.looseObject({ alimentId: id }), 100),
+  recents: formeRecents,
   poidsUnites: z.record(texte(160), grammes),
   derniereProposition: jour.nullable(),
   bilanVu: jour.nullable(),

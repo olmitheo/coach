@@ -27,6 +27,8 @@ export function useEtapes<E>() {
       setPile([...pile.slice(0, profondeur), etape]);
       setProfondeur(profondeur + 1);
     },
+    /** Une autre étape à la place de celle-ci : « retour » ne repassera pas par elle */
+    remplacer: (etape: E) => setPile([...pile.slice(0, profondeur - 1), etape]),
     reculer: () => window.history.back(),
     fermer() {
       if (profondeur) window.history.go(-profondeur);

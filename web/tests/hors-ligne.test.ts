@@ -65,7 +65,7 @@ class FauxServeur {
   lire = async (): Promise<DonneesProfil> => {
     if (this.mode === "coupe" || !this.connecte) throw new TypeError("Failed to fetch");
     this.heure += 1000;
-    return { compte: this.connecte, lueLe: new Date(this.heure).toISOString(), pesees: this.pesees(this.connecte), garde: {}, whoop: [], perso: [], poidsUnites: {},
+    return { compte: this.connecte, lueLe: new Date(this.heure).toISOString(), pesees: this.pesees(this.connecte), garde: {}, whoop: [], perso: [], poidsUnites: {}, recents: [], plats: [], favoris: [],
       journal: rangerJournal([...this.repas[this.connecte]].flatMap(([id, l]) => (l.valeur ? [{ id, ...l.valeur }] : []))), journalDepuis: "2026-10-29",
       creatine: { suivie: true, jours: [] }, ...structuredClone(this.blocs[this.connecte]) };
   };
