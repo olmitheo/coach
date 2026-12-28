@@ -1,11 +1,8 @@
 import type { Aliment } from "@/lib/types";
+import { sansAccents } from "./accents";
 import { tousLesAliments } from "./catalogue";
 
-/** « Pâtes » et « pates », « Œuf » et « oeuf » doivent se trouver pareil */
-export function sansAccents(texte: string): string {
-  return texte.toLowerCase().replace(/œ/g, "oe").replace(/æ/g, "ae")
-    .normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
-}
+export { sansAccents };
 
 const enMots = (texte: string) => sansAccents(texte).replace(/[^a-z0-9%]+/g, " ");
 

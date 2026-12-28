@@ -5,6 +5,8 @@ import { useEffect, useRef, useState } from "react";
 import { FormulaireEtape } from "@/components/installation/formulaire-etape";
 import { useAujourdhui } from "@/lib/aujourdhui";
 import { brouillonNeuf, etapesInstallation, finirInstallation, profilCalculable, type Brouillon, type Etape } from "@/lib/calculs/questions";
+import { reponsesSurProfil } from "@/lib/calculs/reglages-profil";
+import { relire } from "@/lib/donnees/changer-profil";
 import { envoyer, type Demande } from "@/lib/donnees/envoyer";
 import type { DonneesProfil } from "@/lib/donnees/lire-profil";
 
@@ -44,18 +46,23 @@ export function Installation({ donnees }: { donnees: DonneesProfil }) {
     if (!aujourdhui || !profilCalculable(brouillon)) return;
     setAttente(true);
     setPanne(null);
-    const fin = finirInstallation(brouillon, donnees, aujourdhui);
+    const arreter = (erreur: string) => {
+      setPanne(erreur);
+      setAttente(false);
+    };
+    // Un autre appareil a pu changer le compte pendant les questions
+    const relu = await relire(donnees.compte);
+    if (typeof relu === "string") return arreter(relu);
+    if (nouveau !== !relu.profil) return arreter("Ton compte a changé sur un autre appareil. Recharge la page.");
+    const reponses = relu.profil ? reponsesSurProfil(brouillon, relu.profil) : brouillon;
+    const fin = finirInstallation(reponses, relu, aujourdhui);
     const demandes: Demande[] = [
       { table: "profils", action: "poser", cle: "profil", valeur: fin.profil },
       { table: "profils", action: "poser", cle: "flamme", valeur: fin.flamme },
     ];
     if (fin.pesee) demandes.push({ table: "pesees", action: "poser", cle: fin.pesee.date, valeur: { kg: fin.pesee.kg } });
     const erreur = await envoyer(donnees.compte, demandes);
-    if (erreur) {
-      setPanne(erreur);
-      setAttente(false);
-      return;
-    }
+    if (erreur) return arreter(erreur);
     router.replace("/profil");
     router.refresh();
   }

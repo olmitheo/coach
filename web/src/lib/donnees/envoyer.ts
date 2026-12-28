@@ -29,5 +29,8 @@ export async function envoyer(compte: string, demandes: Demande[]): Promise<stri
   const lue = formeReponse.safeParse(await reponse.json().catch(() => null));
   if (!lue.success || lue.data.resultats.some((r) => r.etat === "refusee"))
     return "Une valeur n’a pas pu être enregistrée. Vérifie tes réponses.";
+  // Une modification plus récente est déjà dans le compte : le dire, sinon ce changement serait perdu en silence
+  if (lue.data.resultats.some((r) => r.etat === "ignoree"))
+    return "Pas enregistré : un changement plus récent existe déjà. Recharge la page. Si ça continue, vérifie l’heure de ton téléphone.";
   return null;
 }

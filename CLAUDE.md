@@ -31,6 +31,7 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - Toute nouvelle table Supabase : RLS activée + policies, via une migration.
 - Toute page privée va dans `src/app/(prive)/` et commence par `await exigerUtilisateur()`. Même règle pour chaque action serveur privée. Une page publique s’ajoute aussi dans `src/lib/routes.ts`.
 - Données du compte : lecture dans `src/lib/donnees/` (illisible = erreur, jamais un compte vide), écriture par `envoyer()` → `/api/enregistrer` → fonction SQL `enregistrer_modifications` (la plus récente gagne, une seule partie de `profils.donnees` à la fois). Nouvelle table : l'ajouter à la fonction, à `formes/modifications.ts` et aux deux tests SQL.
+- Un réglage du Profil : `useChangerProfil()`, qui relit le compte avant d'écrire, et ne change que le champ touché.
 - Chaque `src/app/api/**/route.ts` vérifie l'origine et le compte. Dans les journaux : des noms de champs, jamais une valeur.
 - « Aujourd'hui » vient du téléphone (`useAujourdhui()`), jamais du serveur, qui vit en heure UTC.
 - CSP à nonces : page calculée à chaque visite, pas d’attribut `style` dans le HTML.

@@ -30,6 +30,9 @@ export function MonPlan({ profil, pesees }: { profil: Profil; pesees: Pesee[] })
         {texteRythme(plan.variationParSemaine)}
         {plan.dateFin && ` · objectif vers le ${dateAvecAnnee(plan.dateFin)}`}
       </p>
+      {plan.modeCalories === "pause" && (
+        <p className="text-[15px]">En pause : tu manges à ta dépense.</p>
+      )}
       <AlertesPlan alertes={plan.alertes} />
       <div className="border-t pt-3">
         <OrigineDepense origine={origineDepense(profil, poids.kg, aujourdhui)} />
