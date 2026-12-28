@@ -7,7 +7,8 @@ import type { DonneesMenus, Menus } from "@/lib/types";
 import type { Moment } from "./ancien-moteur";
 import { De, inventerPersonne } from "./profils-inventes";
 
-export const REFUS = ["champignons", "poisson", "Je n'aime pas les courgettes ni le brocoli", "fromage blanc", "lait de coco", "porc", "viande", "végétarien", "vegan", "pomme", "xyz", "fruits", "œufs", "aucun", "pois chiches et lentilles", "riz, pâtes, pain", "barre maison", "tout sauf le thon", "légumes secs", "fromage; tomate", "jambon", "noix", "coco", "chocolat"];
+// Les refus compris pareil par les deux applis
+export const REFUS_PAREILS = ["champignons", "poisson", "courgettes, brocoli", "fromage blanc", "lait de coco", "porc", "viande", "végétarien", "pomme", "xyz", "fruits", "œufs", "aucun", "pois chiches et lentilles", "riz, quinoa", "charcuterie", "noix", "coco", "chocolat", "thon; tomate", "volaille", "fromage"];
 const INGREDIENTS = [...new Set(RECETTES.flatMap((r) => r.ingredients.map(([a]) => a)))];
 
 /** Une personne inventée avec des menus. allergies : les mots compris pareil par les deux applis */
@@ -18,7 +19,7 @@ export function inventerMenus(graine: number, allergies: string[]): { moment: Mo
   const p = donnees.profil;
   if (de.chance(0.5)) {
     p.coachNotes = {};
-    if (de.chance(0.6)) p.coachNotes.refus = Array.from({ length: de.entier(1, 3) }, () => de.parmi(REFUS)).join(", ");
+    if (de.chance(0.6)) p.coachNotes.refus = Array.from({ length: de.entier(1, 3) }, () => de.parmi(REFUS_PAREILS)).join(", ");
     if (de.chance(0.5)) p.coachNotes.allergies = Array.from({ length: de.entier(1, 2) }, () => de.parmi(allergies)).join(", ");
   }
   const menus: Menus = completerMenus({ mode: de.parmi(["routine", "mixte", "mixte", "variete", "variete", "sans"] as const) });
@@ -57,6 +58,6 @@ export function avancer(de: De, d: DonneesMenus, moment: Moment): { moment: Mome
     });
   }));
   if (de.chance(0.3)) donnees.profil.poids += 6;
-  if (de.chance(0.4)) donnees.profil.coachNotes = { refus: de.parmi(REFUS) };
+  if (de.chance(0.4)) donnees.profil.coachNotes = { refus: de.parmi(REFUS_PAREILS) };
   return { moment: { jour, heure: de.entier(0, 23) }, donnees };
 }

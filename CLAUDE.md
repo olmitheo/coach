@@ -33,7 +33,7 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - CSP à nonces : page calculée à chaque visite, pas d’attribut `style` dans le HTML.
 - Aucune page privée ni réponse de serveur dans le cache du service worker. Ne pas utiliser `defaultCache` de Serwist.
 - Calculs dans `web/src/lib/` (`calculs`, `aliments`, `sport`, `menus`) : des fonctions qui reçoivent tout (données, date, hasard) et ne modifient rien. Même résultat que `js/`, défauts compris ; un défaut trouvé se note dans `docs/defauts-calculs.md`, il ne se corrige pas sans accord.
-- Allergies (`menus/allergies.ts`), seule différence voulue : un mot pas reconnu avec certitude déclenche toujours l'alerte, jamais de recherche par morceau de mot. Nouvelle recette : compléter la liste.
+- Différences voulues, à garder : allergies et refus (`menus/`) : un mot pas reconnu avec certitude est toujours signalé, jamais de recherche par morceau de mot (nouvelle recette : compléter les deux listes) ; mesure Whoop reprise dès l'installation (`calculs/installation.ts`).
 - Composants dans `web/src/components`, un composant par fichier.
 - Textes de l'interface en français, avec « tu ».
 - Mobile d'abord : marges iPhone (safe-area), champs à 16 px, boutons d'au moins 44 px.

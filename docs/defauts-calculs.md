@@ -1,10 +1,10 @@
 # Défauts trouvés dans les anciens calculs
 
 Liste faite pendant la phase 4, en comparant l'ancien code (`js/`) et le nouveau (`web/src/lib/`).
-**Le nouveau code reproduit ces défauts**, sauf mention contraire : aucun ne se corrige sans accord.
+Le nouveau code reproduit les anciens calculs, sauf les différences **voulues** notées ici : aucun défaut ne se corrige sans accord. L'ancienne appli n'est pas modifiée.
 Ce fichier est public : aucun chiffre personnel ici.
 
-## 1. La dépense estimée à l'installation vient de la formule, pas de Whoop
+## 1. La dépense à l'installation venait de la formule, pas de Whoop : corrigé dans la nouvelle appli
 
 | Ordre | Valeur | Calcul | Condition |
 |---|---|---|---|
@@ -15,9 +15,16 @@ Ce fichier est public : aucun chiffre personnel ici.
 
 La valeur retenue donne l'objectif de calories, donc les macros, les menus, le bilan et les propositions d'ajustement.
 
+Dans l'ancienne appli :
+
 - « Recommencer l'installation » efface la mesure Whoop du profil, alors que l'historique Whoop reste.
 - L'installation affiche donc toujours la formule. La mesure ne revient qu'à la synchronisation Whoop suivante.
 - L'historique de 6 mois ne sert qu'à « Ce qu'on remarque », jamais à l'objectif.
+
+Dans la nouvelle appli (différence voulue, décidée le 28 décembre 2026) :
+
+- `avecMesureWhoop` reprend la mesure Whoop dès l'installation, avec les mêmes règles : 14 derniers jours, au moins 7 journées complètes. L'ordre du tableau ne change pas.
+- `origineDepense` donne la source du chiffre, le nombre de journées et la date, pour les afficher en phase 5.
 
 ## 2. Des mots d'allergie mal compris : corrigé dans la nouvelle appli
 
@@ -30,16 +37,23 @@ Différence **voulue** avec l'ancien code, décidée le 28 décembre 2026. L'anc
 | farine | Retire seulement le pain | Comme « gluten » |
 | fruits rouges | Retire haricots rouges et poivron rouge | Retire framboises, myrtilles et muesli |
 
-Règle de `web/src/lib/menus/allergies.ts` : un mot est reconnu seulement s'il est dans la liste, en entier. Tout autre mot déclenche l'alerte « non reconnue », même à côté d'un mot connu. On ne cherche jamais un mot dans le nom des aliments.
+Règle de `creerLecteur` (`web/src/lib/menus/mots.ts`) : un mot est reconnu seulement s'il est dans la liste, en entier. Tout autre mot déclenche l'alerte « non reconnue », même à côté d'un mot connu. On ne cherche jamais un mot dans le nom des aliments.
 Conséquence : quelques mots compris avant sans rien retirer (« maïs », « chocolat ») déclenchent maintenant l'alerte, et quelques fruits ou légumes retirent aussi le muesli ou la sauce tomate, qui peuvent en contenir.
 
 ## 3. La charge conseillée peut rester ancienne après une correction
 
 Corriger une charge par un nombre de même longueur (60 en 65 kg) ne relance pas le calcul : l'ancienne charge conseillée reste jusqu'à la réouverture de l'appli. Le nouveau code recalcule à chaque fois.
 
-## 4. Les refus (« je n'aime pas ») gardent l'ancienne compréhension
+## 4. Des aliments refusés mal compris : corrigé dans la nouvelle appli
 
-« fruits rouges » écrit dans les refus retire encore haricots rouges et poivron rouge. C'est une question de goût, pas de sécurité : même calcul que l'ancienne appli pour l'instant.
+Différence **voulue**, décidée le 28 décembre 2026. Les refus (« je n'aime pas ») suivent maintenant la même reconnaissance prudente que les allergies.
+
+- « fruits rouges » retire framboises et myrtilles, plus jamais les haricots rouges ni le poivron rouge.
+- « vegan » ne retire plus le lait de coco ni le beurre de cacahuète.
+- « pâtes » ne retire plus le beurre de cacahuète (« pâte d'arachide » dans la table Ciqual).
+- Une phrase comme « je n'aime pas les courgettes ni le brocoli » est comprise.
+- Un mot pas reconnu avec certitude est affiché dans le Profil.
+- Un refus retire l'aliment lui-même : ne pas aimer le pain ne retire pas les pâtes. Une allergie retire plus large.
 
 ## 5. Sans effet
 

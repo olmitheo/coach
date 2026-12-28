@@ -5,7 +5,7 @@ import { ajouterJours, lundiDe } from "@/lib/calculs/dates";
 import { REPAS } from "@/lib/calculs/repas";
 import { formeMenus } from "@/lib/formes/menus";
 import { lire } from "@/lib/formes/commun";
-import { EXPRESSIONS_ALLERGIES, lireAllergies } from "@/lib/menus/allergies";
+import { lireAllergies, VOCABULAIRE_ALLERGIES } from "@/lib/menus/allergies";
 import { completerMenus, kcalLignes, MODES_MENUS, repasPrevu } from "@/lib/menus/base";
 import { propositionsMenus } from "@/lib/menus/bilan";
 import { articlePris, listeCourses, texteCourses } from "@/lib/menus/courses";
@@ -15,7 +15,7 @@ import { RECETTE_PAR_ID, RECETTES } from "@/lib/menus/recettes";
 import { changerModeMenus, ideesPourChanger, lignesDuRepas, majMenus, noterLignePrevue, recalculerMenus } from "@/lib/menus/semaine";
 import type { DonneesMenus, Profil } from "@/lib/types";
 import { AncienMoteur, hasardFixe, memeResultat, type Moment } from "./ancien-moteur";
-import { avancer, inventerMenus, REFUS } from "./menus-inventes";
+import { avancer, inventerMenus, REFUS_PAREILS } from "./menus-inventes";
 import { ALIMENTS_INVENTES } from "./profils-inventes";
 
 const PARIS = process.env.TZ === "Europe/Paris";
@@ -25,7 +25,7 @@ const M = { jour: "2026-12-28", heure: 9 };
 
 // Les mots d'allergie compris pareil par les deux applis. Les autres : menus-allergies.test.ts.
 const lireAncien = (mots: string[]) => ancien.calculer({ profil: {} }, M, "args.map((m) => { etat.profil.coachNotes = { allergies: m }; const e = exclusionsMenus(); return [[...e.ids].sort().join(), e.allergiesInconnues.length]; })", mots) as [string, number][];
-const TOUS = [...EXPRESSIONS_ALLERGIES.flatMap((e) => e.ecrits), "sulfites", "xyz"];
+const TOUS = [...VOCABULAIRE_ALLERGIES.flatMap(([ecrits]) => ecrits), "sulfites", "xyz"];
 const AVANT = lireAncien(TOUS);
 const PAREILS = TOUS.filter((m, i) => { const a = lireAllergies(m); return AVANT[i][0] === [...a.ids].sort().join() && AVANT[i][1] === a.inconnues.length; });
 
@@ -64,11 +64,11 @@ describe("menus : mêmes résultats que l'ancienne appli", () => {
     for (const [pris, voulu] of [[undefined, 100], [0, 5], [89, 100], [90, 100], [45, 50], [40, 50], [39, 50], [1, 8], [899, 1000], [900, 1000]] as const) memeResultat("pris", ancien.calculer({}, M, "articlePris(args[0] === null ? undefined : args[0], args[1])", [pris ?? null, voulu]), articlePris(pris, voulu));
   });
 
-  it("chaque refus est compris pareil", () => {
+  it("les refus utilisés pour comparer sont compris pareil. Les autres : menus-refus.test.ts", () => {
     expect(PAREILS.length).toBeGreaterThan(50);
-    for (const refus of [...REFUS, ...TOUS]) {
+    for (const refus of REFUS_PAREILS) {
       const p = { coachNotes: { refus } } as Profil;
-      memeResultat(refus, ancien.calculer({ profil: p }, M, "(() => { const e = exclusionsMenus(); return [[...e.ids].sort(), e.inconnus]; })()"), (() => { const e = exclusionsMenus(p); return [[...e.ids].sort(), e.inconnus]; })());
+      memeResultat(refus, ancien.calculer({ profil: p, aliments: ALIMENTS_INVENTES }, M, "(() => { const e = exclusionsMenus(); return [[...e.ids].sort(), e.inconnus]; })()"), (() => { const e = exclusionsMenus(p, ALIMENTS_INVENTES); return [[...e.ids].sort(), e.inconnus]; })());
     }
   });
 
