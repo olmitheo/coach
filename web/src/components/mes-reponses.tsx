@@ -19,7 +19,7 @@ function texteSport(p: Profil) {
 }
 
 /** Les réponses données à l'installation */
-export function MesReponses({ profil: p }: { profil: Profil }) {
+export function MesReponses({ profil: p , lecture }: { profil: Profil; lecture?: boolean }) {
   const jours = JOURS.filter((j) => p.jours?.includes(j.id)).map((j) => j.nom.slice(0, 3).toLowerCase());
   const e = p.epreuve;
   const poidsVise = objectifAvecPoids(p) && p.poidsVise ? `${fmt(p.poidsVise, 1)} kg, rythme ${RYTHMES[p.rythme].nom.toLowerCase()}` : null;
@@ -45,9 +45,11 @@ export function MesReponses({ profil: p }: { profil: Profil }) {
         <dl>
           {lignes.map(([nom, valeur]) => valeur && <LigneValeur key={nom} nom={nom} valeur={valeur} />)}
         </dl>
-        <Link href="/installation" className={cn(buttonVariants({ variant: "outline" }), "mb-2.5")}>
-          Modifier mes réponses
-        </Link>
+        {!lecture && (
+          <Link href="/installation" className={cn(buttonVariants({ variant: "outline" }), "mb-2.5")}>
+            Modifier mes réponses
+          </Link>
+        )}
       </Pli>
     </section>
   );

@@ -4,8 +4,7 @@ import Link from "next/link";
 import { ChoixTheme } from "@/components/choix-theme";
 import { EntetePage } from "@/components/entete-page";
 import { InviteInstallation } from "@/components/invite-installation";
-import { MesReponses } from "@/components/mes-reponses";
-import { MonPlan } from "@/components/mon-plan";
+import { PlanEtReponses } from "@/components/profil/plan-et-reponses";
 import { ReglagesProgramme } from "@/components/profil/reglages-programme";
 import { SectionCompte } from "@/components/section-compte";
 import { buttonVariants } from "@/components/ui/button";
@@ -17,21 +16,21 @@ export const metadata: Metadata = { title: "Profil" };
 
 export default async function PageProfil() {
   const { email } = await exigerUtilisateur();
-  const { compte, profil, pesees, perso } = await lireProfil();
+  const donnees = await lireProfil();
+  const { compte, profil, pesees, perso } = donnees;
 
   return (
     <>
       <EntetePage titre="Profil" avecProfil={false} />
       {profil ? (
         <>
-          <MonPlan profil={profil} pesees={pesees} />
-          <MesReponses profil={profil} />
+          <PlanEtReponses donnees={donnees} />
           <ReglagesProgramme compte={compte} profil={profil} pesees={pesees} perso={perso} noms={nomsIngredients()} />
         </>
       ) : (
         <InviteInstallation />
       )}
-      <SectionCompte email={email} />
+      <SectionCompte compte={compte} email={email} />
       <ChoixTheme />
       {profil && (
         <div className="flex flex-col gap-2">

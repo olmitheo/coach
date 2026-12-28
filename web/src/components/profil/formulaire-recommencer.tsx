@@ -8,6 +8,7 @@ import { MessageFormulaire } from "@/components/message-formulaire";
 import { Button } from "@/components/ui/button";
 import { useAujourdhui } from "@/lib/aujourdhui";
 import { MOT_RECOMMENCER } from "@/lib/calculs/recommencer";
+import { effacerCompte } from "@/lib/horsligne/magasin";
 
 export function FormulaireRecommencer({ compte }: { compte: string }) {
   const router = useRouter();
@@ -29,6 +30,7 @@ export function FormulaireRecommencer({ compte }: { compte: string }) {
       setAttente(false);
       return;
     }
+    await effacerCompte(compte).catch(() => {}); // la copie et la file d'avant n'ont plus de sens
     router.replace("/installation");
     router.refresh();
   }

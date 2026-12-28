@@ -1,0 +1,352 @@
+import { IDBFactory } from "fake-indexeddb";
+import "fake-indexeddb/auto";
+import { beforeEach, describe, expect, it, vi } from "vitest";
+import type { DonneesProfil } from "@/lib/donnees/lire-profil";
+import { formeEnvoi, type Modification } from "@/lib/formes/modifications";
+import type { Flamme, Profil } from "@/lib/types";
+
+// La file d'attente et la copie, avec un faux téléphone et un faux compte qui suit les règles de la base :
+// la modification la plus récente gagne, une ligne supprimée le reste, une heure en avance est ramenée à celle du serveur.
+
+const A = "11111111-1111-4111-8111-111111111111";
+const B = "22222222-2222-4222-8222-222222222222";
+const profil: Profil = { sexe: "homme", age: 30, taille: 180, poids: 85, objectif: "maintien", rythme: "normal", travail: "assis", sport: "0" };
+const flamme: Flamme = { serie: 3, record: 5, jokers: 0, dernier: "2026-12-25", message: null };
+
+class FauxServeur {
+  connecte: string | null = A;
+  mode: "normal" | "coupe" | "reponse-perdue" = "normal";
+  envois: Modification[][] = [];
+  heure = Date.parse("2026-12-28T10:00:00.000Z");
+  lignes: Record<string, Map<string, { quand: number; kg: number | null }>> = { [A]: new Map(), [B]: new Map() };
+  blocs: Record<string, { profil: Profil; flamme: Flamme }> = { [A]: { profil, flamme }, [B]: { profil, flamme } };
+  refuserKg: number | null = null;
+
+  repondre = async (_: string, options: { body: string }): Promise<Response> => {
+    if (this.mode === "coupe") throw new TypeError("Failed to fetch");
+    const envoi = formeEnvoi.safeParse(JSON.parse(options.body));
+    if (!this.connecte) return new Response("{}", { status: 401 });
+    if (!envoi.success) return new Response("{}", { status: 400 });
+    if (envoi.data.compte !== this.connecte) return new Response("{}", { status: 409 });
+    this.envois.push(envoi.data.modifications);
+    this.heure += 1000;
+    const resultats = envoi.data.modifications.map((m) => ({ id: m.id, etat: this.appliquer(this.connecte as string, m) }));
+    if (this.mode === "reponse-perdue") throw new TypeError("Load failed");
+    return Response.json({ resultats, le: new Date(this.heure).toISOString() });
+  };
+  private appliquer(compte: string, m: Modification) {
+    const quand = Math.min(Date.parse(m.quand), this.heure);
+    if (m.table === "profils") {
+      Object.assign(this.blocs[compte], { [m.cle]: m.valeur });
+      return "faite";
+    }
+    if (m.table !== "pesees") throw new Error("inattendu");
+    const kg = m.action === "supprimer" ? null : m.valeur.kg;
+    if (kg !== null && kg === this.refuserKg) return "refusee";
+    const avant = this.lignes[compte].get(m.cle);
+    if (avant && avant.quand >= quand) return "ignoree";
+    this.lignes[compte].set(m.cle, { quand, kg });
+    return "faite";
+  }
+  envoisPesees = () => this.envois.filter((e) => e[0].table === "pesees");
+  pesees = (compte = A) => [...this.lignes[compte]].filter(([, l]) => l.kg !== null).map(([date, l]) => ({ date, kg: l.kg as number })).sort((a, b) => a.date.localeCompare(b.date));
+  lire = async (): Promise<DonneesProfil> => {
+    if (this.mode === "coupe" || !this.connecte) throw new TypeError("Failed to fetch");
+    this.heure += 1000;
+    return { compte: this.connecte, lueLe: new Date(this.heure).toISOString(), pesees: this.pesees(this.connecte), garde: {}, whoop: [], perso: [], ...structuredClone(this.blocs[this.connecte]) };
+  };
+}
+
+let serveur: FauxServeur;
+
+/** Ouvre l'appli sur un téléphone. Le même « disque » : l'appli a été fermée puis rouverte. */
+async function ouvrir(disque = new IDBFactory()) {
+  vi.resetModules();
+  globalThis.indexedDB = disque;
+  vi.doMock("@/app/actions/profil", () => ({ relireProfil: () => serveur.lire() }));
+  const magasin = await import("@/lib/horsligne/magasin");
+  const { vider } = await import("@/lib/horsligne/vider");
+  const { appliquer } = await import("@/lib/horsligne/appliquer");
+  const { synchroniser } = await import("@/lib/horsligne/synchroniser");
+  await magasin.relireTelephone();
+  return {
+    ...magasin, vider, synchroniser, disque,
+    peser: (date: string, kg: number, compte = A) => magasin.ajouter(compte, [{ table: "pesees", action: "poser", cle: date, valeur: { kg } }]),
+    supprimer: (date: string) => magasin.ajouter(A, [{ table: "pesees", action: "supprimer", cle: date }]),
+    ecran: () => {
+      const { copie, file } = magasin.lireEtat();
+      return copie && appliquer(copie, file).pesees;
+    },
+    enAttente: () => magasin.lireEtat().file.filter((e) => e.etat === "attente").length,
+  };
+}
+
+const horloge = (heure: string) => vi.setSystemTime(new Date(heure));
+
+beforeEach(() => {
+  serveur = new FauxServeur();
+  vi.stubGlobal("fetch", serveur.repondre);
+  vi.stubGlobal("BroadcastChannel", undefined);
+  vi.useFakeTimers({ toFake: ["Date"] });
+  horloge("2026-12-28T10:00:00.000Z");
+});
+
+describe("noter sans réseau", () => {
+  it("gardé après la fermeture de l'appli, affiché, puis envoyé au retour du réseau", async () => {
+    const avant = await ouvrir();
+    await avant.synchroniser("2026-12-28");
+    serveur.mode = "coupe";
+    await avant.peser("2026-12-28", 84);
+    await avant.vider(A);
+    expect(avant.lireEtat().attente).toBe("reseau");
+
+    const apres = await ouvrir(avant.disque);
+    expect(apres.ecran()).toEqual([{ date: "2026-12-28", kg: 84 }]);
+    expect(apres.enAttente()).toBe(1);
+    expect(serveur.pesees()).toEqual([]);
+
+    serveur.mode = "normal";
+    await apres.vider(A);
+    expect(apres.enAttente()).toBe(0);
+    expect(apres.lireEtat().attente).toBeNull();
+    expect(serveur.pesees()).toEqual([{ date: "2026-12-28", kg: 84 }]);
+    expect(apres.ecran()).toEqual([{ date: "2026-12-28", kg: 84 }]); // toujours affichée avant la prochaine lecture
+    await apres.synchroniser("2026-12-28");
+    expect(apres.lireEtat().file).toEqual([]);
+    expect(apres.ecran()).toEqual([{ date: "2026-12-28", kg: 84 }]);
+  });
+
+  it("coupure au pire moment : enregistré, mais la réponse se perd. Renvoyé sans doublon ni fausse alerte", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    serveur.mode = "reponse-perdue";
+    await t.peser("2026-12-28", 84);
+    await t.vider(A);
+    expect(serveur.pesees()).toHaveLength(1);
+    expect(t.enAttente()).toBe(1);
+    serveur.mode = "normal";
+    await t.vider(A);
+    expect(t.lireEtat().file.map((e) => e.etat)).toEqual(["douteuse"]);
+    expect(t.ecran()).toEqual([{ date: "2026-12-28", kg: 84 }]);
+    await t.synchroniser("2026-12-28");
+    expect(t.lireEtat().file).toEqual([]); // le compte l'avait bien : rien à dire
+    expect(serveur.pesees()).toEqual([{ date: "2026-12-28", kg: 84 }]);
+    expect(new Set(serveur.envoisPesees().flat().map((m) => m.id)).size).toBe(1);
+    expect(serveur.envoisPesees()).toHaveLength(2);
+  });
+
+  it("dans l'ordre : poser, corriger, supprimer, reposer à la même milliseconde", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    serveur.mode = "coupe";
+    await t.peser("2026-12-28", 80);
+    await t.peser("2026-12-28", 81);
+    await t.supprimer("2026-12-28");
+    expect(t.ecran()).toEqual([]);
+    await t.peser("2026-12-28", 82);
+    expect(t.ecran()).toEqual([{ date: "2026-12-28", kg: 82 }]);
+    serveur.mode = "normal";
+    serveur.heure += 60_000;
+    await t.vider(A);
+    expect(serveur.pesees()).toEqual([{ date: "2026-12-28", kg: 82 }]);
+  });
+
+  it("deux changements de la même ligne, réponse perdue : pas de fausse alerte", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    serveur.mode = "reponse-perdue";
+    await t.peser("2026-12-28", 80);
+    await t.peser("2026-12-28", 81);
+    await t.vider(A);
+    serveur.mode = "normal";
+    await t.vider(A);
+    await t.synchroniser("2026-12-28");
+    expect(t.lireEtat().file).toEqual([]);
+    expect(t.ecran()).toEqual([{ date: "2026-12-28", kg: 81 }]);
+  });
+
+  it("noté pendant un envoi : part juste après", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    await t.peser("2026-12-27", 80);
+    const premier = t.vider(A);
+    await t.peser("2026-12-28", 81);
+    await Promise.all([premier, t.vider(A)]);
+    expect(serveur.pesees()).toHaveLength(2);
+    expect(t.enAttente()).toBe(0);
+  });
+
+  it("250 modifications : plusieurs envois, tout arrive", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    const jours = Array.from({ length: 250 }, (_, i) => new Date(Date.UTC(2026, 0, 1 + i)).toISOString().slice(0, 10));
+    await t.ajouter(A, jours.map((cle) => ({ table: "pesees" as const, action: "poser" as const, cle, valeur: { kg: 80 } })));
+    await t.vider(A);
+    expect(serveur.envoisPesees().map((e) => e.length)).toEqual([100, 100, 50]);
+    expect(serveur.pesees()).toHaveLength(250);
+  });
+});
+
+describe("ce qui ne passe pas", () => {
+  it("une modification illisible ne bloque pas les autres, et l'écran le dit", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    await t.peser("2026-12-26", 80);
+    await t.peser("2026-12-27", 9999);
+    await t.peser("2026-12-28", 81);
+    await t.vider(A);
+    expect(serveur.pesees().map((p) => p.kg)).toEqual([80, 81]);
+    expect(t.lireEtat().file.filter((e) => e.etat === "refusee")).toHaveLength(1);
+    expect(t.ecran()?.map((p) => p.kg)).toEqual([80, 81]);
+    await t.oublierAvis(A);
+    expect(t.lireEtat().file.filter((e) => e.etat === "refusee")).toEqual([]);
+  });
+
+  it("refusée par la base : dite aussi", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    serveur.refuserKg = 80;
+    await t.peser("2026-12-28", 80);
+    await t.vider(A);
+    expect(t.lireEtat().file.map((e) => e.etat)).toEqual(["refusee"]);
+  });
+
+  it("session expirée : gardé, puis envoyé après la reconnexion", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    serveur.connecte = null;
+    await t.peser("2026-12-28", 84);
+    await t.vider(A);
+    expect([t.lireEtat().attente, t.enAttente()]).toEqual(["session", 1]);
+    serveur.connecte = A;
+    await t.synchroniser("2026-12-28");
+    expect([t.lireEtat().attente, t.enAttente(), serveur.pesees().length]).toEqual([null, 0, 1]);
+  });
+});
+
+describe("plusieurs appareils et plusieurs comptes", () => {
+  it.each([false, true])("la même pesée sur deux téléphones : la plus récente gagne, le perdant est prévenu (envoi déjà tenté : %s)", async (dejaTentee) => {
+    const un = await ouvrir();
+    await un.synchroniser("2026-12-28");
+    serveur.mode = "coupe";
+    horloge("2026-12-28T10:01:00.000Z");
+    await un.peser("2026-12-28", 84);
+    if (dejaTentee) await un.vider(A);
+    serveur.mode = "normal";
+    serveur.heure = Date.parse("2026-12-28T10:05:00.000Z");
+    const deux = await ouvrir();
+    await deux.synchroniser("2026-12-28");
+    horloge("2026-12-28T10:05:00.000Z");
+    await deux.peser("2026-12-28", 86);
+    await deux.vider(A);
+    await un.vider(A);
+    expect(serveur.pesees()).toEqual([{ date: "2026-12-28", kg: 86 }]);
+    await un.synchroniser("2026-12-28");
+    expect(un.lireEtat().file.map((e) => e.etat)).toEqual(["ignoree"]);
+    expect(un.ecran()).toEqual([{ date: "2026-12-28", kg: 86 }]);
+  });
+
+  it("supprimée ici, corrigée avant là-bas : reste supprimée", async () => {
+    serveur.lignes[A].set("2026-12-28", { quand: 0, kg: 85 });
+    const un = await ouvrir();
+    await un.synchroniser("2026-12-28");
+    const deux = await ouvrir();
+    await deux.synchroniser("2026-12-28");
+    await deux.peser("2026-12-28", 86);
+    horloge("2026-12-28T10:00:05.000Z");
+    serveur.heure += 60_000;
+    await un.supprimer("2026-12-28");
+    await un.vider(A);
+    await deux.vider(A);
+    expect(serveur.pesees()).toEqual([]);
+  });
+
+  it("téléphone en avance d'un an : ne gagne pas pour toujours", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    horloge("2027-12-28T10:00:00.000Z");
+    await t.peser("2026-12-28", 84);
+    await t.vider(A);
+    horloge("2026-12-28T11:00:00.000Z"); // heure corrigée
+    serveur.heure = Date.parse("2026-12-28T11:00:00.000Z");
+    await t.peser("2026-12-28", 85);
+    await t.vider(A);
+    expect(serveur.pesees()).toEqual([{ date: "2026-12-28", kg: 85 }]);
+  });
+
+  it("un autre compte sur le même téléphone : ne voit rien et n'envoie rien du premier", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    serveur.connecte = null;
+    await t.peser("2026-12-28", 84);
+    await t.vider(A);
+    serveur.connecte = B;
+    await t.synchroniser("2026-12-28");
+    expect(t.lireEtat().copie?.compte).toBe(B);
+    expect(t.ecran()).toEqual([]);
+    expect(serveur.pesees(B)).toEqual([]);
+    serveur.connecte = A;
+    await t.synchroniser("2026-12-28");
+    expect(serveur.pesees(A)).toEqual([{ date: "2026-12-28", kg: 84 }]);
+  });
+
+  it("déconnexion : plus rien dans le téléphone, même si une lecture était en cours", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    await t.peser("2026-12-28", 84);
+    const lire = serveur.lire;
+    let laisser = () => {};
+    serveur.lire = () => new Promise((r) => { laisser = () => void lire().then(r); });
+    const enCours = t.synchroniser("2026-12-28");
+    await vi.waitFor(() => expect(t.enAttente()).toBe(0));
+    await new Promise((r) => setTimeout(r, 20));
+    await t.effacerCompte(A);
+    laisser();
+    await enCours;
+    expect(t.lireEtat()).toMatchObject({ copie: null, file: [], ouvertures: [] });
+  });
+});
+
+describe("la copie", () => {
+  it("une lecture plus ancienne, arrivée en retard, ne remplace pas la plus récente", async () => {
+    const t = await ouvrir();
+    const ancienne = await serveur.lire();
+    await t.peser("2026-12-28", 84);
+    await t.vider(A);
+    await t.garderCopie(await serveur.lire());
+    await t.garderCopie(ancienne);
+    expect(t.ecran()).toEqual([{ date: "2026-12-28", kg: 84 }]);
+  });
+
+  it("téléphone qui ne peut rien garder : ajouter échoue, l'écran enverra directement", async () => {
+    const t = await ouvrir({ open: () => { throw new Error("bloqué"); } } as unknown as IDBFactory);
+    expect(t.lireEtat()).toMatchObject({ pret: true, copie: null });
+    await expect(t.peser("2026-12-28", 84)).rejects.toThrow();
+  });
+});
+
+describe("la flamme", () => {
+  it("les jours ouverts sans réseau comptent, dans l'ordre", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-26");
+    expect(serveur.blocs[A].flamme.serie).toBe(4);
+    serveur.mode = "coupe";
+    await t.synchroniser("2026-12-27");
+    await t.synchroniser("2026-12-28");
+    serveur.mode = "normal";
+    await t.synchroniser("2026-12-29");
+    expect(serveur.blocs[A].flamme).toMatchObject({ serie: 7, dernier: "2026-12-29", jokers: 1 });
+    expect(t.lireEtat().ouvertures).toEqual([]);
+  });
+
+  it("un téléphone resté hors ligne ne casse pas la flamme tenue sur un autre", async () => {
+    const vieux = await ouvrir();
+    await vieux.synchroniser("2026-12-26");
+    serveur.mode = "coupe";
+    await vieux.synchroniser("2026-12-30");
+    serveur.mode = "normal";
+    serveur.blocs[A].flamme = { serie: 9, record: 9, jokers: 1, dernier: "2026-12-31", message: null };
+    await vieux.synchroniser("2026-12-31");
+    expect(serveur.blocs[A].flamme.serie).toBe(9);
+  });
+});

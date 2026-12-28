@@ -16,6 +16,8 @@ import type { Aliment, Flamme, LigneWhoop, Pesee, Profil } from "@/lib/types";
 /** Tout ce dont les écrans Installation et Profil ont besoin. Aucune date du jour ici : c'est le téléphone qui la connaît. */
 export type DonneesProfil = {
   compte: string;
+  /** L'heure du serveur juste avant la lecture : tout ce qui a été enregistré avant est dedans */
+  lueLe: string;
   profil: Profil | null;
   pesees: Pesee[];
   flamme: Flamme | null;
@@ -41,6 +43,7 @@ function exiger<T>(quoi: string, forme: z.ZodType<T>, donnees: unknown): T {
 export const lireProfil = cache(async (): Promise<DonneesProfil> => {
   const { id: compte } = await exigerUtilisateur();
   const supabase = await creerClient();
+  const lueLe = new Date().toISOString();
   // 20 jours : les 14 utiles, plus de la marge pour le fuseau
   const debutWhoop = ajouterJours(cleDepuisDate(new Date()), -20);
   const [bloc, pesees, whoop, perso] = await Promise.all([
@@ -56,6 +59,7 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
   const depart = exiger("Départ", z.looseObject({ garde: z.record(z.string(), z.unknown()).optional() }).nullish(), donnees.depart);
   return {
     compte,
+    lueLe,
     profil: donnees.profil ? exiger("Profil", formeProfil, migrerProfil(donnees.profil as AncienProfil)) : null,
     pesees: exiger("Pesées", formePesees, pesees.data).reverse(),
     flamme: exiger("Flamme", formeFlamme.nullish(), donnees.flamme) ?? null,

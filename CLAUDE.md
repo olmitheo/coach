@@ -30,7 +30,9 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - Dépôt public : aucun secret, aucune donnée de santé, aucune adresse e-mail.
 - Toute nouvelle table Supabase : RLS activée + policies, via une migration.
 - Toute page privée va dans `src/app/(prive)/` et commence par `await exigerUtilisateur()`. Même règle pour chaque action serveur privée. Une page publique s’ajoute aussi dans `src/lib/routes.ts`.
-- Données du compte : lecture dans `src/lib/donnees/` (illisible = erreur, jamais un compte vide), écriture par `envoyer()` → `/api/enregistrer` → fonction SQL `enregistrer_modifications` (la plus récente gagne, une seule partie de `profils.donnees` à la fois). Nouvelle table : l'ajouter à la fonction, à `formes/modifications.ts` et aux deux tests SQL.
+- Données du compte : lecture dans `src/lib/donnees/` (illisible = erreur, jamais un compte vide), écriture par `/api/enregistrer` → fonction SQL `enregistrer_modifications` (la plus récente gagne, une seule partie de `profils.donnees` à la fois). Nouvelle table : l'ajouter à la fonction, à `formes/modifications.ts` et aux deux tests SQL.
+- Sans réseau (`src/lib/horsligne/`, IndexedDB) : le téléphone a une copie du compte et une file d'attente. Un écran affiche `useCompte(serveur)` et écrit avec `useEnregistrer()`, qui met dans la file avant d'envoyer. Nouvelle donnée modifiable hors ligne : l'ajouter à `appliquer.ts` et à `tests/hors-ligne.test.ts`. Forme de la copie changée : augmenter `VERSION_COPIE`. `envoyer()` : seulement ce qui demande Internet (installation, réglages). Jamais `profil` dans la file : une vieille copie effacerait un réglage plus récent.
+- `/offline` ne montre des données que servie par le service worker, avec sa CSP à empreintes (`sw.ts`). Voir `docs/hors-ligne.md`.
 - Un réglage du Profil : `useChangerProfil()`, qui relit le compte avant d'écrire, et ne change que le champ touché.
 - Chaque `src/app/api/**/route.ts` vérifie l'origine et le compte. Dans les journaux : des noms de champs, jamais une valeur.
 - « Aujourd'hui » vient du téléphone (`useAujourdhui()`), jamais du serveur, qui vit en heure UTC.

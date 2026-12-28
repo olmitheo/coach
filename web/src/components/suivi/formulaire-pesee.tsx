@@ -35,7 +35,7 @@ export function FormulairePesee({ compte, pesees, aujourdhui }: Props) {
     }
     void enregistrer(
       [{ table: "pesees", action: "poser", cle: pesee.date, valeur: { kg: pesee.kg } }],
-      `${fmt(pesee.kg, 1)} kg enregistrés pour le ${dateCourte(pesee.date)}`,
+      `${fmt(pesee.kg, 1)} kg notés pour le ${dateCourte(pesee.date)}`,
       () => setKg(""),
     );
   }

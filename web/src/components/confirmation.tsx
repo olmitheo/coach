@@ -9,7 +9,9 @@ export function Confirmation({ titre, texte, oui, confirmer, annuler }: Props) {
   return (
     <dialog
       ref={(boite) => {
-        if (boite && !boite.open) boite.showModal();
+        if (!boite || boite.open) return;
+        boite.showModal();
+        boite.querySelector<HTMLButtonElement>("[data-annuler]")?.focus(); // jamais l'action qui efface
       }}
       onCancel={(evenement) => {
         evenement.preventDefault();
@@ -23,7 +25,7 @@ export function Confirmation({ titre, texte, oui, confirmer, annuler }: Props) {
         <p className="text-base">{texte}</p>
         <div className="flex flex-col gap-2">
           <Button variant="destructive" onClick={confirmer}>{oui}</Button>
-          <Button variant="outline" onClick={annuler}>Annuler</Button>
+          <Button data-annuler variant="outline" onClick={annuler}>Annuler</Button>
         </div>
       </div>
     </dialog>

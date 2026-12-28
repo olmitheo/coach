@@ -55,5 +55,7 @@ export const formeEnvoi = z.object({ compte: z.uuid(), modifications: liste(form
 
 export const formeReponse = z.object({
   resultats: z.array(z.object({ id: z.string(), etat: z.enum(["faite", "ignoree", "refusee"]) })),
+  /** L'heure du serveur, une fois tout enregistré */
+  le: z.iso.datetime(),
 });
 export type Resultat = z.infer<typeof formeReponse>["resultats"][number];

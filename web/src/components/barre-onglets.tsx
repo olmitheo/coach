@@ -2,11 +2,14 @@
 
 import Link from "next/link";
 import { usePathname } from "next/navigation";
+import { useCheminReel } from "@/lib/chemin-reel";
 import { Icone } from "@/components/icone";
 import { ONGLETS } from "@/lib/onglets";
 
 export function BarreOnglets({ rechargement = false }: { rechargement?: boolean }) {
-  const chemin = usePathname();
+  const cheminNext = usePathname();
+  const cheminReel = useCheminReel(); // hors ligne, le HTML a été fabriqué pour /offline
+  const chemin = rechargement ? cheminReel : cheminNext;
   // Une page hors ligne garde sa propre CSP : la quitter doit recharger
   const Lien = rechargement ? "a" : Link;
 

@@ -1,0 +1,27 @@
+# Le mode hors ligne
+
+## Comment ça marche
+
+1. Une pesée est écrite dans la file du téléphone (IndexedDB), puis envoyée. Elle ne quitte la file qu'une fois confirmée par le serveur.
+2. Sans réseau, le service worker sert la page `/offline` à la place de la page demandée. Elle lit la copie du téléphone et affiche le bon écran.
+3. Sur un réseau muet, il attend 6 secondes, puis fait pareil.
+4. L'envoi reprend au retour du réseau, au retour dans l'appli, et toutes les 30 secondes quand elle est ouverte. Jamais en arrière-plan.
+
+Deux appareils changent la même ligne : la modification la plus récente gagne, et l'autre appareil le dit.
+
+## La protection de /offline
+
+Les pages normales ont un nonce, un code neuf à chaque visite. `/offline` est gardée dans le téléphone : un nonce n'y changerait jamais.
+
+### Ce qui est durci
+- **Scripts** : le service worker calcule l'empreinte de chaque script écrit dans la page pendant le build et n'autorise que ceux-là, plus les fichiers de notre site. `unsafe-inline` a disparu là où des données s'affichent.
+- **Styles** : plus de `unsafe-inline` non plus.
+- **Envois** : seulement vers notre site. Formulaires classiques, cadres et adresse de base : interdits.
+- **Adresse `/offline` ouverte directement** : la CSP y est moins stricte (les en-têtes de Vercel sont fixés avant le build), donc aucune donnée n'y est affichée.
+- **Déconnexion** : la copie et la file du compte sont effacées.
+
+### Ce qui reste plus faible que les autres pages
+- **Aucun contrôle de connexion** : sans réseau, le serveur ne peut pas vérifier qui ouvre l'appli. Un téléphone déverrouillé montre la copie.
+- **La copie n'est pas chiffrée par l'appli** : seul le chiffrement du téléphone la protège. Un script malveillant qui réussirait à s'exécuter sur notre site pourrait la lire.
+- **Session coupée ailleurs** (mot de passe changé) : la copie reste sur ce téléphone jusqu'à la déconnexion ou la connexion d'un autre compte.
+- **Tous les fichiers de script de notre site sont permis**, sans nonce. Il faudrait déjà pouvoir en publier un pour en profiter.
