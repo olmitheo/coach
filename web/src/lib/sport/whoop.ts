@@ -122,7 +122,7 @@ function remplirPrevu(seances: Seance[], plansSport: PlansSport, jour: string): 
 }
 
 /** La dépense mesurée par Whoop : moyenne des journées complètes récentes. Renvoie la même si elle ne bouge pas. */
-export function mesurerDepense(p: Profil, lignes: LigneWhoop[], aujourdhui: string): Profil["depenseWhoop"] {
+export function mesurerDepense(p: Pick<Profil, "depenseWhoop">, lignes: LigneWhoop[], aujourdhui: string): Profil["depenseWhoop"] {
   const avant = p.depenseWhoop;
   const debut = ajouterJours(aujourdhui, -JOURS_DEPENSE_WHOOP);
   const jours = lignes.flatMap(({ type, jour, donnees: w }) =>
