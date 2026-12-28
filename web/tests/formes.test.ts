@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
+import { majFlamme } from "@/lib/calculs/flamme";
 import { formeAlimentPerso, formeLignesPlat } from "@/lib/formes/aliments";
 import { lire } from "@/lib/formes/commun";
 import { formeProfil } from "@/lib/formes/profil";
-import { ALIMENTS_INVENTES, inventerPersonne } from "./profils-inventes";
+import { formeActionsCoach, formeFlamme } from "@/lib/formes/suivi";
+import { ALIMENTS_INVENTES, De, inventerFlamme, inventerPersonne } from "./profils-inventes";
 
 describe("forme du profil", () => {
   it("accepte les profils inventés et garde les champs inconnus", () => {
@@ -38,5 +40,20 @@ describe("formes des aliments et des plats", () => {
   it("contrôle les lignes d'un plat", () => {
     expect(lire(formeLignesPlat, [{ alimentId: "c9104", mange: 150, portion: { cle: "cas", nombre: 2 } }]).ok).toBe(true);
     expect(lire(formeLignesPlat, [{ mange: 150 }])).toEqual({ ok: false, erreurs: ["0.alimentId : invalid_type"] });
+  });
+});
+
+describe("formes du suivi", () => {
+  it("accepte toutes les flammes calculées", () => {
+    for (let g = 1; g <= 200; g += 1) {
+      const f = majFlamme(inventerFlamme(new De(g), "2026-12-28"), "2026-12-28");
+      expect(lire(formeFlamme, f)).toEqual({ ok: true, donnees: f });
+    }
+    expect(lire(formeFlamme, { serie: -1, record: 0, jokers: 0, dernier: null, message: null }).ok).toBe(false);
+  });
+  it("contrôle les propositions du coach", () => {
+    const action = { type: "kcal", kcal: 2000, statut: "attente", resume: { titre: "Nouvel objectif", lignes: ["Au lieu de 2 100 kcal."], alerte: "" } };
+    expect(lire(formeActionsCoach, [action])).toEqual({ ok: true, donnees: [action] });
+    expect(lire(formeActionsCoach, [{ ...action, type: "effacer" }]).ok).toBe(false);
   });
 });

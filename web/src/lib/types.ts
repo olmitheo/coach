@@ -25,10 +25,10 @@ export type Parcours = {
   paliers: number[];
   phase: Phase;
   palierAtteint: number;
-  maintien: Periode | null;
+  maintien: (Periode & { semaines?: number }) | null;
   proposition: { date: string } | null;
   felicitation: { palier: number; date: string; poids: number } | null;
-  atteint: { date: string; poids: number } | null;
+  atteint: { date: string; poids: number; choix?: string } | null;
   nouvellePhaseVue?: boolean;
 };
 
@@ -58,6 +58,8 @@ export type Profil = {
   pause?: Pause | null;
   reprise?: Periode;
   pausesPassees?: Pause[];
+  /** Le dernier poids visé atteint, quand on a choisi de rester à ce poids */
+  objectifAtteint?: { date: string; poids: number; ancien?: number | null };
 };
 
 export type Unite = { cle: string; un: string; plusieurs: string; g: number; affichage?: string };
@@ -92,3 +94,42 @@ export type Donnees = {
   aliments: Aliment[];
   derniereProposition?: string | null;
 };
+
+export type MessageFlamme =
+  | { type: "joker"; jokers: number; date: string }
+  | { type: "repart"; ancienne: number; date: string }
+  | { type: "gagne"; date: string };
+/** Les jours d'affilée où l'appli a été ouverte */
+export type Flamme = { serie: number; record: number; jokers: number; dernier: string | null; message: MessageFlamme | null };
+
+export type Ressenti = "facile" | "correct" | "difficile";
+/** Ce qui a vraiment été fait */
+export type Seance = {
+  id: string;
+  date: string;
+  statut: "fait" | "autre" | "ajoutee" | "pas-faite";
+  type: string;
+  ressenti?: Ressenti | null;
+};
+
+/** Une ligne de whoop_donnees */
+export type LigneWhoop = { type: "cycle" | "recuperation" | "sommeil" | "seance"; whoop_id?: string; jour: string; donnees: DonneesWhoop };
+export type DonneesWhoop = {
+  etat?: string;
+  score?: number | null;
+  calibrage?: boolean;
+  sieste?: boolean;
+  minutes?: number | null;
+  debut?: string;
+  fin?: string | null;
+  decalage?: string;
+  sport?: string;
+  effort?: number | null;
+  kcal?: number | null;
+  distance?: number | null;
+  fcMoy?: number | null;
+  fcMax?: number | null;
+};
+
+/** Une notification à envoyer. La clé évite de l'envoyer deux fois. */
+export type Evenement = { cle: string; titre: string; texte: string; lien: string };
