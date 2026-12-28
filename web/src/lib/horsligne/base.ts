@@ -7,8 +7,8 @@ import type { Modification } from "@/lib/formes/modifications";
 
 /**
  * attente : pas encore confirmée. faite : dans le compte, gardée jusqu'à la prochaine lecture du compte.
- * douteuse : le compte avait déjà cette ligne, mais on ne sait pas si c'est la nôtre
- * (réponse perdue) ou celle d'un autre appareil. La prochaine lecture le dira.
+ * douteuse : le compte n'a rien changé, mais c'est peut-être normal (réponse perdue la
+ * première fois, ligne déjà supprimée ailleurs). La prochaine lecture le dira.
  * ignoree : un changement plus récent existait. refusee : valeur impossible. Ces deux-là attendent d'être lues.
  */
 export type EtatEntree = "attente" | "faite" | "douteuse" | "ignoree" | "refusee";
@@ -24,7 +24,7 @@ export type Entree = {
 };
 
 /** À augmenter si la forme de la copie change : une ancienne copie est alors oubliée, puis relue du compte */
-export const VERSION_COPIE = 1;
+export const VERSION_COPIE = 2;
 type Copie = { version: number; donnees: DonneesProfil };
 
 interface Schema extends DBSchema {

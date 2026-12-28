@@ -3,15 +3,17 @@ import "server-only";
 import { cache } from "react";
 import { z } from "zod";
 import { ajouterJours, cleDepuisDate } from "@/lib/calculs/dates";
+import { rangerJournal } from "@/lib/calculs/journal";
 import { migrerProfil, type AncienProfil } from "@/lib/calculs/migration";
-import { jour, kilos, lire } from "@/lib/formes/commun";
+import { grammes, jour, kilos, lire, texte } from "@/lib/formes/commun";
 import { formeAlimentPerso } from "@/lib/formes/aliments";
+import { formeLignesRepas } from "@/lib/formes/repas";
 import { formeProfil } from "@/lib/formes/profil";
 import { formeDonneesWhoop } from "@/lib/formes/sport";
 import { formeFlamme } from "@/lib/formes/suivi";
 import { exigerUtilisateur } from "@/lib/session";
 import { creerClient } from "@/lib/supabase/server";
-import type { Aliment, Flamme, LigneWhoop, Pesee, Profil } from "@/lib/types";
+import type { Aliment, Flamme, JournalNote, LigneWhoop, Pesee, Profil } from "@/lib/types";
 
 /** Tout ce dont les écrans Installation et Profil ont besoin. Aucune date du jour ici : c'est le téléphone qui la connaît. */
 export type DonneesProfil = {
@@ -27,11 +29,19 @@ export type DonneesProfil = {
   whoop: LigneWhoop[];
   /** Les aliments créés par l'utilisateur : leurs noms sont compris dans les refus */
   perso: Aliment[];
+  /** Les repas depuis journalDepuis. Avant : avec Internet, voir actions/repas.ts */
+  journal: JournalNote;
+  journalDepuis: string;
+  creatine: { suivie: boolean; jours: string[] };
+  /** Les poids d'unités corrigés par l'utilisateur (« c22000|oeuf » → 60) */
+  poidsUnites: Record<string, number>;
 };
 
 const formePesees = z.array(z.object({ date: jour, kg: kilos }));
 const formeWhoop = z.array(z.object({ type: z.literal("cycle"), whoop_id: z.string(), jour, donnees: formeDonneesWhoop }));
-const PESEES_MAX = 1000; // la limite d'une réponse de Supabase : les plus récentes d'abord
+const JOURS_DE_REPAS = 60;
+const PAR_PAGE = 1000;
+const PESEES_MAX = PAR_PAGE; // la limite d'une réponse de Supabase : les plus récentes d'abord
 
 /** Une donnée illisible arrête la page : la prendre pour un compte vide ferait refaire l'installation par-dessus. */
 function exiger<T>(quoi: string, forme: z.ZodType<T>, donnees: unknown): T {
@@ -40,19 +50,38 @@ function exiger<T>(quoi: string, forme: z.ZodType<T>, donnees: unknown): T {
   throw new Error(`${quoi} illisible : ${lecture.erreurs.slice(0, 10).join(", ")}`);
 }
 
+type Client = Awaited<ReturnType<typeof creerClient>>;
+
+/** Les repas récents et ceux déjà prévus, du plus récent au plus ancien */
+async function lireRepas(supabase: Client, depuis: string) {
+  const page = (n: number) =>
+    supabase.from("lignes_repas").select("id, jour, repas, ordre, aliment_id, mange, prevu, portion").gte("jour", depuis)
+      .order("jour", { ascending: false }).order("id").range(n * PAR_PAGE, (n + 1) * PAR_PAGE - 1);
+  const pages = await Promise.all([page(0), page(1)]);
+  const erreur = pages.find((p) => p.error)?.error ?? null;
+  const lignes = pages.flatMap((p) => p.data ?? []);
+  if (lignes.length < 2 * PAR_PAGE) return { erreur, lignes, depuis };
+  // Énormément de lignes : le dernier jour lu est peut-être coupé, on s'arrête juste avant
+  const coupe = lignes[lignes.length - 1].jour;
+  return { erreur, lignes: lignes.filter((l) => l.jour > coupe), depuis: ajouterJours(coupe, 1) };
+}
+
 export const lireProfil = cache(async (): Promise<DonneesProfil> => {
   const { id: compte } = await exigerUtilisateur();
   const supabase = await creerClient();
   const lueLe = new Date().toISOString();
   // 20 jours : les 14 utiles, plus de la marge pour le fuseau
   const debutWhoop = ajouterJours(cleDepuisDate(new Date()), -20);
-  const [bloc, pesees, whoop, perso] = await Promise.all([
+  const debutRepas = ajouterJours(cleDepuisDate(new Date()), -JOURS_DE_REPAS);
+  const [bloc, pesees, whoop, perso, repas, creatine] = await Promise.all([
     supabase.from("profils").select("donnees").maybeSingle(),
     supabase.from("pesees").select("date:jour, kg").order("jour", { ascending: false }).limit(PESEES_MAX),
     supabase.from("whoop_donnees").select("type, whoop_id, jour, donnees").eq("type", "cycle").gte("jour", debutWhoop).limit(100),
     supabase.from("aliments_perso").select("donnees").limit(1000),
+    lireRepas(supabase, debutRepas),
+    supabase.from("creatine_jours").select("jour").eq("prise", true).gte("jour", debutRepas).order("jour").limit(PAR_PAGE),
   ]);
-  const panne = bloc.error ?? pesees.error ?? whoop.error ?? perso.error;
+  const panne = bloc.error ?? pesees.error ?? whoop.error ?? perso.error ?? repas.erreur ?? creatine.error;
   if (panne) throw new Error(`Lecture du compte impossible (${panne.code})`);
 
   const donnees = exiger("Bloc du profil", z.record(z.string(), z.unknown()), bloc.data?.donnees ?? {});
@@ -66,5 +95,12 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
     garde: exiger("Réglages gardés", formeProfil.partial(), depart?.garde ?? {}),
     whoop: exiger("Données Whoop", formeWhoop, whoop.data),
     perso: exiger("Aliments perso", z.array(z.object({ donnees: formeAlimentPerso })), perso.data).map((l) => l.donnees),
+    journal: rangerJournal(exiger("Repas", formeLignesRepas, repas.lignes)),
+    journalDepuis: repas.depuis,
+    creatine: {
+      suivie: exiger("Créatine", z.looseObject({ suivie: z.boolean().optional() }).nullish(), donnees.creatine)?.suivie ?? false,
+      jours: exiger("Jours de créatine", z.array(z.object({ jour })), creatine.data).map((l) => l.jour),
+    },
+    poidsUnites: exiger("Poids des unités", z.record(texte(160), grammes).nullish(), donnees.poidsUnites) ?? {},
   };
 });

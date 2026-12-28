@@ -5,6 +5,7 @@ import { seDeconnecter } from "@/app/actions/compte";
 import { Confirmation } from "@/components/confirmation";
 import { MessageFormulaire } from "@/components/message-formulaire";
 import { Button } from "@/components/ui/button";
+import { nombreAEnvoyer } from "@/lib/horsligne/appliquer";
 import { effacerCompte, lireEtat } from "@/lib/horsligne/magasin";
 import { vider } from "@/lib/horsligne/vider";
 
@@ -18,7 +19,7 @@ export function BoutonDeconnexion({ compte }: { compte: string }) {
     setErreur(undefined);
     lancer(async () => {
       await vider(compte);
-      const nombre = lireEtat().file.filter((e) => e.compte === compte && e.etat === "attente").length;
+      const nombre = nombreAEnvoyer(lireEtat().file, compte);
       if (nombre) setRestantes(nombre);
       else if (!navigator.onLine) setErreur("Il faut Internet pour te déconnecter.");
       else await quitter();

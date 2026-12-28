@@ -1,5 +1,6 @@
 "use client";
 
+import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
 import { EcranAVenir } from "@/components/ecran-a-venir";
 import { EntetePage } from "@/components/entete-page";
@@ -12,9 +13,17 @@ import { Suivi } from "@/components/suivi/suivi";
 import { useCheminReel } from "@/lib/chemin-reel";
 import { useCompte } from "@/lib/horsligne/use-compte";
 
+// À part : la table des aliments est lourde, les autres écrans n'en ont pas besoin
+const Repas = dynamic(() => import("@/components/repas/repas").then((m) => m.Repas));
+
 const ECRANS: Record<string, ReactNode> = {
   "/": <EcranAVenir titre="Aujourd’hui" rechargement />,
-  "/repas": <EcranAVenir titre="Repas" rechargement />,
+  "/repas": (
+    <>
+      <EntetePage titre="Repas" rechargement />
+      <Repas />
+    </>
+  ),
   "/sport": <EcranAVenir titre="Sport" rechargement />,
   "/suivi": (
     <>
