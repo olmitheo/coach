@@ -146,6 +146,13 @@ html {
   --color-depasse: var(--depasse);
   --color-depasse-texte: var(--depasse-texte);
 
+  /* Mesures communes : à réutiliser partout (rounded-carte, p-carte, gap-bloc, gap-ecran, shadow-carte) */
+  --radius-carte: var(--radius);
+  --spacing-carte: 1.25rem; /* le bord intérieur d'une carte */
+  --spacing-bloc: 1rem; /* entre deux éléments d'une carte */
+  --spacing-ecran: 1.5rem; /* entre deux cartes */
+  --shadow-carte: none; /* pas d'ombre : la carte se distingue par son fond */
+
   --radius-sm: calc(var(--radius) * 0.6);
   --radius-md: calc(var(--radius) * 0.8);
   --radius-lg: var(--radius);

@@ -1,4 +1,4 @@
-import { ajouterJours, jourSemaine, lundiDe } from "@/lib/calculs/dates";
+import { ajouterJours, jourSemaine, lundiDe, suiteDeJours } from "@/lib/calculs/dates";
 import { nutriments, REPAS } from "@/lib/calculs/repas";
 import type { DonneesMenus, JourMenu, LigneMenu, LigneRepas, Menus, ModeMenus, RepasId } from "@/lib/types";
 import { type Contexte, contexte, FIN_REPAS, idLignePrevue, ingredient, kcalLignes, PART_REPAS, type Quand, repasEntame, repasPrevu } from "./base";
@@ -78,7 +78,7 @@ function genererSemaine(c: Contexte, lundi: string, debut: string): void {
   const pris = new Set<string>();
   const plats = Object.fromEntries(REPAS.map((r) => [r.id, choisirPlats(c, mode, r.id, pris, semaineAvant)])) as Record<RepasId, Recette[]>;
   const suivant: Partial<ParRepas> = {};
-  for (let d = debut; d <= ajouterJours(lundi, 6); d = ajouterJours(d, 1)) {
+  for (const d of suiteDeJours(debut, ajouterJours(lundi, 6))) {
     const j: JourMenu = { cible: 0, repas: {} };
     REPAS.forEach((r) => {
       if (d === auj && (heure >= FIN_REPAS[r.id] || (c.d.journal[d]?.[r.id] || []).length)) return; // déjà mangé

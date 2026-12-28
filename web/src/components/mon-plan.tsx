@@ -10,13 +10,15 @@ import { calculerPlan } from "@/lib/calculs/calories";
 import { dateAvecAnnee, detailCalcul, texteRythme } from "@/lib/calculs/detail";
 import { origineDepense } from "@/lib/calculs/installation";
 import { fmt } from "@/lib/calculs/nombres";
+import { majParcours } from "@/lib/calculs/parcours";
 import { poidsActuel } from "@/lib/calculs/poids";
 import type { Pesee, Profil } from "@/lib/types";
 
-export function MonPlan({ profil, pesees }: { profil: Profil; pesees: Pesee[] }) {
+export function MonPlan({ profil: enregistre, pesees }: { profil: Profil; pesees: Pesee[] }) {
   const aujourdhui = useAujourdhui();
   if (!aujourdhui) return <div className="h-72 rounded-lg bg-card" aria-hidden="true" />;
 
+  const { profil } = majParcours({ profil: enregistre, pesees }, aujourdhui);
   const poids = poidsActuel(profil, pesees, aujourdhui);
   const plan = calculerPlan(profil, poids.kg, aujourdhui);
 

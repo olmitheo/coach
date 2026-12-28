@@ -1,6 +1,6 @@
 import type { Donnees, ObjectifId, Pesee, Profil } from "@/lib/types";
 import { calculerPlan, planDuJour } from "./calories";
-import { ajouterJours, ecartEnJours } from "./dates";
+import { ajouterJours, ecartEnJours, suiteDeJours } from "./dates";
 import { fmt } from "./nombres";
 import { objectifAvecPoids, poidsActuel, poidsMoyen7j } from "./poids";
 import { jourBienNote, totalJour } from "./repas";
@@ -51,7 +51,7 @@ export function bilanSemaine(d: Donnees, lundi: string, aujourdhui: string) {
   const joursFinis = Math.max(0, ecartEnJours(lundi, finRepas) + 1);
   let joursRemplis = 0;
   let totalKcal = 0;
-  for (let j = lundi; j <= finRepas; j = ajouterJours(j, 1)) {
+  for (const j of suiteDeJours(lundi, finRepas)) {
     if (jourBienNote(d, j)) {
       joursRemplis += 1;
       totalKcal += totalJour(d, j, "mange").kcal;

@@ -24,6 +24,12 @@ export function ecartEnJours(cleA: string, cleB: string): number {
   return Math.round((dateDepuisCle(cleB).getTime() - dateDepuisCle(cleA).getTime()) / JOUR_MS);
 }
 
+/** Les jours de debut à fin compris, un tous les « pas » jours (négatif : en remontant). Vide si fin est déjà dépassée. */
+export function suiteDeJours(debut: string, fin: string, pas = 1): string[] {
+  const nombre = Math.floor(ecartEnJours(debut, fin) / pas) + 1;
+  return Array.from({ length: Math.max(0, nombre) }, (_, i) => ajouterJours(debut, i * pas));
+}
+
 /** 0 = lundi … 6 = dimanche */
 export function jourSemaine(cle: string): number {
   return (dateDepuisCle(cle).getUTCDay() + 6) % 7;
