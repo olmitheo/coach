@@ -1,10 +1,12 @@
 import { describe, expect, it } from "vitest";
+import { formeDonneesWhoop, formeSeance, formeSemaineSport } from "@/lib/formes/sport";
 import { majFlamme } from "@/lib/calculs/flamme";
 import { formeAlimentPerso, formeLignesPlat } from "@/lib/formes/aliments";
 import { lire } from "@/lib/formes/commun";
 import { formeProfil } from "@/lib/formes/profil";
 import { formeActionsCoach, formeFlamme } from "@/lib/formes/suivi";
 import { ALIMENTS_INVENTES, De, inventerFlamme, inventerPersonne } from "./profils-inventes";
+import { inventerLignesWhoop, inventerSportif } from "./sport-invente";
 
 describe("forme du profil", () => {
   it("accepte les profils inventés et garde les champs inconnus", () => {
@@ -55,5 +57,24 @@ describe("formes du suivi", () => {
     const action = { type: "kcal", kcal: 2000, statut: "attente", resume: { titre: "Nouvel objectif", lignes: ["Au lieu de 2 100 kcal."], alerte: "" } };
     expect(lire(formeActionsCoach, [action])).toEqual({ ok: true, donnees: [action] });
     expect(lire(formeActionsCoach, [{ ...action, type: "effacer" }]).ok).toBe(false);
+  });
+});
+
+describe("formes du sport", () => {
+  it("accepte tout ce que les calculs fabriquent, sans rien perdre", () => {
+    for (let g = 1; g <= 300; g += 1) {
+      const { donnees: d, moment } = inventerSportif(g);
+      expect(lire(formeProfil, d.profil)).toEqual({ ok: true, donnees: d.profil });
+      d.seances.forEach((s) => expect(lire(formeSeance, s)).toEqual({ ok: true, donnees: s }));
+      Object.values(d.plansSport).forEach((p) => expect(lire(formeSemaineSport, p)).toEqual({ ok: true, donnees: p }));
+      inventerLignesWhoop(g, d, moment.jour).forEach((l) => expect(lire(formeDonneesWhoop, l.donnees)).toEqual({ ok: true, donnees: l.donnees }));
+    }
+  });
+  it("signale le champ faux, jamais sa valeur", () => {
+    const s = { id: "a", date: "2026-12-28", statut: "fait", type: "muscu", series: { "squat-barre": [{ kg: "soixante", reps: 8, fait: true }] } };
+    const r = lire(formeSeance, s);
+    expect(r).toEqual({ ok: false, erreurs: ["series.squat-barre.0.kg : invalid_type"] });
+    expect(lire(formeSemaineSport, { jours: { lundi: { type: "repos", intensite: "repos", titre: "Repos" } } }).ok).toBe(false);
+    expect(lire(formeDonneesWhoop, { effort: 40 }).ok).toBe(false);
   });
 });
