@@ -33,6 +33,8 @@ insert into tests.cas values
   ('aliments_perso',    'perso',   'user_id, id, donnees',                  $$'{u}', 'a1', '{}'$$,                             $$donnees = '{"x":1}'$$),
   ('seances_sport',     'perso',   'user_id, id, jour, donnees',            $$'{u}', 's1', '2026-01-01', '{}'$$,               $$donnees = '{"x":1}'$$),
   ('semaines_sport',    'perso',   'user_id, lundi, donnees',               $$'{u}', '2026-01-05', '{}'$$,                     $$donnees = '{"x":1}'$$),
+  ('creatine_jours',    'perso',   'user_id, jour, prise',                  $$'{u}', '2026-01-01', true$$,                     'prise = false'),
+  ('suppressions',      'perso',   'user_id, nom_table, cle, quand',        $$'{u}', 'pesees', '2026-01-01', now()$$,        $$cle = 'x'$$),
   ('coach_messages',    'perso',   'user_id, id, auteur, texte',            $$'{u}', 'm1', 'moi', 'Bonjour'$$,                 $$texte = 'x'$$),
   ('notif_abonnements', 'perso',   'user_id, endpoint, p256dh, auth',       $$'{u}', 'https://example.test', 'x', 'x'$$,       $$fuseau = 'x'$$),
   ('notif_prevues',     'perso',   'user_id, cle, type, quand, expire, fuseau, titre, texte, lien',
@@ -91,11 +93,11 @@ select set_eq(
 select is(relrowsecurity, true, relname || ' : RLS activée')
   from pg_class where relnamespace = 'public'::regnamespace and relkind in ('r', 'p') order by relname;
 
-select is_empty(
-  $$ select p.oid::regprocedure::text from pg_proc p
-     where p.pronamespace = 'public'::regnamespace and p.proname <> 'rls_auto_enable'
-       and (has_function_privilege('anon', p.oid, 'execute') or has_function_privilege('authenticated', p.oid, 'execute')) $$,
-  'aucune fonction de public n''est ouverte à l''appli');
+select set_eq(
+  $$ select r || ' ' || p.proname from pg_proc p, unnest(array['anon', 'authenticated']) r
+     where p.pronamespace = 'public'::regnamespace and p.proname <> 'rls_auto_enable' and has_function_privilege(r, p.oid, 'execute') $$,
+  array['authenticated enregistrer_modifications', 'authenticated recommencer_installation'],
+  'seules ces deux fonctions sont ouvertes, et seulement avec un compte');
 
 -- ------------------------------------------------------------
 -- 2. Sans connexion : tout est refusé

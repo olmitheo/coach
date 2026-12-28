@@ -47,16 +47,30 @@ export type Database = {
                   Relationships: [
                     
                   ]
-                },"favoris": {
+                },"creatine_jours": {
                   Row: {
-                    "aliment_id": string,"ordre": number,"user_id": string
+                    "jour": string,"modifie_le": string,"prise": boolean,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "aliment_id": string,"ordre"?: number,"user_id"?: string
+                    "jour": string,"modifie_le"?: string,"prise": boolean,"user_id"?: string
                   }
                   Update: {
-                    "aliment_id"?: string,"ordre"?: number,"user_id"?: string
+                    "jour"?: string,"modifie_le"?: string,"prise"?: boolean,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"favoris": {
+                  Row: {
+                    "aliment_id": string,"modifie_le": string,"ordre": number,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "aliment_id": string,"modifie_le"?: string,"ordre"?: number,"user_id"?: string
+                  }
+                  Update: {
+                    "aliment_id"?: string,"modifie_le"?: string,"ordre"?: number,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -161,14 +175,14 @@ export type Database = {
                   ]
                 },"profils": {
                   Row: {
-                    "donnees": NonNullable<Json>,"modifie_le": string,"user_id": string
+                    "donnees": NonNullable<Json>,"modifie_le": string,"parties_le": NonNullable<Json>,"recommence_le": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "donnees"?: NonNullable<Json>,"modifie_le"?: string,"user_id"?: string
+                    "donnees"?: NonNullable<Json>,"modifie_le"?: string,"parties_le"?: NonNullable<Json>,"recommence_le"?: string | null,"user_id"?: string
                   }
                   Update: {
-                    "donnees"?: NonNullable<Json>,"modifie_le"?: string,"user_id"?: string
+                    "donnees"?: NonNullable<Json>,"modifie_le"?: string,"parties_le"?: NonNullable<Json>,"recommence_le"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -197,6 +211,20 @@ export type Database = {
                   }
                   Update: {
                     "donnees"?: NonNullable<Json>,"lundi"?: string,"modifie_le"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"suppressions": {
+                  Row: {
+                    "cle": string,"nom_table": string,"quand": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cle": string,"nom_table": string,"quand": string,"user_id"?: string
+                  }
+                  Update: {
+                    "cle"?: string,"nom_table"?: string,"quand"?: string,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -252,11 +280,17 @@ export type Database = {
             "coach_compter":
 { Args: { "p_jour": string,"p_max": number,"p_user": string }; Returns: number
                            },
+"enregistrer_modifications":
+{ Args: { "p_modifs": Json }; Returns: Json
+                           },
 "photo_compter":
 { Args: { "p_jour": string,"p_max": number,"p_user": string }; Returns: number
                            },
 "photo_rendre":
 { Args: { "p_jour": string,"p_user": string }; Returns: undefined
+                           },
+"recommencer_installation":
+{ Args: { "p_donnees": Json }; Returns: undefined
                            }
           }
           Enums: {

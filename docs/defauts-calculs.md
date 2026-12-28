@@ -51,6 +51,7 @@ Différence **voulue**, décidée le 28 décembre 2026. Les refus (« je n'aime 
 - « fruits rouges » retire framboises et myrtilles, plus jamais les haricots rouges ni le poivron rouge.
 - « vegan » ne retire plus le lait de coco ni le beurre de cacahuète.
 - « pâtes » ne retire plus le beurre de cacahuète (« pâte d'arachide » dans la table Ciqual).
+- « jambon » ne retire plus le blanc de poulet (son nom Ciqual contient « jambon »).
 - Une phrase comme « je n'aime pas les courgettes ni le brocoli » est comprise.
 - Un mot pas reconnu avec certitude est affiché dans le Profil.
 - Un refus retire l'aliment lui-même : ne pas aimer le pain ne retire pas les pâtes. Une allergie retire plus large.

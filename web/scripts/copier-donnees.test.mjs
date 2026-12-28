@@ -66,6 +66,11 @@ before(async () => {
   // La base locale peut contenir des comptes d'autres essais : on vide le modèle, pas elle
   await dans(MODELE, (c) => c.query("truncate auth.users, public.notif_cle_cron cascade"), "supabase_admin");
   await creer(SOURCE);
+  // La source a la forme de l'ancien projet : sans les ajouts de la phase 5
+  await dans(SOURCE, (c) => c.query(`
+    drop table public.creatine_jours, public.suppressions;
+    alter table public.profils drop column parties_le, drop column recommence_le;
+    alter table public.favoris drop column modifie_le`));
   await dans(SOURCE, (c) => c.query(DONNEES));
 });
 beforeEach(() => creer(CIBLE));
@@ -80,7 +85,9 @@ test("copie tout à l'identique, sauf les tables à recréer", async () => {
   assert.equal(code, 0, sortie);
   // Comparaison écrite autrement que dans le script, pour ne pas partager ses erreurs
   for (const t of ["auth.users", "auth.identities", ...PERSONNELLES.map((n) => `public.${n}`)]) {
-    const lire = (base) => dans(base, async (c) => (await c.query(`select to_jsonb(t)::text as l from ${t} t order by 1`)).rows);
+    // Les jours de créatine ont changé de place, et la cible a des colonnes en plus : vérifiés plus bas
+    const nouvelles = { "public.profils": " - 'parties_le' - 'recommence_le' #- '{donnees,creatine,jours}'", "public.favoris": " - 'modifie_le'" }[t] ?? "";
+    const lire = (base) => dans(base, async (c) => (await c.query(`select (to_jsonb(t)${nouvelles})::text as l from ${t} t order by 1`)).rows);
     const [avant, apres] = [await lire(SOURCE), await lire(CIBLE)];
     assert.ok(avant.length >= 2, `${t} : pas assez de données d'essai`);
     assert.deepEqual(apres, avant, t);
@@ -88,6 +95,10 @@ test("copie tout à l'identique, sauf les tables à recréer", async () => {
   for (const t of NON_COPIEES) assert.equal(await valeur(CIBLE, `select count(*)::int from public.${t}`), 0, t);
   assert.equal(await valeur(CIBLE, "select count(*)::int from public.lignes_repas"), 2468);
   assert.equal(await valeur(CIBLE, "select encrypted_password = extensions.crypt('invente-A-123', encrypted_password) from auth.users where email = 'a@exemple.test'"), true);
+  // La créatine : une ligne par jour et par compte, et plus rien dans le profil
+  assert.match(sortie, /Créatine : 4 jour/);
+  assert.equal(await valeur(CIBLE, "select string_agg(jour::text || prise, ',' order by user_id, jour) from public.creatine_jours"), "2026-02-28true,2026-03-01true,2026-02-28true,2026-03-01true");
+  assert.equal(await valeur(CIBLE, "select string_agg(distinct (donnees -> 'creatine')::text, '|') from public.profils"), '{"suivie": true}');
   // La RLS s'applique aux données copiées : B ne voit que les siennes
   await dans(CIBLE, async (c) => {
     await c.query(`begin; set local role authenticated; set local request.jwt.claims to '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}'`);

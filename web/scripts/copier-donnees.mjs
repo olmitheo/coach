@@ -147,6 +147,29 @@ async function empreinte(client, table, colonnes) {
   return rows[0];
 }
 
+/**
+ * L'ancienne appli gardait les jours de créatine dans le profil ; la nouvelle a une ligne par jour.
+ * Fait après la comparaison, et vérifié à part : aucun jour ne doit manquer.
+ */
+async function rangerCreatine(cible) {
+  const { rows } = await cible.query(
+    `select count(*)::int as n from (
+       select distinct user_id, jour from public.profils,
+         jsonb_array_elements_text(case when jsonb_typeof(donnees #> '{creatine,jours}') = 'array'
+           then donnees #> '{creatine,jours}' else '[]' end) as jour) as jours`,
+  );
+  await cible.query(
+    `insert into public.creatine_jours (user_id, jour, prise)
+     select distinct user_id, jour::date, true from public.profils,
+       jsonb_array_elements_text(case when jsonb_typeof(donnees #> '{creatine,jours}') = 'array'
+         then donnees #> '{creatine,jours}' else '[]' end) as jour`,
+  );
+  const n = await compter(cible, "public.creatine_jours");
+  if (n !== rows[0].n) throw new Refus("Des jours de créatine manquent après le rangement.");
+  await cible.query("update public.profils set donnees = donnees #- '{creatine,jours}' where donnees #> '{creatine,jours}' is not null");
+  return n;
+}
+
 async function copier(source, cible) {
   for (const client of [source, cible]) {
     await client.query("set datestyle to 'ISO, YMD'; set timezone to 'UTC'; set intervalstyle to 'postgres'");
@@ -180,12 +203,14 @@ async function copier(source, cible) {
     }
     ligne.n = avant.n;
   }
+  const creatine = await rangerCreatine(cible);
+
   const laissees = [];
   for (const table of NON_COPIEES) laissees.push({ table, n: await compter(source, table) });
 
   await cible.query("commit");
   await source.query("rollback");
-  return { bilan, laissees };
+  return { bilan, laissees, creatine };
 }
 
 /** Le message de Postgres peut citer une ligne : on ne garde que le code et les noms. */
@@ -207,9 +232,10 @@ try {
     ouverts.push(client);
     await client.connect();
   }
-  const { bilan, laissees } = await copier(...ouverts);
+  const { bilan, laissees, creatine } = await copier(...ouverts);
   for (const { table, n } of bilan) console.log(`${table} : ${n} ligne(s), identique`);
   for (const { table, n } of laissees) console.log(`${table} : ${n} ligne(s), non copiée exprès`);
+  console.log(`Créatine : ${creatine} jour(s) rangé(s) dans public.creatine_jours`);
   console.log("Copie terminée et vérifiée.");
 } catch (erreur) {
   console.error(decrire(erreur));

@@ -42,6 +42,14 @@ export async function mettreAJourSession(request: NextRequest) {
   // qui rafraîchit la session. Il vérifie aussi la signature du jeton.
   const { data } = await supabase.auth.getClaims();
 
+  // Une adresse de données répond une erreur claire : renvoyer la page de connexion tromperait l'appli
+  if (!data?.claims && request.nextUrl.pathname.startsWith("/api/")) {
+    const refus = NextResponse.json({ erreur: "connexion" }, { status: 401 });
+    for (const cookie of reponse.cookies.getAll()) refus.cookies.set(cookie);
+    refus.headers.set("Cache-Control", "private, no-store");
+    return refus;
+  }
+
   if (!data?.claims && !estPublique(request.nextUrl.pathname)) {
     const redirection = NextResponse.redirect(new URL("/connexion", request.url));
     for (const cookie of reponse.cookies.getAll())

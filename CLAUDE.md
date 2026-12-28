@@ -11,7 +11,7 @@ Coach : appli de suivi repas, sport et poids, pour téléphone, en français.
 ## Stack (web/)
 
 Next.js App Router, TypeScript strict, Tailwind, shadcn/ui, Serwist (PWA), Vercel (Paris, `cdg1`).
-Supabase avec `@supabase/ssr`, côté serveur seulement pour l’instant (client du navigateur : phase 5).
+Supabase avec `@supabase/ssr`, côté serveur seulement : le navigateur ne parle jamais à Supabase.
 
 Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version installée est dans `web/node_modules/next/dist/docs/`.
 
@@ -30,6 +30,9 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - Dépôt public : aucun secret, aucune donnée de santé, aucune adresse e-mail.
 - Toute nouvelle table Supabase : RLS activée + policies, via une migration.
 - Toute page privée va dans `src/app/(prive)/` et commence par `await exigerUtilisateur()`. Même règle pour chaque action serveur privée. Une page publique s’ajoute aussi dans `src/lib/routes.ts`.
+- Données du compte : lecture dans `src/lib/donnees/` (illisible = erreur, jamais un compte vide), écriture par `envoyer()` → `/api/enregistrer` → fonction SQL `enregistrer_modifications` (la plus récente gagne, une seule partie de `profils.donnees` à la fois). Nouvelle table : l'ajouter à la fonction, à `formes/modifications.ts` et aux deux tests SQL.
+- Chaque `src/app/api/**/route.ts` vérifie l'origine et le compte. Dans les journaux : des noms de champs, jamais une valeur.
+- « Aujourd'hui » vient du téléphone (`useAujourdhui()`), jamais du serveur, qui vit en heure UTC.
 - CSP à nonces : page calculée à chaque visite, pas d’attribut `style` dans le HTML.
 - Aucune page privée ni réponse de serveur dans le cache du service worker. Ne pas utiliser `defaultCache` de Serwist.
 - Calculs dans `web/src/lib/` (`calculs`, `aliments`, `sport`, `menus`) : des fonctions qui reçoivent tout (données, date, hasard) et ne modifient rien. Même résultat que `js/`, défauts compris ; un défaut trouvé se note dans `docs/defauts-calculs.md`, il ne se corrige pas sans accord.
