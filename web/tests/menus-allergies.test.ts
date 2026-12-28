@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { trouverAliment } from "@/lib/aliments/catalogue";
-import { EXPRESSIONS_ALLERGIES, ingredientsSansMot, lireAllergies, texteAlerteAllergies } from "@/lib/menus/allergies";
+import { VOCABULAIRE_ALLERGIES, ingredientsSansMot, lireAllergies, texteAlerteAllergies } from "@/lib/menus/allergies";
 import { exclusionsMenus, recettePermise, texteExclusions } from "@/lib/menus/exclusions";
 import { RECETTES } from "@/lib/menus/recettes";
 import type { Profil } from "@/lib/types";
@@ -56,7 +56,7 @@ describe("allergies : dans le doute, l'alerte", () => {
     expect([...a.ids].map(nom)).toEqual(expect.arrayContaining(["Lait demi-écrémé", "Amandes"]));
   });
   it("chaque mot de l'utilisateur est soit connu, soit signalé", () => {
-    for (const { ecrits } of EXPRESSIONS_ALLERGIES) for (const e of ecrits) {
+    for (const [ecrits] of VOCABULAIRE_ALLERGIES) for (const e of ecrits) {
       expect(lireAllergies(e).inconnues, e).toEqual([]);
       for (const faux of [`${e} zzz`, `zzz ${e}`, `zz${e}`, `${e}zz`]) expect(lireAllergies(faux).inconnues, faux).toEqual([faux]);
     }
@@ -67,11 +67,11 @@ describe("allergies : dans le doute, l'alerte", () => {
   });
   it("chaque ingrédient des recettes peut être retiré par un mot, et chaque code existe", () => {
     expect(ingredientsSansMot().map(nom)).toEqual([]);
-    for (const { ids } of EXPRESSIONS_ALLERGIES) for (const id of ids) expect(INGREDIENTS, id).toContain(id);
+    for (const [, ids] of VOCABULAIRE_ALLERGIES) for (const id of ids) expect(INGREDIENTS, id).toContain(id);
   });
-  it("le Profil montre l'allergie inconnue ; les refus gardent leur règle", () => {
-    const e = exclusionsMenus(profil({ allergies: "wasabi", refus: "champignons" }));
-    expect(e).toEqual({ ids: new Set(), inconnus: ["wasabi"], allergiesInconnues: ["wasabi"] });
+  it("le Profil montre l'allergie inconnue, à part des refus", () => {
+    const e = exclusionsMenus(profil({ allergies: "wasabi", refus: "truc" }));
+    expect(e).toEqual({ ids: new Set(), inconnus: ["truc", "wasabi"], allergiesInconnues: ["wasabi"] });
     expect(texteExclusions(profil({ allergies: "wasabi" }))).toContain("Pas reconnu : wasabi.");
   });
 });

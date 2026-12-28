@@ -1,10 +1,7 @@
-import { decouper, motsDuNom, motUtile } from "./mots";
+import { creerLecteur, type Vocabulaire } from "./mots";
 import { RECETTES } from "./recettes";
 
-// Les allergies. Règle de prudence, voulue et différente de l'ancienne appli :
-// - un mot est reconnu seulement s'il est écrit dans la liste ci-dessous, avec tous ses ingrédients ;
-// - un mot inconnu déclenche toujours l'alerte « non reconnue », même si le reste a été compris ;
-// - on ne cherche jamais un mot dans le nom des aliments : « fruits rouges » n'est pas « haricots rouges ».
+// Les allergies : on retire large, et dans le doute on alerte (règle de prudence de creerLecteur, mots.ts).
 // Une recette ajoutée demande de vérifier cette liste : un test échoue pour tout ingrédient absent.
 
 const MUESLI = "c32004", PAIN = "c7110", SAUCE_TOMATE = "c11207", SAUCE_SOJA = "c11104", BECHAMEL = "c11101", CACAHUETE = "c15202", AMANDES = "c15000";
@@ -25,22 +22,23 @@ const LEGUMINEUSES = ["c20532", "c20524", "c20359", "c20037", "c20061", CACAHUET
 // Le muesli contient des fruits qui changent d'une marque à l'autre
 const FRUITS_ROUGES = ["c13015", "c13028", MUESLI];
 
-/** [les mots que l'on peut écrire, les ingrédients à retirer] */
-const VOCABULAIRE: [string[], string[]][] = [
+export const VOCABULAIRE_ALLERGIES: Vocabulaire = [
   // Les allergies les plus fréquentes, par famille entière
-  [["gluten", "blé", "froment", "farine", "farine de blé", "farine de froment", "cœliaque", "maladie cœliaque", "seigle", "orge", "épeautre", "kamut", "pain", "pâtes", "semoule", "boulgour", "tortilla", "tortilla de blé"], GLUTEN],
+  [["gluten", "blé", "froment", "farine", "farine de blé", "farine de froment", "cœliaque", "maladie cœliaque", "seigle", "orge", "épeautre", "kamut", "pain", "pain complet", "pâtes", "semoule", "boulgour", "tortilla", "tortilla de blé"], GLUTEN],
   [["céréales"], [...GLUTEN, "c9100", "c9340"]],
   [["avoine", "flocons d’avoine"], ["c32140", MUESLI]],
+  [["muesli"], [MUESLI]],
+  [["sauce tomate"], [SAUCE_TOMATE]],
   [["lactose", "lait", "laitier", "laitage", "produit laitier", "lait de vache", "lait de chèvre", "lait de brebis", "protéines de lait", "protéines de lait de vache", "caséine", "lactosérum", "PLV", "APLV",
-    "fromage", "beurre", "crème", "yaourt", "skyr", "emmental", "parmesan", "mozzarella", "feta", "fromage blanc", "petit suisse", "béchamel"], LAIT],
+    "fromage", "beurre", "crème", "yaourt", "skyr", "emmental", "parmesan", "mozzarella", "feta", "fromage blanc", "petit suisse", "béchamel", "sauce béchamel", "lait demi-écrémé", "beurre doux", "yaourt nature", "yaourt à la grecque", "petit suisse nature", "spécialité laitière", "spécialité laitière riche en protéines"], LAIT],
   [["œuf", "blanc d’œuf", "jaune d’œuf"], OEUF],
   [["arachide", "cacahuète", "beurre de cacahuète"], ARACHIDE],
   [["fruits à coque", "coque", "noix", "amande", "noisette", "cajou", "noix de cajou", "pistache", "noix de pécan", "pécan", "noix du Brésil", "noix de macadamia", "macadamia"], FRUITS_COQUE],
   // Selon les personnes : noix et amandes, ou raisins et abricots secs. On retire tout.
   [["fruits secs", "fruits oléagineux", "oléagineux"], [...FRUITS_COQUE, ...ARACHIDE]],
   [["sésame", "graines de sésame"], [MUESLI, PAIN]],
-  [["soja", "tofu", "sauce soja", "lait de soja"], SOJA],
-  [["poisson", "poisson blanc", "saumon", "thon", "cabillaud"], POISSON],
+  [["soja", "tofu", "tofu nature", "sauce soja", "lait de soja"], SOJA],
+  [["poisson", "poisson blanc", "saumon", "thon", "thon au naturel", "cabillaud"], POISSON],
   [["crustacé", "crevette", "crabe", "homard", "langoustine"], CRUSTACES],
   [["fruits de mer"], CRUSTACES],
   [["céleri"], [SAUCE_TOMATE]],
@@ -48,9 +46,9 @@ const VOCABULAIRE: [string[], string[]][] = [
   // Aucune recette n'en contient : reconnu, rien à retirer
   [["mollusque", "coquillage", "moule", "huître", "calamar", "poulpe", "moutarde", "lupin"], []],
   // Viandes et régimes
-  [["porc", "charcuterie", "jambon"], [JAMBON]],
-  [["bœuf"], ["c6250"]],
-  [["poulet"], ["c36017", "c28963"]],
+  [["porc", "charcuterie", "jambon", "jambon blanc"], [JAMBON]],
+  [["bœuf", "bœuf haché"], ["c6250"]],
+  [["poulet", "blanc de poulet", "blanc de poulet en tranches"], ["c36017", "c28963"]],
   [["volaille", "dinde"], VOLAILLE],
   [["viande"], VIANDE],
   [["végétarien", "végétarienne"], ANIMAL],
@@ -88,7 +86,7 @@ const VOCABULAIRE: [string[], string[]][] = [
   [["haricot"], ["c20061", "c20524"]],
   [["haricot vert"], ["c20061"]],
   [["haricot rouge"], ["c20524"]],
-  [["riz"], ["c9100"]],
+  [["riz", "riz blanc"], ["c9100"]],
   [["quinoa"], ["c9340"]],
   [["chia", "graines de chia"], ["c15047"]],
   [["miel"], ["c31008", MUESLI]],
@@ -96,48 +94,16 @@ const VOCABULAIRE: [string[], string[]][] = [
   [["colza", "huile de colza"], ["c17130"]],
 ];
 
-// Autour du nom de l'aliment, ces mots ne changent rien : « allergie sévère aux œufs crus »
-const SANS_EFFET = new Set(["severe", "grave", "forte", "legere", "alimentaire", "ne", "cru", "crue", "cuit", "cuite", "contenant", "base"]);
+const lire = creerLecteur(VOCABULAIRE_ALLERGIES);
 
-const PAR_MOTS = new Map<string, string[]>();
-const enCle = (mots: string[]) => mots.join(" ");
-// « fruit » et « produit » comptent dans « fruits rouges » et « produits laitiers »
-const COMPTENT = new Set(["fruit", "produit", "sauf"]); // « lait sauf fromage » : une exception ne se devine pas
-const motsAllergie = (texte: string) => motsDuNom(texte).filter((m) => (motUtile(m) || COMPTENT.has(m)) && !SANS_EFFET.has(m));
-VOCABULAIRE.forEach(([ecrits, ids]) => ecrits.forEach((e) => {
-  const cle = enCle(motsAllergie(e));
-  PAR_MOTS.set(cle, [...(PAR_MOTS.get(cle) ?? []), ...ids]);
-}));
-const PLUS_LONGUE = Math.max(...[...PAR_MOTS.keys()].map((c) => c.split(" ").length));
-
-export type Allergies = {
-  /** Les aliments à retirer des menus */
-  ids: Set<string>;
-  /** Ce qui n'a pas été reconnu avec certitude : l'alerte doit être montrée */
-  inconnues: string[];
-};
-
-export function lireAllergies(texte: string | undefined): Allergies {
-  const ids = new Set<string>();
-  const inconnues: string[] = [];
-  decouper(texte).forEach((morceau) => {
-    const mots = motsAllergie(morceau);
-    let tout = mots.length > 0;
-    for (let i = 0; i < mots.length;) {
-      // La plus longue expression connue d'abord : « lait de coco » avant « lait »
-      let n = Math.min(PLUS_LONGUE, mots.length - i);
-      while (n > 0 && !PAR_MOTS.has(enCle(mots.slice(i, i + n)))) n -= 1;
-      if (n) PAR_MOTS.get(enCle(mots.slice(i, i + n)))?.forEach((id) => ids.add(id));
-      else tout = false;
-      i += Math.max(1, n);
-    }
-    if (!tout) inconnues.push(morceau.trim());
-  });
-  return { ids, inconnues };
+/** ids : à retirer des menus ; inconnues : pas reconnues avec certitude, l'alerte doit être montrée */
+export function lireAllergies(texte: string | undefined): { ids: Set<string>; inconnues: string[] } {
+  const { ids, inconnus } = lire(texte);
+  return { ids, inconnues: inconnus };
 }
 
 /** À montrer partout où l'on choisit un plat */
-export function texteAlerteAllergies({ inconnues: a }: Pick<Allergies, "inconnues">): string | null {
+export function texteAlerteAllergies({ inconnues: a }: { inconnues: string[] }): string | null {
   if (!a.length) return null;
   const s = a.length > 1 ? "s" : "";
   return `Allergie${s} non reconnue${s} : ${a.join(", ")}. Les menus n’en tiennent pas compte : vérifie chaque ingrédient avant de manger.`;
@@ -145,7 +111,6 @@ export function texteAlerteAllergies({ inconnues: a }: Pick<Allergies, "inconnue
 
 /** Les ingrédients des recettes qu'aucun mot ne retire (pour les tests : doit rester vide) */
 export function ingredientsSansMot(): string[] {
-  const connus = new Set([...PAR_MOTS.values()].flat());
+  const connus = new Set(VOCABULAIRE_ALLERGIES.flatMap(([, ids]) => ids));
   return [...new Set(RECETTES.flatMap((r) => r.ingredients.map(([a]) => a)))].filter((id) => !connus.has(id));
 }
-export const EXPRESSIONS_ALLERGIES = VOCABULAIRE.map(([ecrits, ids]) => ({ ecrits, ids }));
