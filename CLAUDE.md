@@ -34,6 +34,7 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - Sans réseau (`src/lib/horsligne/`, IndexedDB) : le téléphone a une copie du compte et une file d'attente. Un écran affiche `useCompte(serveur)` et écrit avec `useEnregistrer()`, qui met dans la file avant d'envoyer. Nouvelle donnée modifiable hors ligne : l'ajouter à `appliquer.ts` et à `tests/hors-ligne.test.ts`. Forme de la copie changée : augmenter `VERSION_COPIE`. `envoyer()` : seulement ce qui demande Internet (installation, réglages). Jamais `profil` dans la file : une vieille copie effacerait un réglage plus récent.
 - Un panneau plein écran : `Panneau` + `useEtapes()`, pour que le geste retour du téléphone revienne en arrière puis ferme, sans changer d'écran.
 - La table des aliments (`lib/aliments/catalogue`) est lourde : seulement dans Repas et Menus, jamais dans la file, la copie ou les autres écrans.
+- Un aliment perso supprimé est caché (`supprime: true`), jamais effacé : d'anciens repas l'utilisent. `recents` part sans être compté ni signalé (`discrete()`).
 - `/offline` ne montre des données que servie par le service worker, avec sa CSP à empreintes (`sw.ts`). Voir `docs/hors-ligne.md`.
 - Un réglage du Profil : `useChangerProfil()`, qui relit le compte avant d'écrire, et ne change que le champ touché.
 - Chaque `src/app/api/**/route.ts` vérifie l'origine et le compte. Dans les journaux : des noms de champs, jamais une valeur.

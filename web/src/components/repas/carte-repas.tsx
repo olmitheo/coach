@@ -22,9 +22,10 @@ type Props = {
   /** Un jour ancien : rien ne se change */
   lecture?: boolean;
   ajouter: () => void;
+  garderPlat: () => void;
 };
 
-export function CarteRepas({ compte, jour, repas, lignes, perso, suivant, lecture, ajouter }: Props) {
+export function CarteRepas({ compte, jour, repas, lignes, perso, suivant, lecture, ajouter, garderPlat }: Props) {
   const { message, enregistrer } = useEnregistrer(compte);
   const [retiree, setRetiree] = useState<LigneJournal | null>(null);
   const nomDe = (l: LigneJournal) => trouverAliment(l.alimentId, perso)?.nom ?? "Aliment supprimé";
@@ -63,6 +64,9 @@ export function CarteRepas({ compte, jour, repas, lignes, perso, suivant, lectur
                 />
               ))}
             </ul>
+            {!lecture && lignes.some((l) => l.mange) && (
+              <Button variant="link" className="-ml-4 self-start" onClick={garderPlat}>Enregistrer comme plat</Button>
+            )}
           </Pli>
         </>
       )}

@@ -85,11 +85,19 @@ export type Aliment = {
   /** Pour une boisson : les grammes d'1 ml */
   boisson?: number;
   type?: string;
+  marque?: string;
+  /** Le code-barres */
+  code?: string;
+  /** off : Open Food Facts. etiquette : recopié à la main. */
+  origine?: string;
   /** Aliment créé puis supprimé, gardé pour les anciens repas */
   supprime?: boolean;
 };
 
 export type LigneRepas = { id?: string; alimentId: string; mange?: number | null; prevu?: number | null; portion?: unknown };
+/** Un aliment utilisé récemment, avec la dernière quantité. unite : « oeuf », « g »… (un numéro dans les très anciens). */
+export type Recent = { alimentId: string; unite?: string | number; nombre?: number | null };
+export type Plat = { id: string; nom: string; lignes: LigneRepas[] };
 /** Une ligne du journal telle qu'elle est dans le compte. ordre : sa place dans le repas. */
 export type LigneJournal = { id: string; ordre: number; alimentId: string; mange: number | null; prevu: number | null; portion?: string };
 export type JournalNote = Record<string, Partial<Record<RepasId, LigneJournal[]>>>;

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Aliment } from "@/lib/types";
+import type { Aliment, Recent } from "@/lib/types";
 import { grammes, id, liste, texte } from "./commun";
 
 const pour100 = z.number().min(0).max(1000);
@@ -17,8 +17,18 @@ export const formeAlimentPerso = z.looseObject({
   }), 30).optional(),
   boisson: z.number().positive().max(5).optional(),
   type: texte(40).optional(),
+  marque: texte(200).optional(),
+  code: texte(40).optional(),
+  origine: texte(40).optional(),
   supprime: z.boolean().optional(),
 }) satisfies z.ZodType<Aliment>;
+
+/** profils.donnees.recents */
+export const formeRecents = liste(z.looseObject({
+  alimentId: id,
+  unite: z.union([texte(40), z.number()]).optional(),
+  nombre: z.number().nullish(),
+}), 100) satisfies z.ZodType<Recent[]>;
 
 /** plats.lignes : les aliments d'un plat enregistré */
 export const formeLignesPlat = liste(z.looseObject({

@@ -1,67 +1,71 @@
 import { useDeferredValue } from "react";
+import { MessageFormulaire } from "@/components/message-formulaire";
 import { Panneau } from "@/components/panneau";
-import { ALIMENTS_LISTE } from "@/lib/aliments/catalogue";
+import { ChampRecherche } from "@/components/repas/champ-recherche";
+import { ListeAliments, type ActionsListe } from "@/components/repas/liste-aliments";
+import { MesPlats } from "@/components/repas/mes-plats";
+import { Button } from "@/components/ui/button";
+import { ALIMENTS_LISTE, trouverAliment } from "@/lib/aliments/catalogue";
 import { chercherAliments, sansAccents } from "@/lib/aliments/recherche";
-import { texteValeurs } from "@/lib/calculs/textes-repas";
-import type { Aliment } from "@/lib/types";
+import type { Aliment, Plat } from "@/lib/types";
 
-type Props = {
+type Props = ActionsListe & {
   titre: string;
   perso: Aliment[];
-  poidsUnites: Record<string, number>;
+  plats: Plat[];
+  favoris: string[];
+  erreur?: string;
   texte: string;
   chercher: (texte: string) => void;
-  choisir: (a: Aliment) => void;
+  ajouterPlat: (p: Plat) => void;
+  supprimerPlat: (p: Plat) => void;
+  ouvrir: (vue: "boissons" | "complements" | "produit") => void;
   fermer: () => void;
 };
 
-/** Première étape : trouver l'aliment */
-export function RechercheAliment({ titre, perso, poidsUnites, texte, chercher, choisir, fermer }: Props) {
+/** Première étape : trouver l'aliment. Avant de taper : les plats, les favoris et les récents. */
+export function RechercheAliment({ titre, perso, plats, favoris, erreur, texte, chercher, ajouterPlat, supprimerPlat, ouvrir, fermer, ...actions }: Props) {
   const cherche = useDeferredValue(texte);
   const assez = sansAccents(cherche).trim().length >= 2;
   const trouves = assez ? chercherAliments(cherche, perso) : [];
+  // Seulement ce qui est encore proposé : ni les anciens plats de restaurant, ni les aliments supprimés
+  const proposes = (ids: string[]) =>
+    ids.map((id) => trouverAliment(id, perso)).filter((a): a is Aliment => !!a && a.source !== "restaurant" && !a.supprime);
+  const mesFavoris = proposes(favoris);
+  const recents = proposes(actions.recents.map((r) => r.alimentId).filter((id) => !favoris.includes(id)));
 
   return (
     <Panneau
       titre={titre}
       fermer={fermer}
-      haut={
-        <input
-          type="search"
-          autoComplete="off"
-          enterKeyHint="search"
-          aria-label="Rechercher un aliment"
-          placeholder="Riz, poulet, œuf…"
-          value={texte}
-          onChange={(e) => chercher(e.target.value)}
-          onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}
-          className="h-12 w-full rounded-lg border border-input bg-background px-3.5 outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-        />
-      }
+      haut={<ChampRecherche libelle="Rechercher un aliment" exemple="Riz, poulet, œuf…" texte={texte} chercher={chercher} />}
     >
-      <p role="status" className={trouves.length ? "sr-only" : "text-base text-muted-foreground"}>
-        {trouves.length
-          ? `${trouves.length} aliments trouvés`
-          : assez
-            ? "Aucun aliment trouvé. Essaie un mot plus simple."
-            : `Tape au moins deux lettres pour chercher parmi ${ALIMENTS_LISTE.length} aliments courants (valeurs de la table Ciqual).`}
-      </p>
-      {trouves.length > 0 && (
-        <ul className="-mt-ecran flex flex-col">
-          {trouves.map((a) => (
-            <li key={a.id} className="border-b last:border-b-0">
-              <button
-                type="button"
-                onClick={() => choisir(a)}
-                className="flex min-h-14 w-full flex-col justify-center rounded-md py-2.5 text-left text-base outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
-              >
-                <span className="font-medium">{a.nom}</span>
-                <span className="text-muted-foreground">{texteValeurs(a, poidsUnites)}</span>
-              </button>
-            </li>
-          ))}
-        </ul>
+      <MessageFormulaire erreur={erreur} />
+      {assez ? (
+        <>
+          <p role="status" className={trouves.length ? "sr-only" : "text-base text-muted-foreground"}>
+            {trouves.length ? `${trouves.length} aliments trouvés` : "Aucun aliment trouvé. Tu peux le créer."}
+          </p>
+          <ListeAliments aliments={trouves} {...actions} />
+        </>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="outline" onClick={() => ouvrir("boissons")}>Boissons</Button>
+            <Button variant="outline" onClick={() => ouvrir("complements")}>Compléments</Button>
+          </div>
+          <MesPlats plats={plats} perso={perso} ajouter={ajouterPlat} supprimer={supprimerPlat} />
+          <ListeAliments titre="Favoris" aliments={mesFavoris} {...actions} />
+          <ListeAliments titre="Récents" aliments={recents} {...actions} />
+          {!plats.length && !mesFavoris.length && !recents.length && (
+            <p className="text-base text-muted-foreground">
+              Tape au moins deux lettres pour chercher parmi {ALIMENTS_LISTE.length} aliments courants (valeurs de la table Ciqual). Tes aliments
+              récents et favoris apparaîtront ici.
+            </p>
+          )}
+        </>
       )}
+      <Button variant="outline" onClick={() => ouvrir("produit")}>Créer un aliment</Button>
     </Panneau>
   );
 }
