@@ -58,5 +58,6 @@ export const formeProfil = z.looseObject({
   sportReglages: formeReglagesSport.optional(),
   preferencesSport: formePreferencesSport.optional(),
   modifsSport: z.record(jour, formeSeancePrevue).optional(),
+  coachNotes: z.looseObject({ refus: texte(300).optional(), allergies: texte(300).optional() }).optional(),
   whoopIgnorees: liste(texte(80), 2000).optional(),
 }) satisfies z.ZodType<Profil>;
