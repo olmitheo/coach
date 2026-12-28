@@ -2,7 +2,8 @@ import { ALIMENTS_LISTE } from "@/lib/aliments/catalogue";
 import { ajouterJours } from "@/lib/calculs/dates";
 import { LISTE_SPORTS, OBJECTIFS } from "@/lib/calculs/reglages";
 import { REPAS } from "@/lib/calculs/repas";
-import type { Aliment, Donnees, Journal, ObjectifId, Parcours, Profil } from "@/lib/types";
+import { totalJour } from "@/lib/calculs/repas";
+import type { Aliment, Donnees, Flamme, Journal, LigneWhoop, ObjectifId, Parcours, Profil, Seance } from "@/lib/types";
 import type { Moment } from "./ancien-moteur";
 
 // Des personnes entièrement inventées, toujours les mêmes pour une même graine.
@@ -71,7 +72,7 @@ function inventerParcours(de: De, p: Profil, aujourdhui: string): Parcours {
     palierAtteint: de.entier(0, nb),
     maintien: de.chance(0.25) ? { debut: debutMaintien, fin: ajouterJours(debutMaintien, de.parmi([6, 13])) } : null,
     proposition: de.chance(0.2) ? { date: aujourdhui } : null,
-    felicitation: null,
+    felicitation: de.chance(0.2) ? { palier: 1, date: debut, poids: p.poids } : null,
     atteint: de.chance(0.1) ? { date: aujourdhui, poids: vise } : null,
   };
 }
@@ -107,6 +108,7 @@ export function inventerProfil(de: De, aujourdhui: string): Profil {
     const debut = ajouterJours(aujourdhui, de.entier(-20, 3));
     p.pause = { debut, fin: de.chance(0.4) ? null : ajouterJours(debut, de.entier(0, 15)), motif: "vacances" };
   }
+  if (de.chance(0.2)) p.pausesPassees = Array.from({ length: de.entier(1, 10) }, (_, i) => ({ debut: ajouterJours("2025-01-01", i * 20), fin: ajouterJours("2025-01-05", i * 20), motif: "autre" }));
   if (de.chance(0.15)) {
     const debut = ajouterJours(aujourdhui, -de.entier(-3, 9));
     p.reprise = { debut, fin: ajouterJours(debut, 6) };
@@ -137,4 +139,53 @@ export function inventerPersonne(graine: number): Personne {
       derniereProposition: de.chance(0.3) ? ajouterJours(moment.jour, -de.entier(0, 14)) : null,
     },
   };
+}
+
+export function inventerFlamme(de: De, aujourdhui: string): Flamme | null {
+  if (de.chance(0.1)) return null;
+  const serie = de.entier(0, 30);
+  return { serie, record: serie + de.entier(0, 10), jokers: de.entier(0, 2), dernier: de.chance(0.1) ? null : ajouterJours(aujourdhui, -de.entier(-1, 5)), message: null };
+}
+
+const SPORTS_WHOOP = ["padel", "running", "walking", "weightlifting_msk", "activity", "cycling", "Tennis", "yoga", "swimming"];
+
+/** Quelques mois de nuits et de séances Whoop, avec de vrais écarts entre les groupes une fois sur deux */
+export function inventerMoisWhoop(graine: number): { moment: Moment; donnees: Donnees & { seances: Seance[] }; whoop: LigneWhoop[] } {
+  const de = new De(graine);
+  const moment = inventerMoment(de);
+  const profil = inventerProfil(de, moment.jour);
+  const effet = de.chance(0.5) ? de.entier(5, 70) : 0;
+  const whoop: LigneWhoop[] = [];
+  const seances: Seance[] = [];
+  const nb = effet ? de.parmi([60, 200, 300]) : de.parmi([10, 60, 120]);
+  let dur = false;
+  for (let i = nb; i >= 0; i -= 1) {
+    const jour = ajouterJours(moment.jour, -i);
+    const tard = de.chance(0.4);
+    const minutes = de.entier(300, 540) - (dur ? effet : 0);
+    const etat = de.chance(0.95) ? "SCORED" : "PENDING_SCORE";
+    const [heureDebut, decalage] = de.parmi([["T22:30:00.000Z", "Z"], ["T21:15:00.000Z", "+01:00"], ["T02:15:00.000Z", "-05:00"], ["T20:00:00.000Z", "+05:30"], ["T23:10:00.000Z", undefined]] as const);
+    const debut = `${ajouterJours(jour, -1)}${tard ? "T23:50:00.000Z" : heureDebut}`;
+    whoop.push({ type: "sommeil", jour, donnees: { etat, minutes, debut, ...(decalage ? { decalage } : {}), sieste: de.chance(0.05) } });
+    const score = Math.max(1, Math.min(99, de.entier(60, 99) - Math.round(((dur ? effet : 0) + (tard ? effet : 0) + (minutes < 420 ? effet : 0)) / 2)));
+    if (de.chance(0.95)) whoop.push({ type: "recuperation", jour, donnees: { etat, score, calibrage: i === nb } });
+    dur = de.chance(0.35);
+    if (dur) whoop.push({ type: "seance", jour, donnees: { sport: de.parmi(SPORTS_WHOOP), minutes: de.entier(5, 120), effort: de.decimal(4, 20) } });
+    if (de.chance(0.5)) {
+      seances.push({
+        id: `s${i}`, date: jour, statut: de.parmi(["fait", "autre", "ajoutee", "pas-faite"] as const),
+        type: de.parmi(["padel", "muscu", "footing", "fractionne"]), ressenti: effet && score < 67 ? "difficile" : de.parmi(["facile", "correct", "difficile", null] as const),
+      });
+    }
+  }
+  const journal = inventerJournal(de, moment.jour, nb);
+  const donnees = { profil, pesees: [] as Donnees["pesees"], journal, aliments: [], seances };
+  // Le poids suit les calories de la veille quand il y a un effet
+  let kg = profil.poids;
+  for (let i = nb; i >= 0; i -= 1) {
+    const jour = ajouterJours(moment.jour, -i);
+    donnees.pesees.push({ date: jour, kg: Math.round((kg + de.tirer() / 2) * 10) / 10 });
+    if (effet) kg += (totalJour(donnees, jour, "mange").kcal - 1500) / 3000;
+  }
+  return { moment, whoop, donnees };
 }
