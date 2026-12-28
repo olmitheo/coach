@@ -64,6 +64,8 @@ export type Profil = {
   preferencesSport?: Partial<Record<TypePref, GoutSport>>;
   /** Les séances posées avec le coach, par jour */
   modifsSport?: Record<string, SeancePrevue>;
+  /** Ce que l'utilisateur a écrit : aliments refusés, allergies */
+  coachNotes?: { refus?: string; allergies?: string };
   /** Les séances Whoop annulées */
   whoopIgnorees?: string[];
 };
@@ -217,6 +219,31 @@ export type DonneesSport = {
   /** Le nouveau départ (« Recommencer l'installation ») */
   depart?: { date: string } | null;
 };
+
+// ----- Les menus -----
+
+export type ModeMenus = "routine" | "mixte" | "variete" | "sans";
+/** Un ingrédient : a = aliment, g = grammes */
+export type LigneMenu = { a: string; g: number };
+/** Un repas prévu : r = recette, k = kcal visées ; fixe : choisi à la main, ses quantités ne bougent plus */
+export type RepasPrevu = { r: string; k?: number; lignes?: LigneMenu[]; sans?: string[]; fixe?: boolean };
+export type JourMenu = { cible: number; repas: Partial<Record<RepasId, RepasPrevu>> };
+export type Menus = {
+  mode: ModeMenus;
+  /** Par lundi, puis par jour */
+  semaines: Record<string, Record<string, JourMenu>>;
+  /** Par recette : 1 (aimé) ou -1 */
+  avis: Record<string, number>;
+  /** Par recette : la dernière fois qu'elle a été mangée */
+  mange: Record<string, string>;
+  /** Par aliment : les quantités corrigées au bilan */
+  ajust: Record<string, { f: number; date: string }>;
+  placard: string[];
+  /** Par lundi, puis par aliment : les grammes cochés */
+  courses: Record<string, Record<string, number>>;
+  coursesVues?: string;
+};
+export type DonneesMenus = Donnees & { menus: Menus; poidsUnites?: Record<string, number> };
 
 /** Une ligne de whoop_donnees */
 export type LigneWhoop = { type: "cycle" | "recuperation" | "sommeil" | "seance"; whoop_id?: string; jour: string; donnees: DonneesWhoop };
