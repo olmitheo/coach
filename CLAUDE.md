@@ -19,6 +19,7 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 
 - dev : `npm run dev` · build : `npm run build` · lint : `npm run lint`
 - types : `npm run typecheck` · cache du service worker, après un build : `npm run verifier-sw` · pages privées et nonces, après un build : `npm run verifier-pages`
+- calculs : `npm test` (nouveau code comparé à l'ancien `js/`, dans trois fuseaux, sans Docker)
 - base locale (Docker requis) : `npm run db:start`, `db:test` (RLS à deux comptes), `db:types` après chaque migration, `test:copie` (copie des données entre deux bases d'essai), `db:stop`
 - sauvegarde : `npm run sauvegarder`, `tester-sauvegarde`, `copier-donnees`, voir `docs/sauvegarde.md`. Jamais vers l'ancien projet sans le mot de passe tapé par l'utilisateur
 
@@ -31,6 +32,7 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - Toute page privée va dans `src/app/(prive)/` et commence par `await exigerUtilisateur()`. Même règle pour chaque action serveur privée. Une page publique s’ajoute aussi dans `src/lib/routes.ts`.
 - CSP à nonces : page calculée à chaque visite, pas d’attribut `style` dans le HTML.
 - Aucune page privée ni réponse de serveur dans le cache du service worker. Ne pas utiliser `defaultCache` de Serwist.
+- Calculs dans `web/src/lib/` (`calculs`, `aliments`, `sport`, `menus`) : des fonctions qui reçoivent tout (données, date, hasard) et ne modifient rien. Même résultat que `js/`, défauts compris ; un défaut trouvé se note, il ne se corrige pas sans accord.
 - Composants dans `web/src/components`, un composant par fichier.
 - Textes de l'interface en français, avec « tu ».
 - Mobile d'abord : marges iPhone (safe-area), champs à 16 px, boutons d'au moins 44 px.

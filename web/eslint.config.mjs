@@ -5,6 +5,20 @@ import nextTs from "eslint-config-next/typescript";
 const eslintConfig = defineConfig([
   ...nextVitals,
   ...nextTs,
+  // Les calculs reçoivent tout ce dont ils ont besoin : ni horloge, ni hasard, ni écran, ni réseau, ni base.
+  {
+    files: ["src/lib/{calculs,aliments,sport,menus,formes}/**/*.ts"],
+    rules: {
+      "no-restricted-globals": ["error", "window", "document", "localStorage", "sessionStorage", "navigator", "location", "fetch", "process"],
+      "no-restricted-imports": ["error", { patterns: ["react", "react-dom", "next", "next/*", "server-only", "@supabase/*", "@/lib/supabase/*", "@/components/*", "@/app/*"] }],
+      "no-restricted-syntax": ["error",
+        { selector: "NewExpression[callee.name='Date'][arguments.length=0]", message: "Donne la date du jour en paramètre." },
+        { selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: "Donne la date du jour en paramètre." },
+        { selector: "CallExpression[callee.object.name='Math'][callee.property.name='random']", message: "Donne le hasard en paramètre." },
+        { selector: "JSXElement", message: "Pas d'écran dans les calculs." },
+      ],
+    },
+  },
   // Override default ignores of eslint-config-next.
   globalIgnores([
     // Default ignores of eslint-config-next:
