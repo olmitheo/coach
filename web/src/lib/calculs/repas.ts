@@ -1,12 +1,8 @@
 import { trouverAliment } from "@/lib/aliments/catalogue";
-import type { Aliment, Journal, LigneRepas, RepasId } from "@/lib/types";
+import type { Aliment, Journal, LigneRepas } from "@/lib/types";
+import { REPAS } from "./noms-repas";
 
-export const REPAS: { id: RepasId; nom: string }[] = [
-  { id: "petitdej", nom: "Petit-déjeuner" },
-  { id: "dejeuner", nom: "Déjeuner" },
-  { id: "collation", nom: "Collation" },
-  { id: "diner", nom: "Dîner" },
-];
+export { REPAS };
 
 export type Nutriments = { kcal: number; p: number; g: number; l: number };
 export type Champ = "mange" | "prevu";

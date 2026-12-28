@@ -1,4 +1,4 @@
-import { sansAccents } from "@/lib/aliments/recherche";
+import { sansAccents } from "@/lib/aliments/accents";
 
 /** Les mots d'un texte, sans accents ni pluriel : « Œufs crus » donne ['oeuf', 'cru'] */
 export function motsDuNom(texte: string): string[] {
