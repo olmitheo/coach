@@ -62,7 +62,7 @@ function duree(minutes: number): string {
 // Les données, jour par jour
 // ============================================================
 // L'heure locale du coucher (avec le décalage horaire enregistré par Whoop)
-function heureDuCoucher(iso: string, decalage: string | undefined, fuseau: string): number {
+function heureDuCoucher(iso: string, decalage: string | null | undefined, fuseau: string): number {
   if (decalage === 'Z') return new Date(iso).getUTCHours(); // « Z » = heure universelle
   const m = /^([+-])(\d{2}):?(\d{2})$/.exec(decalage || '');
   if (!m) return momentLocal(new Date(iso), fuseau).heure;

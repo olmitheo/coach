@@ -60,6 +60,12 @@ export type Profil = {
   pausesPassees?: Pause[];
   /** Le dernier poids visé atteint, quand on a choisi de rester à ce poids */
   objectifAtteint?: { date: string; poids: number; ancien?: number | null };
+  sportReglages?: ReglagesSport;
+  preferencesSport?: Partial<Record<TypePref, GoutSport>>;
+  /** Les séances posées avec le coach, par jour */
+  modifsSport?: Record<string, SeancePrevue>;
+  /** Les séances Whoop annulées */
+  whoopIgnorees?: string[];
 };
 
 export type Unite = { cle: string; un: string; plusieurs: string; g: number; affichage?: string };
@@ -102,7 +108,37 @@ export type MessageFlamme =
 /** Les jours d'affilée où l'appli a été ouverte */
 export type Flamme = { serie: number; record: number; jokers: number; dernier: string | null; message: MessageFlamme | null };
 
+// ----- Le sport -----
+
 export type Ressenti = "facile" | "correct" | "difficile";
+export type LieuId = "salle" | "maison" | "dehors";
+export type NiveauSport = "debutant" | "pratique" | "habitue";
+export type GoutSport = "aime" | "ok" | "pasTrop";
+export type TypePref = "course" | "fractionne" | "velo" | "rameur" | "salle" | "poids" | "mobilite";
+export type ZoneMuscu = "haut" | "bas" | "complet";
+
+export type ReferenceMuscu = { kg?: number; reps?: number; rir?: number; rm?: number; date?: string; source?: string };
+export type ReferencesSport = {
+  /** Allures en secondes par km, temps en secondes */
+  course?: { facile?: number; temps5?: number; date5?: string; temps10?: number; date10?: string };
+  muscu?: Record<string, ReferenceMuscu>;
+};
+export type ReglagesSport = {
+  seances: number;
+  lieux?: LieuId[];
+  niveauMuscu: NiveauSport;
+  niveauCourse: NiveauSport;
+  /** Les exercices bloqués */
+  exclus?: string[];
+  debut?: string;
+  connait?: boolean;
+  references?: ReferencesSport;
+  referencesDate?: string;
+  propositionVue?: { muscu?: string; course?: string };
+};
+
+export type SerieFaite = { kg?: number | null; reps?: number | string | null; fait?: boolean };
+export type SeanceWhoop = { id?: string; sport?: string | null; kcal?: number | null; fcMoy?: number | null; fcMax?: number | null; effort?: number | null };
 /** Ce qui a vraiment été fait */
 export type Seance = {
   id: string;
@@ -110,6 +146,76 @@ export type Seance = {
   statut: "fait" | "autre" | "ajoutee" | "pas-faite";
   type: string;
   ressenti?: Ressenti | null;
+  planId?: string;
+  source?: string;
+  variante?: string;
+  zone?: ZoneMuscu;
+  focus?: ZoneMuscu;
+  sorte?: string;
+  duree?: number | null;
+  distance?: number | null;
+  allure?: number | null;
+  douleur?: { zone: string; levee?: string };
+  repsTenues?: boolean | null;
+  series?: Record<string, SerieFaite[]>;
+  charges?: Record<string, { kg: number; reps: number }>;
+  records?: string[];
+  resultats?: { distance?: number; charges?: Record<string, number>; chargesApprentissage?: Record<string, number>; reps?: Record<string, number> };
+  whoop?: SeanceWhoop;
+  /** Séance Whoop gardée en plus de la séance prévue */
+  enPlus?: boolean;
+};
+
+export type LigneExercice = { id: string; series?: number; reps?: string; repos?: number; duree?: number };
+/** Une séance prévue par l'appli */
+export type SeancePrevue = {
+  id?: string;
+  type: "muscu" | "cardio" | "leger" | "recup" | "test" | "padel" | "repos";
+  intensite: "intense" | "modere" | "leger" | "repos" | "test";
+  titre: string;
+  description?: string;
+  duree?: number;
+  exercices?: LigneExercice[];
+  focus?: ZoneMuscu;
+  zone?: ZoneMuscu;
+  variante?: string;
+  mode?: "salle" | "poids";
+  court?: boolean;
+  sorte?: string;
+  allureType?: string;
+  allureTexte?: string;
+  footing?: boolean;
+  pourquoi?: string;
+  styleTexte?: string;
+  progres?: string;
+  nouveaute?: string;
+  /** Nouvel exercice -> celui qu'il remplace */
+  remplacements?: Record<string, string>;
+  pause?: boolean;
+  lendemainTournoi?: boolean;
+  veilleTournoi?: boolean;
+  legere?: boolean;
+  /** La séance d'origine, quand celle-ci est une version légère */
+  normale?: SeancePrevue;
+};
+export type PlanSemaine = {
+  jours: Record<string, SeancePrevue>;
+  allegee?: "reprise" | "maintien" | "dur" | null;
+  genere?: string;
+  version?: number;
+  choixRecup?: Record<string, "legere" | "normale">;
+};
+/** Les semaines prévues, par lundi */
+export type PlansSport = Record<string, PlanSemaine>;
+
+/** Ce dont les calculs du sport ont besoin */
+export type DonneesSport = {
+  profil: Profil;
+  seances: Seance[];
+  tournois: string[];
+  plansSport: PlansSport;
+  /** Le nouveau départ (« Recommencer l'installation ») */
+  depart?: { date: string } | null;
 };
 
 /** Une ligne de whoop_donnees */
@@ -117,13 +223,14 @@ export type LigneWhoop = { type: "cycle" | "recuperation" | "sommeil" | "seance"
 export type DonneesWhoop = {
   etat?: string;
   score?: number | null;
+  performance?: number | null;
   calibrage?: boolean;
   sieste?: boolean;
   minutes?: number | null;
   debut?: string;
   fin?: string | null;
-  decalage?: string;
-  sport?: string;
+  decalage?: string | null;
+  sport?: string | null;
   effort?: number | null;
   kcal?: number | null;
   distance?: number | null;
