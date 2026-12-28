@@ -1,68 +1,71 @@
 # Sauvegarder la base de Coach
 
-> **État au 26 décembre 2026 : procédure écrite, pas encore essayée.**
-> La vraie sauvegarde et le test de restauration se feront en **phase 3**, sur le nouveau projet Supabase.
-> Tant que la restauration n'a pas été testée, il ne faut pas compter sur cette procédure.
+> **État au 28 décembre 2026 : la vraie sauvegarde de l'ancien projet a été faite, restaurée et copiée avec succès sur une base locale jetable.**
+> Refais une sauvegarde avant chaque étape importante, et toujours juste avant la bascule (phase 8).
 
 ## Pourquoi
 
-L'offre gratuite de Supabase ne fait **aucune sauvegarde automatique**. Supabase conseille d'exporter la base soi-même avec `supabase db dump` et de garder le fichier ailleurs. Un projet gratuit est aussi mis en pause après une semaine sans activité.
+L'offre gratuite de Supabase ne fait **aucune sauvegarde automatique**. Supabase conseille d'exporter la base soi-même avec `supabase db dump` et de garder le fichier ailleurs. Un projet gratuit peu utilisé peut aussi être mis en pause.
 
 ## Les règles
 
-- Le dépôt est public et le fichier contient des données de santé, le mot de passe chiffré du compte et les jetons Whoop. Il se range **hors du projet**, dans `~/Sauvegardes-Coach`.
+- Le dépôt est public et les fichiers contiennent des données de santé, le mot de passe chiffré du compte et les jetons Whoop. Ils se rangent **hors du projet**, dans `~/Sauvegardes-Coach`, lisibles par toi seul.
 - Ni iCloud, ni e-mail, ni GitHub. Le `.gitignore` bloque les fichiers `.sql`, `.dump` et `.backup`, mais c'est un filet, pas une autorisation.
-- Le mot de passe de la base, s'il est demandé, se tape dans le Terminal. Il ne s'écrit jamais dans un fichier ni dans une commande.
+- **Le mot de passe de la base est toujours nécessaire.** Sans lui, le CLI crée un accès temporaire dans le projet : ce n'est plus de la lecture seule. Le script refuse donc un mot de passe vide et donne au CLI une adresse complète, jamais l'identifiant du projet seul.
+- Il se tape dans le Terminal, sans s'afficher. Il ne s'écrit ni dans un fichier, ni dans une commande, ni dans le chat.
 
-## 1. Préparer (une seule fois, en phase 3)
+## 1. Préparer
 
-La commande `db dump` a besoin de Docker Desktop, qui doit être ouvert :
-
-```bash
-brew install --cask docker-desktop
-```
+- [OrbStack](https://orbstack.dev) doit être ouvert : le CLI lance l'export dans un conteneur.
+- Mot de passe perdu : tableau de bord Supabase › **Database › Settings › Reset database password**. Cela ne coupe pas l'appli. Les Edge Functions de Coach ne se servent pas de ce mot de passe.
 
 ## 2. Sauvegarder
 
-Remplacer `AAAA-MM-JJ` par la date du jour. Les options ont été vérifiées avec le CLI 3.7.0 (`~/Downloads/supabase db dump --help`).
+Dans `web/`, avec l'identifiant du projet :
 
 ```bash
-mkdir -p ~/Sauvegardes-Coach/AAAA-MM-JJ && chmod -R 700 ~/Sauvegardes-Coach
+npm run sauvegarder -- IDENTIFIANT_DU_PROJET
 ```
+
+Le script crée `~/Sauvegardes-Coach/AAAA-MM-JJ/` avec trois fichiers : `roles.sql`, `schema.sql` et `data.sql`. Il n'écrase rien et ne laisse jamais de sauvegarde à moitié faite.
+
+- **La tâche Cron est exclue.** Restaurée ailleurs, elle appellerait encore l'ancien projet.
+- Si la connexion directe échoue (réseau sans IPv6), ajoute l'hôte du « Session pooler », affiché par le bouton **Connect** du tableau de bord : `npm run sauvegarder -- IDENTIFIANT_DU_PROJET HOTE.pooler.supabase.com`
+
+## 3. Tester la sauvegarde
+
+Une sauvegarde jamais restaurée ne vaut rien. Dans `web/` :
 
 ```bash
-~/Downloads/supabase db dump --remote=kxfzyexpoqpabbbsuilk --role-only -f ~/Sauvegardes-Coach/AAAA-MM-JJ/roles.sql
+npm run tester-sauvegarde -- ~/Sauvegardes-Coach/AAAA-MM-JJ
 ```
 
-```bash
-~/Downloads/supabase db dump --remote=kxfzyexpoqpabbbsuilk -f ~/Sauvegardes-Coach/AAAA-MM-JJ/schema.sql
-```
+Tout se passe sur ton Mac, dans une base jetable, effacée à la fin même en cas d'erreur. Seuls des noms de tables et des nombres de lignes s'affichent. Le script :
 
-```bash
-~/Downloads/supabase db dump --remote=kxfzyexpoqpabbbsuilk --data-only --use-copy -x storage.buckets_vectors -x storage.vector_indexes -f ~/Sauvegardes-Coach/AAAA-MM-JJ/data.sql
-```
+1. refuse un fichier qui contient la tâche Cron ;
+2. restaure les trois fichiers, tout ou rien ;
+3. compare le nombre de lignes de chaque table avec le fichier, et vérifie que la RLS est active partout ;
+4. essaie la copie vers une deuxième base vide, celle de la nouvelle appli.
 
-## 3. Contrôler, sans afficher les données
+## 4. Copier vers la nouvelle base
 
-Le premier résultat doit être 17 (le nombre de tables), le second `RESET ALL;` (le fichier est complet).
+`npm run copier-donnees` copie les comptes (même identifiant, même mot de passe), les données personnelles et l'historique Whoop. Il ne copie pas les abonnements aux notifications, les rappels, les jetons Whoop, les compteurs ni la clé du Cron : la nouvelle appli les recrée.
 
-```bash
-grep -c '^COPY "public"' ~/Sauvegardes-Coach/AAAA-MM-JJ/data.sql; tail -n 1 ~/Sauvegardes-Coach/AAAA-MM-JJ/data.sql
-```
+Il lit la source en lecture seule, refuse une cible non vide, compare une empreinte de chaque table et annule tout à la moindre différence. **Il refuse toute base hors de ton Mac** : ce verrou ne sera levé qu'en phase 8.
 
-## 4. Tester la restauration (phase 3)
+## Ce que la sauvegarde ne contient pas
 
-À faire sur le **nouveau** projet Supabase, jamais sur celui qui sert tous les jours, en suivant la page officielle ci-dessous (elle demande `psql`). À vérifier ce jour-là :
+Les secrets, le code des Edge Functions, la tâche Cron et les réglages de connexion : ils sont à refaire à la main.
 
-- le même nombre de lignes dans chaque table avant et après ;
-- la connexion au compte fonctionne et chacun ne voit que ses données ;
-- la tâche Cron copiée **n'appelle pas l'ancien projet** (son adresse est écrite dedans) ;
-- les secrets, les Edge Functions et les réglages de connexion ne sont pas dans la sauvegarde : ils sont à refaire.
+## Résultats des tests
 
-Noter ensuite ici la date du test et son résultat.
+| Date | Base | Résultat |
+|---|---|---|
+| 27 décembre 2026 | Fausse base, données inventées | Restauration et copie réussies |
+| 28 décembre 2026 | Ancien projet, vraie sauvegarde | Restauration réussie : les 17 tables de Coach et les tables de comptes ont le même nombre de lignes que le fichier, RLS active partout, aucune tâche Cron. Copie identique. Base d'essai effacée |
 
 ## Sources
 
 - [Sauvegardes Supabase](https://supabase.com/docs/guides/platform/backups)
 - [Sauvegarder et restaurer avec le CLI](https://supabase.com/docs/guides/platform/migrating-within-supabase/backup-restore)
-- [Offres et limites](https://supabase.com/pricing)
+- [Mot de passe de la base](https://supabase.com/docs/guides/database/managing-passwords)
