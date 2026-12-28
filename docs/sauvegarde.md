@@ -1,7 +1,7 @@
 # Sauvegarder la base de Coach
 
-> **État au 27 décembre 2026 : procédure répétée en entier sur une fausse base, avec des données inventées.**
-> La vraie sauvegarde et son test restent à faire. Le résultat sera noté en bas de cette page.
+> **État au 28 décembre 2026 : la vraie sauvegarde de l'ancien projet a été faite, restaurée et copiée avec succès sur une base locale jetable.**
+> Refais une sauvegarde avant chaque étape importante, et toujours juste avant la bascule (phase 8).
 
 ## Pourquoi
 
@@ -62,6 +62,7 @@ Les secrets, le code des Edge Functions, la tâche Cron et les réglages de conn
 | Date | Base | Résultat |
 |---|---|---|
 | 27 décembre 2026 | Fausse base, données inventées | Restauration et copie réussies |
+| 28 décembre 2026 | Ancien projet, vraie sauvegarde | Restauration réussie : les 17 tables de Coach et les tables de comptes ont le même nombre de lignes que le fichier, RLS active partout, aucune tâche Cron. Copie identique. Base d'essai effacée |
 
 ## Sources
 
