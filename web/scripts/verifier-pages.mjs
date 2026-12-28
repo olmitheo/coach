@@ -29,8 +29,16 @@ for (const page of privees) {
 if (privees.length === 0)
   erreurs.push("Aucune page privée trouvée : le contrôle ne lit plus rien.");
 
+// Une adresse de données vérifie elle-même le compte et l'origine de la demande
+const adresses = globSync("src/app/api/**/route.ts", { cwd: racine });
+for (const adresse of adresses) {
+  const code = lire(adresse);
+  if (!/await lireUtilisateur\(\)/.test(code) || !/vientDeChezNous\(demande\)/.test(code))
+    erreurs.push(`Compte ou origine non vérifiés dans ${adresse}`);
+}
+
 if (erreurs.length > 0) {
   console.error(erreurs.join("\n"));
   process.exit(1);
 }
-console.log(`Pages correctes : ${privees.length} pages privées protégées.`);
+console.log(`Pages correctes : ${privees.length} pages privées et ${adresses.length} adresse(s) de données protégées.`);

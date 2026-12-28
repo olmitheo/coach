@@ -15,7 +15,8 @@ insert into auth.identities (provider_id, user_id, identity_data, provider, crea
 select id::text, id, jsonb_build_object('sub', id, 'email', email), 'email', created_at, now() from auth.users;
 
 insert into public.profils (user_id, donnees)
-select id, jsonb_build_object('prenom', E'TEMOIN-SECRET « été » \\ "x" ''y''\nligne 2', 'vide', null, 'n', 1.10) from auth.users;
+select id, jsonb_build_object('prenom', E'TEMOIN-SECRET « été » \\ "x" ''y''\nligne 2', 'vide', null, 'n', 1.10,
+  'creatine', jsonb_build_object('suivie', true, 'jours', jsonb_build_array('2026-02-28', '2026-03-01'))) from auth.users;
 insert into public.lignes_repas (user_id, id, jour, repas, ordre, aliment_id, mange, portion)
 select u.id, 'l' || n, date '2026-01-01' + n / 10, 'diner', n, 'pomme', n + 0.125, case when n % 2 = 0 then E'1\tpart, {a}' end
 from auth.users u, generate_series(1, 1234) n;
