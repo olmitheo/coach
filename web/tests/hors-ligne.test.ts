@@ -1,6 +1,7 @@
 import { IDBFactory } from "fake-indexeddb";
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
+import { rangerJournal, type LigneCompte } from "@/lib/calculs/journal";
 import type { DonneesProfil } from "@/lib/donnees/lire-profil";
 import { formeEnvoi, type Modification } from "@/lib/formes/modifications";
 import type { Flamme, Profil } from "@/lib/types";
@@ -19,6 +20,7 @@ class FauxServeur {
   envois: Modification[][] = [];
   heure = Date.parse("2026-12-28T10:00:00.000Z");
   lignes: Record<string, Map<string, { quand: number; kg: number | null }>> = { [A]: new Map(), [B]: new Map() };
+  repas: Record<string, Map<string, { quand: number; valeur: Omit<LigneCompte, "id"> | null }>> = { [A]: new Map(), [B]: new Map() };
   blocs: Record<string, { profil: Profil; flamme: Flamme }> = { [A]: { profil, flamme }, [B]: { profil, flamme } };
   refuserKg: number | null = null;
 
@@ -40,6 +42,16 @@ class FauxServeur {
       Object.assign(this.blocs[compte], { [m.cle]: m.valeur });
       return "faite";
     }
+    if (m.table === "lignes_repas") {
+      const avant = this.repas[compte].get(m.cle);
+      if (m.action === "supprimer") {
+        this.repas[compte].set(m.cle, { quand, valeur: null });
+        return avant?.valeur ? "faite" : "ignoree"; // comme la base : rien à supprimer
+      }
+      if ((avant && avant.quand >= quand) || (m.action === "corriger" && !avant?.valeur)) return "ignoree";
+      this.repas[compte].set(m.cle, { quand, valeur: m.valeur });
+      return "faite";
+    }
     if (m.table !== "pesees") throw new Error("inattendu");
     const kg = m.action === "supprimer" ? null : m.valeur.kg;
     if (kg !== null && kg === this.refuserKg) return "refusee";
@@ -53,7 +65,9 @@ class FauxServeur {
   lire = async (): Promise<DonneesProfil> => {
     if (this.mode === "coupe" || !this.connecte) throw new TypeError("Failed to fetch");
     this.heure += 1000;
-    return { compte: this.connecte, lueLe: new Date(this.heure).toISOString(), pesees: this.pesees(this.connecte), garde: {}, whoop: [], perso: [], ...structuredClone(this.blocs[this.connecte]) };
+    return { compte: this.connecte, lueLe: new Date(this.heure).toISOString(), pesees: this.pesees(this.connecte), garde: {}, whoop: [], perso: [], poidsUnites: {},
+      journal: rangerJournal([...this.repas[this.connecte]].flatMap(([id, l]) => (l.valeur ? [{ id, ...l.valeur }] : []))), journalDepuis: "2026-10-29",
+      creatine: { suivie: true, jours: [] }, ...structuredClone(this.blocs[this.connecte]) };
   };
 }
 
@@ -66,7 +80,7 @@ async function ouvrir(disque = new IDBFactory()) {
   vi.doMock("@/app/actions/profil", () => ({ relireProfil: () => serveur.lire() }));
   const magasin = await import("@/lib/horsligne/magasin");
   const { vider } = await import("@/lib/horsligne/vider");
-  const { appliquer } = await import("@/lib/horsligne/appliquer");
+  const { appliquer, nombreAEnvoyer } = await import("@/lib/horsligne/appliquer");
   const { synchroniser } = await import("@/lib/horsligne/synchroniser");
   await magasin.relireTelephone();
   return {
@@ -77,6 +91,16 @@ async function ouvrir(disque = new IDBFactory()) {
       const { copie, file } = magasin.lireEtat();
       return copie && appliquer(copie, file).pesees;
     },
+    noter: (id: string, mange: number | null, action: "poser" | "corriger" = "poser") => magasin.ajouter(A, [{
+      table: "lignes_repas", action, cle: id,
+      valeur: { jour: "2026-12-28", repas: "dejeuner", ordre: 0, aliment_id: "c9104", mange, prevu: null, portion: null },
+    }]),
+    retirer: (id: string) => magasin.ajouter(A, [{ table: "lignes_repas", action: "supprimer", cle: id }]),
+    dejeuner: () => {
+      const { copie, file } = magasin.lireEtat();
+      return copie && (appliquer(copie, file).journal["2026-12-28"]?.dejeuner ?? []).map((l) => [l.id, l.mange]);
+    },
+    aEnvoyer: () => nombreAEnvoyer(magasin.lireEtat().file, A),
     enAttente: () => magasin.lireEtat().file.filter((e) => e.etat === "attente").length,
   };
 }
@@ -304,6 +328,63 @@ describe("plusieurs appareils et plusieurs comptes", () => {
     laisser();
     await enCours;
     expect(t.lireEtat()).toMatchObject({ copie: null, file: [], ouvertures: [] });
+  });
+});
+
+describe("les repas", () => {
+  it("un repas noté, corrigé, retiré puis remis sans réseau : pareil à l'écran et dans le compte", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    serveur.mode = "coupe";
+    await t.noter("a", 100);
+    await t.noter("b", 50);
+    for (const g of [1, 15, 150]) await t.noter("a", g, "corriger");
+    await t.retirer("b");
+    expect(t.dejeuner()).toEqual([["a", 150]]);
+    await t.noter("b", 50); // « Annuler »
+    expect(t.dejeuner()).toEqual([["a", 150], ["b", 50]]);
+    expect(t.aEnvoyer()).toBe(2); // deux aliments, pas sept corrections
+    serveur.mode = "normal";
+    serveur.heure += 60_000;
+    await t.vider(A);
+    await t.synchroniser("2026-12-28");
+    expect(t.lireEtat().file).toEqual([]);
+    expect(t.dejeuner()).toEqual([["a", 150], ["b", 50]]);
+  });
+
+  it("retiré sur deux téléphones : pas de fausse alerte", async () => {
+    const un = await ouvrir();
+    await un.synchroniser("2026-12-28");
+    await un.noter("a", 100);
+    await un.vider(A);
+    await un.synchroniser("2026-12-28");
+    const deux = await ouvrir();
+    await deux.synchroniser("2026-12-28");
+    await deux.retirer("a");
+    await deux.vider(A);
+    await un.retirer("a");
+    await un.vider(A);
+    await un.synchroniser("2026-12-28");
+    expect(un.lireEtat().file).toEqual([]);
+    expect(un.dejeuner()).toEqual([]);
+  });
+
+  it("corrigé ici, retiré là-bas entre-temps : reste retiré, et c'est dit", async () => {
+    const un = await ouvrir();
+    await un.synchroniser("2026-12-28");
+    await un.noter("a", 100);
+    await un.vider(A);
+    await un.synchroniser("2026-12-28");
+    const deux = await ouvrir();
+    await deux.synchroniser("2026-12-28");
+    serveur.heure += 60_000;
+    await deux.retirer("a");
+    await deux.vider(A);
+    await un.noter("a", 200, "corriger");
+    await un.vider(A);
+    await un.synchroniser("2026-12-28");
+    expect(un.dejeuner()).toEqual([]);
+    expect(un.lireEtat().file.map((e) => e.etat)).toEqual(["ignoree"]);
   });
 });
 

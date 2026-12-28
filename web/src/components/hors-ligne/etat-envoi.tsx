@@ -1,6 +1,7 @@
 "use client";
 
 import { Button } from "@/components/ui/button";
+import { nombreAEnvoyer } from "@/lib/horsligne/appliquer";
 import { oublierAvis } from "@/lib/horsligne/magasin";
 import { SUITE_ENVOI, texteEnvoi } from "@/lib/horsligne/texte-envoi";
 import { useTelephone } from "@/lib/horsligne/use-compte";
@@ -10,7 +11,7 @@ export function EtatEnvoi({ horsLigne = false }: { horsLigne?: boolean }) {
   const { copie, file, attente } = useTelephone();
   if (!copie) return null;
   const miennes = file.filter((e) => e.compte === copie.compte);
-  const nombre = miennes.filter((e) => e.etat === "attente").length;
+  const nombre = nombreAEnvoyer(file, copie.compte);
   const ignorees = miennes.filter((e) => e.etat === "ignoree").length;
   const refusees = miennes.filter((e) => e.etat === "refusee").length;
 

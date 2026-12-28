@@ -61,7 +61,7 @@ async function viderFile(compte: string) {
       const recu = etats.get(e.modification.id);
       if (!recu) return {};
       if (recu === "ignoree" && rechangee(e)) return { etat: "faite", le: issue.le };
-      const etat = recu === "ignoree" && dejaPartie.has(e.numero) ? "douteuse" : recu;
+      const etat = recu === "ignoree" && (dejaPartie.has(e.numero) || e.modification.action === "supprimer") ? "douteuse" : recu;
       return { etat, le: issue.le };
     });
     await prevenir();

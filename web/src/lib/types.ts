@@ -90,6 +90,9 @@ export type Aliment = {
 };
 
 export type LigneRepas = { id?: string; alimentId: string; mange?: number | null; prevu?: number | null; portion?: unknown };
+/** Une ligne du journal telle qu'elle est dans le compte. ordre : sa place dans le repas. */
+export type LigneJournal = { id: string; ordre: number; alimentId: string; mange: number | null; prevu: number | null; portion?: string };
+export type JournalNote = Record<string, Partial<Record<RepasId, LigneJournal[]>>>;
 export type JourRepas = Partial<Record<RepasId, LigneRepas[]>>;
 export type Journal = Record<string, JourRepas>;
 
