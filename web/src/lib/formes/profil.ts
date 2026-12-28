@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { Profil } from "@/lib/types";
 import { jour, kcalParJour, kilos, liste, periode, texte } from "./commun";
+import { formePreferencesSport, formeReglagesSport, formeSeancePrevue } from "./sport";
 
 const kcalDatees = z.looseObject({ kcal: kcalParJour, date: jour });
 
@@ -16,10 +17,10 @@ const parcours = z.looseObject({
     poidsDebut: kilos, prolongation: z.int().min(0).max(2000).optional(),
   }),
   palierAtteint: z.int().min(0).max(60),
-  maintien: periode.nullable(),
+  maintien: periode.extend({ semaines: z.int().min(1).max(10).optional() }).nullable(),
   proposition: z.looseObject({ date: jour }).nullable(),
   felicitation: z.looseObject({ palier: z.int(), date: jour, poids: kilos }).nullable(),
-  atteint: z.looseObject({ date: jour, poids: kilos }).nullable(),
+  atteint: z.looseObject({ date: jour, poids: kilos, choix: texte(30).optional() }).nullable(),
   nouvellePhaseVue: z.boolean().optional(),
 });
 
@@ -53,4 +54,9 @@ export const formeProfil = z.looseObject({
   pause: pause.nullish(),
   reprise: periode.optional(),
   pausesPassees: liste(pause, 50).optional(),
+  objectifAtteint: z.looseObject({ date: jour, poids: kilos, ancien: kilos.nullish() }).optional(),
+  sportReglages: formeReglagesSport.optional(),
+  preferencesSport: formePreferencesSport.optional(),
+  modifsSport: z.record(jour, formeSeancePrevue).optional(),
+  whoopIgnorees: liste(texte(80), 2000).optional(),
 }) satisfies z.ZodType<Profil>;
