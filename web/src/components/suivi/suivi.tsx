@@ -7,15 +7,16 @@ import { DernieresPesees } from "@/components/suivi/dernieres-pesees";
 import { FormulairePesee } from "@/components/suivi/formulaire-pesee";
 import { useAujourdhui } from "@/lib/aujourdhui";
 import { donneesDuJour } from "@/lib/calculs/jour";
-import type { Flamme, Pesee, Profil } from "@/lib/types";
+import type { DonneesProfil } from "@/lib/donnees/lire-profil";
+import { useCompte } from "@/lib/horsligne/use-compte";
 
-type Props = { compte: string; profil: Profil; pesees: Pesee[]; flamme: Flamme | null };
-
-export function Suivi({ compte, ...donnees }: Props) {
+/** serveur : la lecture du compte. Sans elle, la copie du téléphone. */
+export function Suivi({ serveur }: { serveur?: DonneesProfil }) {
   const aujourdhui = useAujourdhui();
-  if (!aujourdhui) return <div className="h-96 rounded-carte bg-card" aria-hidden="true" />;
+  const donnees = useCompte(serveur);
+  if (!aujourdhui || !donnees?.profil) return <div className="h-96 rounded-carte bg-card" aria-hidden="true" />;
 
-  const { profil, pesees, flamme } = donneesDuJour(donnees, aujourdhui);
+  const { compte, profil, pesees, flamme } = donneesDuJour({ ...donnees, profil: donnees.profil }, aujourdhui);
   return (
     <div className="flex flex-col gap-ecran">
       <CartePoids profil={profil} pesees={pesees} aujourdhui={aujourdhui} />

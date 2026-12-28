@@ -1,10 +1,9 @@
 import { cn } from "cn";
 import Link from "next/link";
-import { seDeconnecter } from "@/app/actions/compte";
-import { BoutonEnvoi } from "@/components/bouton-envoi";
+import { BoutonDeconnexion } from "@/components/bouton-deconnexion";
 import { buttonVariants } from "@/components/ui/button";
 
-export function SectionCompte({ email }: { email: string }) {
+export function SectionCompte({ compte, email }: { compte: string; email: string }) {
   return (
     <section aria-labelledby="titre-compte" className="flex flex-col gap-2.5">
       <h2 id="titre-compte" className="text-[15px] font-semibold">
@@ -19,11 +18,7 @@ export function SectionCompte({ email }: { email: string }) {
       >
         Changer le mot de passe
       </Link>
-      <form action={seDeconnecter} className="flex flex-col">
-        <BoutonEnvoi variant="outline" attente="Déconnexion…">
-          Se déconnecter de cet appareil
-        </BoutonEnvoi>
-      </form>
+      <BoutonDeconnexion compte={compte} />
     </section>
   );
 }

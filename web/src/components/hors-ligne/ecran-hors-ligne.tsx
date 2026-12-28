@@ -1,0 +1,50 @@
+"use client";
+
+import type { ReactNode } from "react";
+import { EcranAVenir } from "@/components/ecran-a-venir";
+import { EntetePage } from "@/components/entete-page";
+import { BandeauHorsLigne } from "@/components/hors-ligne/bandeau-hors-ligne";
+import { EtatEnvoi } from "@/components/hors-ligne/etat-envoi";
+import { SansCopie } from "@/components/hors-ligne/sans-copie";
+import { Synchro } from "@/components/hors-ligne/synchro";
+import { PlanEtReponses } from "@/components/profil/plan-et-reponses";
+import { Suivi } from "@/components/suivi/suivi";
+import { useCheminReel } from "@/lib/chemin-reel";
+import { useCompte } from "@/lib/horsligne/use-compte";
+
+const ECRANS: Record<string, ReactNode> = {
+  "/": <EcranAVenir titre="Aujourd’hui" rechargement />,
+  "/repas": <EcranAVenir titre="Repas" rechargement />,
+  "/sport": <EcranAVenir titre="Sport" rechargement />,
+  "/suivi": (
+    <>
+      <EntetePage titre="Suivi" sousTitre="Ton poids et ta régularité" rechargement />
+      <Suivi />
+    </>
+  ),
+  "/profil": (
+    <>
+      <EntetePage titre="Profil" sousTitre="Tes réglages se changent avec Internet" avecProfil={false} />
+      <PlanEtReponses lecture />
+    </>
+  ),
+};
+
+/**
+ * L'écran demandé, avec la copie du téléphone. Seulement à la place d'une vraie page : là, c'est le service worker
+ * qui a servi /offline, avec sa protection stricte (voir sw.ts). À l'adresse /offline, aucune donnée.
+ */
+export function EcranHorsLigne() {
+  const chemin = useCheminReel();
+  const compte = useCompte();
+  const ecran = chemin && ECRANS[chemin];
+  if (!ecran || !compte?.profil) return <SansCopie />;
+  return (
+    <>
+      <Synchro horsLigne />
+      <BandeauHorsLigne compte={compte.compte} lueLe={compte.lueLe} />
+      <EtatEnvoi horsLigne />
+      {ecran}
+    </>
+  );
+}

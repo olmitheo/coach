@@ -1,27 +1,34 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState } from "react";
 import type { EtatFormulaire } from "@/lib/compte";
-import { envoyer, type Demande } from "./envoyer";
+import type { DemandeHorsLigne } from "@/lib/horsligne/appliquer";
+import { ajouter } from "@/lib/horsligne/magasin";
+import { vider } from "@/lib/horsligne/vider";
+import { envoyer } from "./envoyer";
 
-/** Enregistre des lignes du suivi, dit si ça a marché, et met la page à jour */
+/** Note des lignes du suivi : gardées tout de suite dans le téléphone, puis envoyées. Marche sans réseau. */
 export function useEnregistrer(compte: string) {
   const router = useRouter();
   const [attente, setAttente] = useState(false);
-  const [enRelecture, relireLaPage] = useTransition();
   const [message, setMessage] = useState<EtatFormulaire>({});
 
-  async function enregistrer(demandes: Demande[], succes: string, apres?: () => void) {
+  async function enregistrer(demandes: DemandeHorsLigne[], succes: string, apres?: () => void) {
     setAttente(true);
     setMessage({});
-    const erreur = await envoyer(compte, demandes);
+    let erreur: string | null = null;
+    try {
+      await ajouter(compte, demandes);
+      void vider(compte);
+    } catch {
+      // Le téléphone ne peut rien garder (navigation privée, plus de place) : il faut Internet
+      erreur = await envoyer(compte, demandes);
+      if (!erreur) router.refresh();
+    }
     setMessage(erreur ? { erreur } : { succes });
+    if (!erreur) apres?.();
     setAttente(false);
-    if (!erreur) relireLaPage(() => {
-      apres?.();
-      router.refresh();
-    });
   }
-  return { attente: attente || enRelecture, message, enregistrer, effacerMessage: () => setMessage({}) };
+  return { attente, message, enregistrer, effacerMessage: () => setMessage({}) };
 }

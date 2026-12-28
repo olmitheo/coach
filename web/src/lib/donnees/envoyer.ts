@@ -1,36 +1,48 @@
-import { formeReponse, type Modification } from "@/lib/formes/modifications";
+import { formeReponse, type Modification, type Resultat } from "@/lib/formes/modifications";
 
 type SansEntete<T> = T extends unknown ? Omit<T, "id" | "quand"> : never;
 /** Une modification telle qu'un écran la demande : son numéro et son heure sont ajoutés ici */
 export type Demande = SansEntete<Modification>;
 
-const MESSAGES: Record<number, string> = {
-  401: "Ta session a expiré. Reconnecte-toi, puis réessaie.",
-  409: "Un autre compte est connecté. Recharge la page.",
-  413: "C’est trop gros pour être enregistré.",
-};
+export function preparer(demandes: Demande[], quand: Date): Modification[] {
+  return demandes.map((d) => ({ ...d, id: crypto.randomUUID(), quand: quand.toISOString() }));
+}
 
-/** Enregistre tout de suite dans le compte. Renvoie un message en cas d'échec, sinon null. */
-export async function envoyer(compte: string, demandes: Demande[]): Promise<string | null> {
-  const quand = new Date().toISOString();
-  const modifications = demandes.map((d) => ({ ...d, id: crypto.randomUUID(), quand }));
-  let reponse: Response;
+/** reseau : à retenter plus tard. session : se reconnecter. compte : un autre compte est connecté. forme : jamais acceptée telle quelle. */
+export type Raison = "reseau" | "session" | "compte" | "forme";
+const RAISONS: Record<number, Raison> = { 400: "forme", 401: "session", 409: "compte", 413: "forme" };
+
+/** Envoie des modifications. « le » : l'heure du serveur, après l'enregistrement. */
+export async function envoyerLot(compte: string, modifications: Modification[]): Promise<{ raison: Raison } | { resultats: Resultat[]; le: string }> {
   try {
-    reponse = await fetch("/api/enregistrer", {
+    const reponse = await fetch("/api/enregistrer", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ compte, modifications }),
       signal: AbortSignal.timeout(15_000),
     });
+    if (!reponse.ok) return { raison: RAISONS[reponse.status] ?? "reseau" };
+    const lue = formeReponse.safeParse(await reponse.json());
+    return lue.success ? lue.data : { raison: "reseau" };
   } catch {
-    return "Pas de connexion : rien n’est enregistré. Réessaie dans un instant.";
+    return { raison: "reseau" };
   }
-  if (!reponse.ok) return MESSAGES[reponse.status] ?? "L’enregistrement n’a pas marché. Réessaie dans un instant.";
-  const lue = formeReponse.safeParse(await reponse.json().catch(() => null));
-  if (!lue.success || lue.data.resultats.some((r) => r.etat === "refusee"))
-    return "Une valeur n’a pas pu être enregistrée. Vérifie tes réponses.";
+}
+
+const MESSAGES: Record<Raison, string> = {
+  reseau: "Pas de connexion : rien n’est enregistré. Réessaie dans un instant.",
+  session: "Ta session a expiré. Reconnecte-toi, puis réessaie.",
+  compte: "Un autre compte est connecté. Recharge la page.",
+  forme: "Une valeur n’a pas pu être enregistrée. Vérifie tes réponses.",
+};
+
+/** Enregistre tout de suite dans le compte, sans passer par la file. Renvoie un message en cas d'échec, sinon null. */
+export async function envoyer(compte: string, demandes: Demande[]): Promise<string | null> {
+  const issue = await envoyerLot(compte, preparer(demandes, new Date()));
+  if ("raison" in issue) return MESSAGES[issue.raison];
+  if (issue.resultats.some((r) => r.etat === "refusee")) return MESSAGES.forme;
   // Une modification plus récente est déjà dans le compte : le dire, sinon ce changement serait perdu en silence
-  if (lue.data.resultats.some((r) => r.etat === "ignoree"))
+  if (issue.resultats.some((r) => r.etat === "ignoree"))
     return "Pas enregistré : un changement plus récent existe déjà. Recharge la page. Si ça continue, vérifie l’heure de ton téléphone.";
   return null;
 }

@@ -45,7 +45,7 @@ export async function POST(demande: NextRequest) {
 
   const supabase = await creerClient();
   const { data, error } = await supabase.rpc("enregistrer_modifications", { p_modifs: envoi.donnees.modifications as Json });
-  const reponse = error ? null : lire(formeReponse, { resultats: data });
+  const reponse = error ? null : lire(formeReponse, { resultats: data, le: new Date().toISOString() });
   if (!reponse?.ok) {
     console.error("Enregistrement impossible :", error?.code ?? "réponse inattendue");
     return error?.code === "54000" ? repondre({ erreur: "taille" }, 413) : repondre({ erreur: "service" }, 503);
