@@ -43,6 +43,16 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - Mobile d'abord : marges iPhone (safe-area), champs à 16 px, boutons d'au moins 44 px.
 - Couleurs : les variables de `web/src/app/globals.css`, pour que les 5 thèmes marchent.
 
+## Design (toutes les PR)
+
+- Peu de couleurs : celles des 5 thèmes existants (fond, texte, accent, gris), rien de plus.
+- Une seule police (Archivo), avec une hiérarchie claire : un titre par écran, un sous-titre, une action principale évidente.
+- De l'espace : marges généreuses, rien de serré.
+- Cohérence : mêmes arrondis, ombres et espacements partout. Définis une fois dans `globals.css` (`rounded-carte`, `p-carte`, `gap-bloc`, `gap-ecran`, `shadow-carte`), puis réutilisés avec le composant `Carte`.
+- Mobile first : on conçoit pour l'iPhone d'abord.
+- Accessibilité : contrastes suffisants dans les 5 thèmes, texte du corps à 16 px minimum, boutons de 44 px minimum, utilisables au clavier, texte alternatif sur les images.
+- Pas de dégradés violets ni de style « template IA générique ».
+
 ## Workflow
 
 - Une branche par fonctionnalité, PR avec description, merge une fois la CI verte.

@@ -47,7 +47,7 @@ export function FormulaireRecommencer({ compte }: { compte: string }) {
       />
       <MessageFormulaire erreur={erreur} />
       <Button type="submit" variant="destructive" disabled={!confirme || attente || !aujourdhui}>
-        {attente ? "Un instant…" : "Effacer et recommencer"}
+        {attente ? "Un instant…" : "Tout effacer"}
       </Button>
     </form>
   );

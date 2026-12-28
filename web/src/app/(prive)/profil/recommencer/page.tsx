@@ -6,7 +6,7 @@ import { FormulaireRecommencer } from "@/components/profil/formulaire-recommence
 import { buttonVariants } from "@/components/ui/button";
 import { exigerUtilisateur } from "@/lib/session";
 
-export const metadata: Metadata = { title: "Recommencer l’installation" };
+export const metadata: Metadata = { title: "Repartir de zéro" };
 
 const EFFACE = [
   "Ton profil, ton objectif, tes paliers et tes phases",
@@ -29,7 +29,15 @@ export default async function PageRecommencer() {
   const { id } = await exigerUtilisateur();
   return (
     <>
-      <EntetePage titre="Recommencer l’installation" avecProfil={false} />
+      <EntetePage titre="Repartir de zéro" sousTitre="Efface ton programme et ton suivi" avecProfil={false} />
+      <section className="flex flex-col gap-bloc rounded-carte bg-card p-carte">
+        <p className="text-base">
+          Pour changer juste un détail (poids visé, activité…), utilise « Modifier mes réponses ». Rien n’est effacé.
+        </p>
+        <Link href="/installation" replace className={buttonVariants({ variant: "outline" })}>
+          Modifier mes réponses
+        </Link>
+      </section>
       {[["Ce qui sera effacé", EFFACE] as const, ["Ce qui est gardé", GARDE] as const].map(([titre, lignes]) => (
         <section key={titre} className="flex flex-col gap-2 rounded-lg bg-card p-4">
           <h2 className="text-[15px] font-semibold">{titre}</h2>

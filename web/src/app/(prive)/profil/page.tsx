@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { ChoixTheme } from "@/components/choix-theme";
 import { EntetePage } from "@/components/entete-page";
+import { InviteInstallation } from "@/components/invite-installation";
 import { MesReponses } from "@/components/mes-reponses";
 import { MonPlan } from "@/components/mon-plan";
 import { ReglagesProgramme } from "@/components/profil/reglages-programme";
@@ -28,19 +29,19 @@ export default async function PageProfil() {
           <ReglagesProgramme compte={compte} profil={profil} pesees={pesees} perso={perso} noms={nomsIngredients()} />
         </>
       ) : (
-        <section className="flex flex-col gap-3 rounded-lg bg-card p-4">
-          <p className="text-[15px]">Réponds à quelques questions pour calculer ton plan.</p>
-          <Link href="/installation" className={buttonVariants()}>
-            Commencer l’installation
-          </Link>
-        </section>
+        <InviteInstallation />
       )}
       <SectionCompte email={email} />
       <ChoixTheme />
       {profil && (
-        <Link href="/profil/recommencer" className={cn(buttonVariants({ variant: "outline" }), "text-destructive")}>
-          Recommencer l’installation
-        </Link>
+        <div className="flex flex-col gap-2">
+          <p className="text-base text-muted-foreground">
+            Pour changer juste un détail (poids visé, activité…), utilise « Modifier mes réponses », plus haut.
+          </p>
+          <Link href="/profil/recommencer" className={cn(buttonVariants({ variant: "outline" }), "text-destructive")}>
+            Repartir de zéro
+          </Link>
+        </div>
       )}
     </>
   );

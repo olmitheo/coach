@@ -3,7 +3,7 @@ import { ecartEnJours } from "./dates";
 
 // La flamme : les jours d'affilée où l'appli a été ouverte. Un joker gagné tous les 7 jours (2 au plus)
 // protège un jour manqué. Sans joker, elle repart à 1 ; le record, lui, reste.
-const JOKERS_MAXIMUM = 2;
+export const JOKERS_MAXIMUM = 2;
 
 /** La flamme après une ouverture ce jour-là. Renvoie la même si le jour est déjà compté. */
 export function majFlamme(flamme: Flamme | null | undefined, jour: string): Flamme {

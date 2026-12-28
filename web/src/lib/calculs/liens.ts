@@ -1,7 +1,7 @@
 import { RESSENTIS, seanceRealisee } from "@/lib/sport/bases";
 import { typeDepuisWhoop } from "@/lib/sport/reconnaitre-whoop";
 import type { Donnees, LigneWhoop, Seance } from "@/lib/types";
-import { ajouterJours, joursDeLaSemaine, jourSemaine, lundiDe, momentLocal } from "./dates";
+import { ajouterJours, joursDeLaSemaine, jourSemaine, lundiDe, momentLocal, suiteDeJours } from "./dates";
 import { fmt } from "./nombres";
 import { poidsMoyen7j } from "./poids";
 import { REPAS, totalAliments, totalJour } from "./repas";
@@ -171,7 +171,7 @@ export function calculerLiens(d: Donnees & { seances: Seance[] }, lignesWhoop: L
 
   // 6. Kcal moyennes de la semaine -> évolution du poids moyen (coupure à la médiane des semaines)
   const semaines: { kcal: number; variation: number }[] = [];
-  for (let lundi = lundiDe(ajouterJours(aujourdhui, -7)); lundi >= ajouterJours(aujourdhui, -400); lundi = ajouterJours(lundi, -7)) {
+  for (const lundi of suiteDeJours(lundiDe(ajouterJours(aujourdhui, -7)), ajouterJours(aujourdhui, -400), -7)) {
     const jours = joursDeLaSemaine(lundi);
     const notes = jours.filter((j) => REPAS.filter((r) => (d.journal[j]?.[r.id] || []).length).length >= 2);
     const debut = poidsMoyen7j(d.pesees, ajouterJours(lundi, -1));

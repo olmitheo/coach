@@ -16,6 +16,8 @@ const eslintConfig = defineConfig([
         { selector: "CallExpression[callee.object.name='Date'][callee.property.name='now']", message: "Donne la date du jour en paramètre." },
         { selector: "CallExpression[callee.object.name='Math'][callee.property.name='random']", message: "Donne le hasard en paramètre." },
         { selector: "JSXElement", message: "Pas d'écran dans les calculs." },
+        // Turbopack 16.5.3 : une fonction importée, appelée ici, n'existe plus dans le code construit (« is not defined »)
+        { selector: "ForStatement > .update CallExpression", message: "Pas d'appel dans la fin d'un for : cassé une fois construit. Utilise suiteDeJours()." },
       ],
     },
   },

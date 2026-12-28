@@ -3,16 +3,21 @@ import { Icone } from "@/components/icone";
 
 export function EntetePage({
   titre,
+  sousTitre,
   avecProfil = true,
 }: {
   titre: string;
+  sousTitre?: string;
   avecProfil?: boolean;
 }) {
   return (
     <header className="flex min-h-11 items-center justify-between gap-2">
-      <h1 className="text-2xl leading-tight font-semibold tracking-tight">
-        {titre}
-      </h1>
+      <div className="min-w-0">
+        <h1 className="text-2xl leading-tight font-semibold tracking-tight">
+          {titre}
+        </h1>
+        {sousTitre && <p className="mt-1 text-base text-muted-foreground">{sousTitre}</p>}
+      </div>
       {avecProfil && (
         <Link
           href="/profil"

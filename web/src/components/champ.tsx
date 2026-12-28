@@ -12,7 +12,7 @@ type Props = ComponentProps<"input"> & {
 export function Champ({ nom, libelle, aide, unite, facultatif, ...reste }: Props) {
   return (
     <div className="flex min-w-0 flex-col gap-1.5">
-      <label htmlFor={nom} className="text-[15px] font-medium">
+      <label htmlFor={nom} className="text-base font-medium">
         {libelle}
         {facultatif && (
           <span className="font-normal text-muted-foreground"> (facultatif)</span>
@@ -27,13 +27,13 @@ export function Champ({ nom, libelle, aide, unite, facultatif, ...reste }: Props
           {...reste}
         />
         {unite && (
-          <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-[15px] text-muted-foreground">
+          <span className="pointer-events-none absolute inset-y-0 right-3.5 flex items-center text-base text-muted-foreground">
             {unite}
           </span>
         )}
       </div>
       {aide && (
-        <p id={`${nom}-aide`} className="text-sm text-muted-foreground">
+        <p id={`${nom}-aide`} className="text-base text-muted-foreground">
           {aide}
         </p>
       )}
