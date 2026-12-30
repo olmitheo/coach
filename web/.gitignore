@@ -41,6 +41,9 @@ yarn-error.log*
 *.tsbuildinfo
 next-env.d.ts
 
+# scan (créé par scripts/preparer-scan.mjs)
+/public/scan/
+
 # serwist (créé dans .next avec Turbopack ; par sécurité)
 /public/sw*
 /public/swe-worker*

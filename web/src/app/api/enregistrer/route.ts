@@ -2,6 +2,7 @@ import type { NextRequest } from "next/server";
 import { formeEnvoi, formeReponse, OCTETS_MAX } from "@/lib/formes/modifications";
 import { lire } from "@/lib/formes/commun";
 import type { Json } from "@/lib/database.types";
+import { vientDeChezNous } from "@/lib/origine";
 import { lireUtilisateur } from "@/lib/session";
 import { creerClient } from "@/lib/supabase/server";
 
@@ -10,13 +11,6 @@ import { creerClient } from "@/lib/supabase/server";
 
 const repondre = (corps: object, status = 200) =>
   Response.json(corps, { status, headers: { "Cache-Control": "private, no-store" } });
-
-/** Seules nos propres pages peuvent envoyer : les autres sites sont refusés */
-function vientDeChezNous(demande: NextRequest) {
-  const origine = demande.headers.get("origin");
-  const hote = demande.headers.get("x-forwarded-host") ?? demande.headers.get("host");
-  return !!origine && URL.canParse(origine) && new URL(origine).host === hote;
-}
 
 export async function POST(demande: NextRequest) {
   if (!vientDeChezNous(demande)) return repondre({ erreur: "origine" }, 403);

@@ -19,6 +19,10 @@ export type Produit = Valeurs & {
   code?: string;
   /** « 1 barre (40 g) », lu sur Open Food Facts */
   portionTexte?: string;
+  /** Les calories viennent des kJ */
+  depuisKj?: boolean;
+  /** Cherché sur Open Food Facts, sans le trouver */
+  absent?: boolean;
   origine: "off" | "etiquette";
 };
 

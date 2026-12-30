@@ -8,6 +8,6 @@ export function proxy(request: NextRequest) {
 export const config = {
   // Tout, sauf les fichiers communs et la page hors ligne : ils n'ont aucune donnée
   matcher: [
-    "/((?!_next/static/|_next/image|serwist/|icons/|offline$|apple-touch-icon\\.png$|manifest\\.webmanifest$|favicon\\.ico$).*)",
+    "/((?!_next/static/|_next/image|serwist/|scan/|icons/|offline$|apple-touch-icon\\.png$|manifest\\.webmanifest$|favicon\\.ico$).*)",
   ],
 };

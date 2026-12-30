@@ -5,8 +5,9 @@ import { EnregistrerPlat } from "@/components/repas/enregistrer-plat";
 import { FormulaireProduit } from "@/components/repas/formulaire-produit";
 import { QuantiteAliment, type Quantite } from "@/components/repas/quantite-aliment";
 import { RechercheAliment } from "@/components/repas/recherche-aliment";
+import { ScanProduit } from "@/components/scan/scan-produit";
 import { trouverAliment } from "@/lib/aliments/catalogue";
-import { alimentDepuisProduit, produitDepuisAliment, type Produit } from "@/lib/aliments/produit";
+import { alimentDepuisProduit, produitDepuisAliment, type Produit, type TypeProduit } from "@/lib/aliments/produit";
 import { avecRecent } from "@/lib/aliments/recents";
 import { ordreSuivant } from "@/lib/calculs/journal";
 import { REPAS } from "@/lib/calculs/noms-repas";
@@ -23,6 +24,8 @@ const PRODUIT_VIDE: Produit = { nom: "", marque: "", type: "aliment", kcal: null
 
 export type Etape = { repas: RepasId } & (
   | { vue: "recherche" | "boissons" | "complements" | "plat" }
+  /** type : ce que l'on cherchait, si le produit est à recopier */
+  | { vue: "scan"; type?: TypeProduit }
   | { vue: "quantite"; aliment: Aliment }
   /** existant : l'aliment à corriger. Sans lui, un nouveau. */
   | { vue: "produit"; depart: Produit; existant?: Aliment }
@@ -103,14 +106,26 @@ export function Ajout({ donnees, jour, lignes, etape, etapes }: Props) {
           {...actions}
         />
       );
+    case "scan":
+      return (
+        <ScanProduit
+          perso={perso}
+          connu={actions.choisir}
+          trouve={(depart) => avancer({ repas, vue: "produit", depart })}
+          recopier={(code, absent) => creer({ code, absent, type: etape.type ?? "aliment" })}
+          retour={reculer}
+          fermer={fermer}
+        />
+      );
     case "boissons":
-      return <ChoixBoisson perso={perso} erreur={erreur} creer={(nom) => creer({ nom, type: "boisson" })} retour={reculer} fermer={fermer} {...actions} />;
+      return <ChoixBoisson perso={perso} erreur={erreur} creer={(nom) => creer({ nom, type: "boisson" })} scanner={() => avancer({ repas, vue: "scan", type: "boisson" })} retour={reculer} fermer={fermer} {...actions} />;
     case "complements":
       return (
         <ChoixComplement
           perso={perso}
           erreur={erreur}
           creer={(sorte, nom) => creer({ nom, sorte, type: "complement" })}
+          scanner={() => avancer({ repas, vue: "scan", type: "complement" })}
           retour={reculer}
           fermer={fermer}
           {...actions}
@@ -120,7 +135,7 @@ export function Ajout({ donnees, jour, lignes, etape, etapes }: Props) {
       const { existant, depart } = etape;
       return (
         <FormulaireProduit
-          titre={existant ? "Corriger l’aliment" : "Créer un aliment"}
+          titre={existant ? "Corriger l’aliment" : depart.origine === "off" ? "Vérifier le produit" : "Créer un aliment"}
           depart={depart}
           bouton={existant ? "Enregistrer" : "Enregistrer et choisir la quantité"}
           attente={attente}

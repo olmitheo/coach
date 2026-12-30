@@ -36,7 +36,7 @@ export function FormulaireProduit({ titre, depart, bouton, attente, erreur, vali
   const mesure = type === "boisson" ? "ml" : "g";
   const valeurs = { kcal: lireNombre(saisie.kcal), p: lireNombre(saisie.p), g: lireNombre(saisie.g), l: lireNombre(saisie.l) };
   // Rien à dire tant que rien n'est tapé
-  const remarques = Object.values(valeurs).some((v) => v !== null) ? remarquesValeurs(valeurs, type) : [];
+  const remarques = Object.values(valeurs).some((v) => v !== null) ? remarquesValeurs({ ...valeurs, depuisKj: depart.depuisKj && valeurs.kcal === depart.kcal }, type) : [];
 
   const champ = (cle: keyof typeof saisie) => ({
     value: saisie[cle],
@@ -60,6 +60,9 @@ export function FormulaireProduit({ titre, depart, bouton, attente, erreur, vali
 
   return (
     <Panneau titre={titre} retour={retour} fermer={fermer}>
+      {depart.absent && (
+        <p role="status" className="text-base">Ce produit n’est pas dans Open Food Facts. Recopie l’étiquette : il sera reconnu au prochain scan.</p>
+      )}
       <form noValidate onSubmit={envoyer} className="flex flex-col gap-ecran">
         <Champ nom="nom" libelle="Nom" aide="Précise cru ou cuit si ça compte." maxLength={80} {...champ("nom")} />
         <Champ nom="marque" libelle="Marque" facultatif maxLength={60} {...champ("marque")} />
@@ -85,6 +88,9 @@ export function FormulaireProduit({ titre, depart, bouton, attente, erreur, vali
             <Champ nom="glucides" libelle="Glucides" unite="g" {...chiffre("g")} />
             <Champ nom="lipides" libelle="Lipides" unite="g" {...chiffre("l")} />
           </div>
+          {depart.origine === "off" && !depart.sorte && (
+            <p className="text-base text-muted-foreground">Valeurs d’Open Food Facts, remplies par ses utilisateurs. Compare avec l’étiquette.</p>
+          )}
         </fieldset>
         <Champ
           nom="portion"

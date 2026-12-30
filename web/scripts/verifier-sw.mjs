@@ -33,7 +33,11 @@ if (!adresses.some((adresse) => adresse.startsWith("/_next/static/")))
   erreurs.push("Aucun fichier commun trouvé : le contrôle ne lit plus rien.");
 
 const source = lire("src/app/sw.ts").replace(/\/\/.*$/gm, "");
-const strategie = source.match(STRATEGIES_INTERDITES);
+// Une seule exception : le lecteur de code-barres, deux fichiers communs
+const EXCEPTION = 'matcher: ({ url, sameOrigin }) => sameOrigin && LECTEUR.includes(url.pathname),\n      handler: new NetworkFirst(';
+if (source.split(EXCEPTION).length !== 2 || !source.includes('const LECTEUR = ["/scan/lecteur.js", "/scan/zxing_reader.wasm"];'))
+  erreurs.push("La règle du lecteur de code-barres a changé : à relire.");
+const strategie = source.replace(EXCEPTION, "").replace(/^import .*$/gm, "").match(STRATEGIES_INTERDITES);
 if (strategie) erreurs.push(`Stratégie de cache interdite : ${strategie[1]}`);
 
 if (erreurs.length > 0) {
