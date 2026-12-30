@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ApercuReferences } from "@/components/sport/reglages/apercu-references";
 import { ChampsReferences } from "@/components/sport/reglages/champs-references";
-import { FormulaireReglage } from "@/components/sport/reglages/formulaire-reglage";
+import { FormulairePanneau } from "@/components/formulaire-panneau";
 import { useEnregistrer } from "@/lib/donnees/use-enregistrer";
 import { demandesReferences, lireReferences, textesReferences, type TextesReferences } from "@/lib/sport/reglages";
 import type { LigneReference } from "@/lib/sport/ranger-sport";
@@ -29,12 +29,12 @@ export function PanneauReferences({ compte, d, lignes, niveau, aujourdhui, fini 
   }
 
   return (
-    <FormulaireReglage attente={attente} erreur={erreur ?? message.erreur} enregistrer={valider} changer={(champs) => {
+    <FormulairePanneau attente={attente} erreur={erreur ?? message.erreur} enregistrer={valider} changer={(champs) => {
       setErreur(undefined);
       setTextes(enTextes(champs));
     }}>
       <ChampsReferences textes={avant} />
       <ApercuReferences textes={textes} niveau={niveau} />
-    </FormulaireReglage>
+    </FormulairePanneau>
   );
 }

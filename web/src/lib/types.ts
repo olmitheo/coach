@@ -177,6 +177,8 @@ export type Seance = {
   whoop?: SeanceWhoop;
   /** Séance Whoop gardée en plus de la séance prévue */
   enPlus?: boolean;
+  /** L'heure où elle a été notée : dans quel ordre rejouer les références */
+  noteeLe?: string;
 };
 
 export type LigneExercice = { id: string; series?: number; reps?: string; repos?: number; duree?: number };

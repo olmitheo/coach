@@ -28,6 +28,10 @@ export type SportCompte = {
 };
 export const SPORT_VIDE: SportCompte = { seances: [], tournois: [], plansSport: {}, semainesLe: {}, references: [] };
 
+/** Dans l'ordre des jours, puis dans celui où elles ont été notées : le même sur tous les appareils */
+export const rangerSeances = (seances: Seance[]): Seance[] =>
+  [...seances].sort((a, b) => a.date.localeCompare(b.date) || Date.parse(a.noteeLe ?? a.date) - Date.parse(b.noteeLe ?? b.date) || (a.id < b.id ? -1 : 1));
+
 /** L'écran remonte de 8 semaines, plus une de marge pour le fuseau */
 const SEMAINES_COMPLETES = 9;
 

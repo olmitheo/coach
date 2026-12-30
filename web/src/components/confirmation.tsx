@@ -1,10 +1,10 @@
 import { useId } from "react";
 import { Button } from "@/components/ui/button";
 
-type Props = { titre: string; texte: string; oui: string; confirmer: () => void; annuler: () => void };
+type Props = { titre: string; texte: string; oui: string; non?: string; confirmer: () => void; annuler: () => void };
 
 /** Une question avant d'effacer. À afficher seulement quand elle est posée. */
-export function Confirmation({ titre, texte, oui, confirmer, annuler }: Props) {
+export function Confirmation({ titre, texte, oui, non = "Annuler", confirmer, annuler }: Props) {
   const id = useId();
   return (
     <dialog
@@ -25,7 +25,7 @@ export function Confirmation({ titre, texte, oui, confirmer, annuler }: Props) {
         <p className="text-base">{texte}</p>
         <div className="flex flex-col gap-2">
           <Button variant="destructive" onClick={confirmer}>{oui}</Button>
-          <Button data-annuler variant="outline" onClick={annuler}>Annuler</Button>
+          <Button data-annuler variant="outline" onClick={annuler}>{non}</Button>
         </div>
       </div>
     </dialog>

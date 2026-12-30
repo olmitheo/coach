@@ -24,6 +24,7 @@ Les avis et la dernière fois d'une recette, le placard et les quantités corrig
 - **Références** (charges, allures) et **séance en cours** ont leurs tables : le sport n'écrit jamais dans le profil, qui ne passe pas par la file.
 - **Saisie d'une référence** (page Mon sport) : seuls les champs touchés partent. Un champ vidé oublie aussi la valeur apprise en séance. Le jour du changement se déduit de la table (`dateReferences()`), jamais du profil.
 - **Les autres réglages** du sport sont dans le profil : ils demandent Internet, avec `useChangerProfil()`.
+- **Une séance notée** (`lib/sport/noter.ts`) : la séance part dans `seances_sport`, ce qu'elle apprend dans la colonne `seance` de `references_sport`. `noteeLe` donne l'ordre pour rejouer les références quand une séance est annulée (`apprises.ts`). La semaine n'est jamais envoyée avec : elle se refait toute seule.
 - **La semaine** est préparée par le téléphone, avec `creer` et `ajuster` comme les menus. Jamais `poser`.
 - Chaque semaine garde une **empreinte** (`lib/sport/empreinte.ts`) : un résumé des séances notées, tournois, réglages, pause et phase qui ont servi à la construire. Si elle ne correspond plus, `majSemaines()` refait la suite, même quand le changement vient d'un autre appareil. Un nouveau réglage qui change la semaine doit entrer dans l'empreinte.
 - Une semaine sans empreinte (venue de l'ancienne appli) la reçoit sans être refaite.

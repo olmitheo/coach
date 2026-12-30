@@ -1,3 +1,4 @@
+import type { ReactNode } from "react";
 import { Info } from "@/components/info";
 import { ExplicationTest } from "@/components/sport/explication-test";
 import { libelleJour } from "@/lib/calculs/journal";
@@ -6,10 +7,10 @@ import { alerteDouleur, allureAffichee, pourquoiSeance, resumeSeance } from "@/l
 import { referenceSport } from "@/lib/sport/references";
 import type { DonneesSport, SeancePrevue } from "@/lib/types";
 
-type Props = { d: DonneesSport; adapt: Adaptation; seance: SeancePrevue | undefined; jour: string; aujourdhui: string };
+type Props = { d: DonneesSport; adapt: Adaptation; seance: SeancePrevue | undefined; jour: string; aujourdhui: string; /** Les boutons pour la noter */ children?: ReactNode };
 
 /** La séance du jour choisi : son nom, sa durée, son allure, sa consigne */
-export function CarteSeance({ d, adapt, seance: s, jour, aujourdhui }: Props) {
+export function CarteSeance({ d, adapt, seance: s, jour, aujourdhui, children }: Props) {
   const resume = s && resumeSeance(s);
   const pourquoi = s ? pourquoiSeance(s) : [];
   const alerte = s && alerteDouleur(d, s, jour);
@@ -30,6 +31,7 @@ export function CarteSeance({ d, adapt, seance: s, jour, aujourdhui }: Props) {
         </p>
       ))}
       {s?.description && <p className="text-base">{s.description}</p>}
+      {children}
       {s?.type === "test" && <ExplicationTest d={d} seance={s} />}
     </section>
   );

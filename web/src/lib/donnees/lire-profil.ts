@@ -14,7 +14,7 @@ import { formeProfil } from "@/lib/formes/profil";
 import { formeDonneesWhoop, formeReferenceCourse, formeReferenceMuscu, formeSeance, formeSemaineSport } from "@/lib/formes/sport";
 import { formeFlamme } from "@/lib/formes/suivi";
 import { exigerUtilisateur } from "@/lib/session";
-import { CLE_COURSE, rangerSemaines, type SportCompte } from "@/lib/sport/ranger-sport";
+import { CLE_COURSE, rangerSeances, rangerSemaines, type SportCompte } from "@/lib/sport/ranger-sport";
 import { creerClient } from "@/lib/supabase/server";
 import type { Aliment, Flamme, JournalNote, LigneWhoop, Menus, Pesee, Plat, Profil, Recent } from "@/lib/types";
 
@@ -162,7 +162,7 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
     }),
     menusLe: Object.fromEntries(jours.map((j) => [j.jour, j.modifie_le])),
     sport: {
-      seances: exiger("Séances", z.array(z.object({ donnees: formeSeance })), seances.lignes).map((l) => l.donnees),
+      seances: rangerSeances(exiger("Séances", z.array(z.object({ donnees: formeSeance })), seances.lignes).map((l) => l.donnees)),
       tournois: exiger("Tournois", z.array(jour).nullish(), donnees.tournois) ?? [],
       ...rangerSemaines(exiger("Semaines de sport", formeSemaines, semaines.data), cleDepuisDate(new Date())),
       references: exiger("Références", formeReferences, references.data),
