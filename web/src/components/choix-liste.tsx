@@ -13,7 +13,7 @@ type Props = {
 export function ChoixListe({ nom, legende, legendeCachee, options, valeur }: Props) {
   return (
     <fieldset className="flex flex-col gap-2">
-      <legend className={legendeCachee ? "sr-only" : "mb-2 text-[15px] font-medium"}>
+      <legend className={legendeCachee ? "sr-only" : "mb-2 text-base font-medium"}>
         {legende}
       </legend>
       {Object.entries(options).map(([id, { nom: libelle, detail }]) => (
@@ -29,9 +29,9 @@ export function ChoixListe({ nom, legende, legendeCachee, options, valeur }: Pro
             className="size-5 shrink-0 accent-primary"
           />
           <span className="min-w-0">
-            <span className="block text-[15px] font-medium">{libelle}</span>
+            <span className="block text-base font-medium">{libelle}</span>
             {detail && (
-              <span className="block text-sm text-muted-foreground">{detail}</span>
+              <span className="block text-base text-muted-foreground">{detail}</span>
             )}
           </span>
         </label>

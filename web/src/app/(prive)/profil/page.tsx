@@ -6,6 +6,7 @@ import { EntetePage } from "@/components/entete-page";
 import { InviteInstallation } from "@/components/invite-installation";
 import { PlanEtReponses } from "@/components/profil/plan-et-reponses";
 import { ReglagesProgramme } from "@/components/profil/reglages-programme";
+import { ResumeSport } from "@/components/profil/resume-sport";
 import { SectionCompte } from "@/components/section-compte";
 import { buttonVariants } from "@/components/ui/button";
 import { lireProfil } from "@/lib/donnees/lire-profil";
@@ -25,6 +26,7 @@ export default async function PageProfil() {
       {profil ? (
         <>
           <PlanEtReponses donnees={donnees} />
+          <ResumeSport serveur={donnees} />
           <ReglagesProgramme compte={compte} profil={profil} pesees={pesees} perso={perso} noms={nomsIngredients()} />
         </>
       ) : (

@@ -9,6 +9,7 @@ import { EtatEnvoi } from "@/components/hors-ligne/etat-envoi";
 import { SansCopie } from "@/components/hors-ligne/sans-copie";
 import { Synchro } from "@/components/hors-ligne/synchro";
 import { PlanEtReponses } from "@/components/profil/plan-et-reponses";
+import { ReglagesSport } from "@/components/sport/reglages/reglages-sport";
 import { Sport } from "@/components/sport/sport";
 import { Suivi } from "@/components/suivi/suivi";
 import { useCheminReel } from "@/lib/chemin-reel";
@@ -28,7 +29,13 @@ const ECRANS: Record<string, ReactNode> = {
   "/sport": (
     <>
       <EntetePage titre="Sport" sousTitre="Ta semaine, jour par jour" rechargement />
-      <Sport />
+      <Sport rechargement />
+    </>
+  ),
+  "/sport/reglages": (
+    <>
+      <EntetePage titre="Mon sport" sousTitre="Sans Internet, seules tes charges et allures se changent" retour={{ href: "/sport", nom: "Sport" }} avecProfil={false} rechargement />
+      <ReglagesSport rechargement />
     </>
   ),
   "/suivi": (

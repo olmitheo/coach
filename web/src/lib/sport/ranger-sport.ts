@@ -1,4 +1,4 @@
-import { ajouterJours, lundiDe } from "@/lib/calculs/dates";
+import { ajouterJours, cleDepuisDate, lundiDe } from "@/lib/calculs/dates";
 import type { DonneesSport, PlanSemaine, PlansSport, Profil, ReferenceMuscu, ReferencesSport, Seance, SeancePrevue } from "@/lib/types";
 
 // Ranger le sport lu dans le compte.
@@ -71,8 +71,21 @@ export function composerReferences(lignes: LigneReference[]): ReferencesSport {
   return refs;
 }
 
+/**
+ * Le jour où les références ont été changées à la main : une séance test faite depuis n'est pas redemandée.
+ * Il vient de la table, pas du profil. ancien : celui noté par l'ancienne appli.
+ */
+export function dateReferences(lignes: LigneReference[], ancien?: string): string | undefined {
+  const jours = lignes.map((l) => (l.saisie ? l.saisie.date : l.saisie_le ? cleDepuisDate(new Date(l.saisie_le)) : undefined));
+  return [ancien, ...jours].filter((j): j is string => !!j).sort().at(-1);
+}
+
 /** Ce dont les calculs du sport ont besoin. Les références viennent de leur table, jamais du profil. */
 export function donneesSport(profil: Profil, { seances, tournois, plansSport, references }: SportCompte): DonneesSport {
   const r = profil.sportReglages;
-  return { profil: r ? { ...profil, sportReglages: { ...r, references: composerReferences(references) } } : profil, seances, tournois, plansSport };
+  return {
+    profil: r ? { ...profil, sportReglages: { ...r, references: composerReferences(references), referencesDate: dateReferences(references, r.referencesDate) } } : profil,
+    seances, tournois, plansSport,
+    referencesSaisies: references.filter((l) => l.saisie_le).map((l) => `${l.cle}:${l.saisie ? "oui" : "non"}`).sort(),
+  };
 }
