@@ -2,10 +2,10 @@ import { IDBFactory } from "fake-indexeddb";
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rangerJournal, type LigneCompte } from "@/lib/calculs/journal";
-import { rangerMenus } from "@/lib/calculs/ranger-menus";
+import { lireCleCourse, rangerMenus } from "@/lib/calculs/ranger-menus";
 import type { DonneesProfil } from "@/lib/donnees/lire-profil";
 import { formeEnvoi, type Modification } from "@/lib/formes/modifications";
-import { demandesAuto } from "@/lib/menus/demandes";
+import { demandeCourse, demandesAuto } from "@/lib/menus/demandes";
 import type { Flamme, JourMenu, Profil } from "@/lib/types";
 
 // La file d'attente et la copie, avec un faux téléphone et un faux compte qui suit les règles de la base :
@@ -26,6 +26,7 @@ class FauxServeur {
   blocs: Record<string, { profil: Profil; flamme: Flamme }> = { [A]: { profil, flamme }, [B]: { profil, flamme } };
   refuserKg: number | null = null;
   jours: Record<string, Map<string, { quand: number; v: JourMenu }>> = { [A]: new Map(), [B]: new Map() };
+  courses: Record<string, Map<string, { quand: number; g: number }>> = { [A]: new Map(), [B]: new Map() };
 
   repondre = async (_: string, options: { body: string }): Promise<Response> => {
     if (this.mode === "coupe") throw new TypeError("Failed to fetch");
@@ -43,6 +44,12 @@ class FauxServeur {
     const quand = Math.min(Date.parse(m.quand), this.heure);
     if (m.table === "profils") {
       Object.assign(this.blocs[compte], { [m.cle]: m.valeur });
+      return "faite";
+    }
+    if (m.table === "courses") {
+      const avant = this.courses[compte].get(m.cle);
+      if (avant && avant.quand >= quand) return "ignoree";
+      this.courses[compte].set(m.cle, { quand, g: m.valeur.grammes });
       return "faite";
     }
     if (m.table === "menus_jours") {
@@ -77,7 +84,7 @@ class FauxServeur {
     return { compte: this.connecte, lueLe: new Date(this.heure).toISOString(), pesees: this.pesees(this.connecte), garde: {}, whoop: [], perso: [], poidsUnites: {}, recents: [], plats: [], favoris: [],
       journal: rangerJournal([...this.repas[this.connecte]].flatMap(([id, l]) => (l.valeur ? [{ id, ...l.valeur }] : []))), journalDepuis: "2026-10-29",
       creatine: { suivie: true, jours: [] },
-      menus: rangerMenus({ jours: [...this.jours[this.connecte]].map(([jour, j]) => ({ jour, donnees: j.v })), recettes: [], aliments: [], courses: [] }),
+      menus: rangerMenus({ jours: [...this.jours[this.connecte]].map(([jour, j]) => ({ jour, donnees: j.v })), recettes: [], aliments: [], courses: [...this.courses[this.connecte]].map(([cle, c]) => ({ lundi: lireCleCourse(cle)[0], aliment_id: lireCleCourse(cle)[1], grammes: c.g })) }),
       menusLe: Object.fromEntries([...this.jours[this.connecte]].map(([jour, j]) => [jour, new Date(j.quand).toISOString()])), ...structuredClone(this.blocs[this.connecte]) };
   };
 }
@@ -111,6 +118,11 @@ async function ouvrir(disque = new IDBFactory()) {
       const { copie, file } = magasin.lireEtat();
       return copie && (appliquer(copie, file).journal["2026-12-28"]?.dejeuner ?? []).map((l) => [l.id, l.mange]);
     },
+    pris: () => {
+      const { copie, file } = magasin.lireEtat();
+      return copie && appliquer(copie, file).menus.courses["2026-12-28"];
+    },
+    cocher: (aliment: string, grammes: number) => magasin.ajouter(A, [demandeCourse("2026-12-28", aliment, grammes)]),
     /** Le plat du dîner de ce jour, à l'écran */
     diner: () => {
       const { copie, file } = magasin.lireEtat();
@@ -468,6 +480,43 @@ describe("les menus", () => {
     await t.vider(A);
     await t.synchroniser("2026-12-28");
     expect([t.diner(), t.lireEtat().file.length]).toEqual(["skyr-muesli", 0]);
+  });
+});
+
+describe("les courses", () => {
+  it("cochées au magasin sans réseau, appli fermée puis rouverte : rien ne se perd", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    serveur.mode = "coupe";
+    await t.cocher("riz", 300);
+    await t.cocher("lait", 1000);
+    await t.cocher("riz", 0); // coché par erreur
+    await t.vider(A);
+    const rouvert = await ouvrir(t.disque);
+    expect([rouvert.pris(), rouvert.aEnvoyer()]).toEqual([{ lait: 1000 }, 2]);
+    serveur.mode = "normal";
+    serveur.heure += 60_000;
+    await rouvert.vider(A);
+    await rouvert.synchroniser("2026-12-28");
+    expect([rouvert.pris(), rouvert.lireEtat().file.length]).toEqual([{ lait: 1000 }, 0]);
+  });
+  it("à deux téléphones : deux articles s'additionnent, le même suit le plus récent", async () => {
+    const un = await ouvrir();
+    await un.synchroniser("2026-12-28");
+    const deux = await ouvrir();
+    await deux.synchroniser("2026-12-28");
+    await un.cocher("riz", 300);
+    await un.cocher("lait", 1000);
+    horloge("2026-12-28T10:30:00.000Z");
+    serveur.heure = Date.parse("2026-12-28T10:30:00.000Z");
+    await deux.cocher("riz", 0);
+    await deux.cocher("oeufs", 360);
+    await deux.vider(A);
+    await un.vider(A);
+    await un.synchroniser("2026-12-28");
+    await deux.synchroniser("2026-12-28");
+    expect(un.pris()).toEqual({ lait: 1000, oeufs: 360 });
+    expect(deux.pris()).toEqual(un.pris());
   });
 });
 

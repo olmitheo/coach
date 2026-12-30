@@ -1,12 +1,16 @@
 import { ChangerPlat } from "@/components/menus/changer-plat";
 import type { Temps } from "@/components/menus/choix-temps";
+import { ListeCourses } from "@/components/menus/liste-courses";
 import { MaSemaine } from "@/components/menus/ma-semaine";
+import { MonPlacard } from "@/components/menus/mon-placard";
 import { PanneauRecette } from "@/components/menus/panneau-recette";
+import { PlatsPlacard } from "@/components/menus/plats-placard";
 import { planDuJour } from "@/lib/calculs/calories";
 import { useEnregistrer } from "@/lib/donnees/use-enregistrer";
 import { quandMenus } from "@/lib/donnees/use-menus";
 import type { Navigation } from "@/lib/etapes";
-import { demandePlat, demandesStyle } from "@/lib/menus/demandes";
+import { kcalLignes } from "@/lib/menus/base";
+import { demandeCourse, demandeMaison, demandePlat, demandesStyle } from "@/lib/menus/demandes";
 import { changerModeMenus, type PlatPropose } from "@/lib/menus/semaine";
 import type { DonneesMenus, ModeMenus, RepasId, RepasPrevu } from "@/lib/types";
 
@@ -16,6 +20,9 @@ export type EtapeMenu = { menu: true } & (
   /** choix : le plat à enregistrer si on le choisit. Sans lui, on lit seulement. */
   | { vue: "recette"; plat: PlatPropose; choix?: { jour: string; repas: RepasId; prevu: RepasPrevu } }
   | { vue: "changer"; jour: string; repas: RepasId; temps: Temps; graine: string }
+  | { vue: "courses"; lundi: string }
+  | { vue: "placard" }
+  | { vue: "platsPlacard"; repas?: RepasId }
 );
 
 type Props = {
@@ -33,7 +40,10 @@ export function PanneauxMenus({ compte, d, aujourdhui, etape, etapes, voirJour }
   const { attente, message, enregistrer } = useEnregistrer(compte);
 
   const prevoir = (jour: string, repas: RepasId, plat: RepasPrevu | null) =>
-    void enregistrer([demandePlat(d.menus, jour, repas, plat, planDuJour(d, aujourdhui).cible)], "", fermer);
+    void enregistrer([
+      ...(plat && d.menus.mode === "sans" ? [{ table: "profils", action: "poser", cle: "styleMenus", valeur: "mixte" } as const] : []), // un plat prévu réactive les menus
+      demandePlat(d.menus, jour, repas, plat, planDuJour(d, aujourdhui).cible),
+    ], "", fermer);
 
   function changerStyle(mode: ModeMenus) {
     const apres = changerModeMenus(d, quandMenus(aujourdhui, crypto.randomUUID()), mode);
@@ -75,6 +85,41 @@ export function PanneauxMenus({ compte, d, aujourdhui, etape, etapes, voirJour }
         />
       );
     }
+    case "courses":
+      return (
+        <ListeCourses
+          d={d}
+          aujourdhui={aujourdhui}
+          lundi={etape.lundi}
+          changerSemaine={(lundi) => remplacer({ ...etape, lundi })}
+          cocher={(aliment, grammes) => void enregistrer([demandeCourse(etape.lundi, aliment, grammes)], "")}
+          erreur={message.erreur}
+          fermer={fermer}
+        />
+      );
+    case "placard":
+      return (
+        <MonPlacard
+          d={d}
+          cocher={(aliment, maison) => void enregistrer([demandeMaison(aliment, maison)], "")}
+          proposer={() => avancer({ menu: true, vue: "platsPlacard" })}
+          erreur={message.erreur}
+          fermer={fermer}
+        />
+      );
+    case "platsPlacard":
+      return (
+        <PlatsPlacard
+          d={d}
+          aujourdhui={aujourdhui}
+          repas={etape.repas}
+          changerRepas={(repas) => remplacer({ ...etape, repas })}
+          ouvrir={({ r, lignes }, repas) =>
+            avancer({ menu: true, vue: "recette", plat: { r, lignes }, choix: { jour: aujourdhui, repas, prevu: { r: r.id, k: Math.round(kcalLignes(lignes)), lignes, fixe: true } } })}
+          retour={reculer}
+          fermer={fermer}
+        />
+      );
     case "recette": {
       const { plat, choix } = etape;
       return (

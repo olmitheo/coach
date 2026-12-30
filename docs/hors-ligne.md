@@ -16,6 +16,7 @@ La semaine est préparée par le téléphone, à l'ouverture de Repas. Deux acti
 - **`ajuster`** (objectif, refus ou allergie changés) : daté juste après la version de départ du jour. Un plat choisi à la main ailleurs entre-temps reste le plus récent.
 
 Si le compte garde une autre version, le téléphone relit le compte, sans message : personne n'avait rien demandé.
+Une case des courses contient la quantité prise, pas un simple oui : si un plat changé en demande plus, l'article revient « à prendre ». Décocher enregistre 0 gramme.
 Les avis et la dernière fois d'une recette, le placard et les quantités corrigées d'un aliment ont chacun leur heure.
 
 ## La protection de /offline
