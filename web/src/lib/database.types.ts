@@ -243,6 +243,34 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"references_sport": {
+                  Row: {
+                    "cle": string,"saisie": Json | null,"saisie_le": string | null,"seance": Json | null,"seance_le": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "cle": string,"saisie"?: Json | null,"saisie_le"?: string | null,"seance"?: Json | null,"seance_le"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "cle"?: string,"saisie"?: Json | null,"saisie_le"?: string | null,"seance"?: Json | null,"seance_le"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"seance_en_cours": {
+                  Row: {
+                    "donnees": NonNullable<Json>,"modifie_le": string,"seance_id": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "donnees": NonNullable<Json>,"modifie_le"?: string,"seance_id": string,"user_id"?: string
+                  }
+                  Update: {
+                    "donnees"?: NonNullable<Json>,"modifie_le"?: string,"seance_id"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"seances_sport": {
                   Row: {
                     "donnees": NonNullable<Json>,"id": string,"jour": string,"modifie_le": string,"user_id": string

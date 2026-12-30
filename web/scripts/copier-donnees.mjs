@@ -224,6 +224,30 @@ async function rangerMenus(cible) {
   return nombres;
 }
 
+/**
+ * L'ancienne appli gardait les références (charges, allures) dans le profil ; la nouvelle a une ligne par exercice
+ * et une pour la course. Une charge apprise en séance et une charge saisie ont chacune leur colonne.
+ */
+async function rangerReferences(cible) {
+  await cible.query(`
+    create temp view anciennes_references as
+      select user_id, 'course' as cle, donnees #> '{profil,sportReglages,references,course}' as v from public.profils
+      union all
+      select user_id, m.key, m.value from public.profils,
+        jsonb_each(case when jsonb_typeof(donnees #> '{profil,sportReglages,references,muscu}') = 'object'
+          then donnees #> '{profil,sportReglages,references,muscu}' else '{}' end) as m;
+    insert into public.references_sport (user_id, cle, saisie, saisie_le, seance, seance_le)
+      select user_id, cle, case when not apprise then v end, case when not apprise then now() end, case when apprise then v end, case when apprise then now() end
+      from (select *, coalesce(v ->> 'source' = 'seance', false) as apprise from anciennes_references where jsonb_typeof(v) = 'object' and v <> '{}') as r`);
+  const { rows } = await cible.query(`
+    select (select count(*)::int from public.references_sport) as n,
+      not exists ((select user_id, cle, v from anciennes_references where jsonb_typeof(v) = 'object' and v <> '{}')
+                  except all (select user_id, cle, coalesce(saisie, seance) from public.references_sport)) as identiques`);
+  if (!rows[0].identiques) throw new Refus("Des références sont différentes après le rangement.");
+  await cible.query("update public.profils set donnees = donnees #- '{profil,sportReglages,references}' where donnees #> '{profil,sportReglages,references}' is not null");
+  return rows[0].n;
+}
+
 async function copier(source, cible) {
   for (const client of [source, cible]) {
     await client.query("set datestyle to 'ISO, YMD'; set timezone to 'UTC'; set intervalstyle to 'postgres'");
@@ -259,13 +283,14 @@ async function copier(source, cible) {
   }
   const creatine = await rangerCreatine(cible);
   const menus = await rangerMenus(cible);
+  const references = await rangerReferences(cible);
 
   const laissees = [];
   for (const table of NON_COPIEES) laissees.push({ table, n: await compter(source, table) });
 
   await cible.query("commit");
   await source.query("rollback");
-  return { bilan, laissees, creatine, menus };
+  return { bilan, laissees, creatine, menus, references };
 }
 
 /** Le message de Postgres peut citer une ligne : on ne garde que le code et les noms. */
@@ -287,11 +312,12 @@ try {
     ouverts.push(client);
     await client.connect();
   }
-  const { bilan, laissees, creatine, menus } = await copier(...ouverts);
+  const { bilan, laissees, creatine, menus, references } = await copier(...ouverts);
   for (const { table, n } of bilan) console.log(`${table} : ${n} ligne(s), identique`);
   for (const { table, n } of laissees) console.log(`${table} : ${n} ligne(s), non copiée exprès`);
   console.log(`Créatine : ${creatine} jour(s) rangé(s) dans public.creatine_jours`);
   console.log(`Menus : ${menus.jours} jour(s), ${menus.recettes} recette(s), ${menus.aliments} aliment(s) et ${menus.articles} article(s) rangés dans leurs tables`);
+  console.log(`Références du sport : ${references} rangée(s) dans public.references_sport`);
   console.log("Copie terminée et vérifiée.");
 } catch (erreur) {
   console.error(decrire(erreur));

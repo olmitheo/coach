@@ -64,6 +64,13 @@ Différence **voulue**, décidée le 30 décembre 2026. L'ancienne appli n'est p
 - Nouvelle appli : le réglage reste « Pas de menus ». Le plat est prévu pour ce jour-là seulement (`seul: true` dans `menus_jours`), et les plats d'avant l'arrêt restent cachés.
 - Une allergie ou un refus ajouté ensuite retire ce plat, sans en proposer un autre.
 
-## 6. Sans effet
+## 6. Annuler une séance ne rend pas l'ancienne charge de référence : correction acceptée, prévue en phase 6 (PR C)
+
+- **Le défaut** : noter une séance remplace la charge de référence de l'exercice (et ajuste l'allure facile). Annuler la séance l'efface de l'historique, mais la référence reste. Une charge tapée par erreur continue donc d'influencer les séances suivantes.
+- **Recommandation** : à la suppression d'une séance, recalculer la référence avec les séances qui restent. S'il n'en reste aucune, revenir à la valeur saisie dans les réglages.
+- **Décision du 30 décembre 2026** : correction acceptée dans la nouvelle appli, avec un test. L'ancienne appli n'est pas modifiée.
+- La table `references_sport` le permet : la valeur saisie et celle apprise en séance y sont gardées séparément.
+
+## 7. Sans effet
 
 Un commentaire de l'ancien code annonce 49 exercices : il y en a 60.

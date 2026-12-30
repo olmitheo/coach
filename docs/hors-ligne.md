@@ -19,6 +19,15 @@ Si le compte garde une autre version, le téléphone relit le compte, sans messa
 Une case des courses contient la quantité prise, pas un simple oui : si un plat changé en demande plus, l'article revient « à prendre ». Décocher enregistre 0 gramme.
 Les avis et la dernière fois d'une recette, le placard et les quantités corrigées d'un aliment ont chacun leur heure.
 
+## Le sport
+
+- **Références** (charges, allures) et **séance en cours** ont leurs tables : le sport n'écrit jamais dans le profil, qui ne passe pas par la file.
+- **La semaine** est préparée par le téléphone, avec `creer` et `ajuster` comme les menus. Jamais `poser`.
+- Chaque semaine garde une **empreinte** (`lib/sport/empreinte.ts`) : un résumé des séances notées, tournois, réglages, pause et phase qui ont servi à la construire. Si elle ne correspond plus, `majSemaines()` refait la suite, même quand le changement vient d'un autre appareil. Un nouveau réglage qui change la semaine doit entrer dans l'empreinte.
+- Une semaine sans empreinte (venue de l'ancienne appli) la reçoit sans être refaite.
+- **Toutes les séances** sont dans la copie : les charges conseillées rejouent l'historique. Les semaines de plus de 9 semaines sont gardées sans leurs textes. Un an inventé pèse environ 260 Ko, soit 15 Ko une fois compressé.
+- Une séance finie, abandonnée ou annulée ne redevient jamais « en cours » : la base refuse, même si une série arrive en retard.
+
 ## La protection de /offline
 
 Les pages normales ont un nonce, un code neuf à chaque visite. `/offline` est gardée dans le téléphone : un nonce n'y changerait jamais.

@@ -39,6 +39,8 @@ insert into tests.cas values
   ('menus_recettes',    'perso',   'user_id, recette, avis',                $$'{u}', 'porridge', 1$$,                       'avis = -1'),
   ('menus_aliments',    'perso',   'user_id, aliment_id, maison',           $$'{u}', 'riz', true$$,                         'maison = false'),
   ('courses',           'perso',   'user_id, lundi, aliment_id, grammes',   $$'{u}', '2026-01-05', 'riz', 100$$,            'grammes = 0'),
+  ('references_sport',  'perso',   'user_id, cle, saisie',                  $$'{u}', 'squat-barre', '{"kg":60}'$$,        $$saisie = '{"kg":61}'$$),
+  ('seance_en_cours',   'perso',   'user_id, seance_id, donnees',           $$'{u}', 's9', '{}'$$,                            $$donnees = '{"x":1}'$$),
   ('coach_messages',    'perso',   'user_id, id, auteur, texte',            $$'{u}', 'm1', 'moi', 'Bonjour'$$,                 $$texte = 'x'$$),
   ('notif_abonnements', 'perso',   'user_id, endpoint, p256dh, auth',       $$'{u}', 'https://example.test', 'x', 'x'$$,       $$fuseau = 'x'$$),
   ('notif_prevues',     'perso',   'user_id, cle, type, quand, expire, fuseau, titre, texte, lien',

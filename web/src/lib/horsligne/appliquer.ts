@@ -6,13 +6,13 @@ import type { Modification } from "@/lib/formes/modifications";
 import type { Entree } from "./base";
 
 type TableMenus = "menus_jours" | "menus_recettes" | "menus_aliments" | "courses";
-type TableHorsLigne = "pesees" | "lignes_repas" | "creatine_jours" | "plats" | "favoris" | "aliments_perso" | TableMenus;
-type PartieHorsLigne = "creatine" | "recents" | "poidsUnites" | "styleMenus" | "coursesVues";
+type TableHorsLigne = "pesees" | "lignes_repas" | "creatine_jours" | "plats" | "favoris" | "aliments_perso" | "semaines_sport" | TableMenus;
+type PartieHorsLigne = "creatine" | "recents" | "poidsUnites" | "styleMenus" | "coursesVues" | "tournois";
 /** Ce que l'on peut changer sans réseau : l'écran sait l'afficher avant l'envoi */
 export type DemandeHorsLigne =
   | { [T in TableHorsLigne]: Extract<Demande, { table: T }> }[TableHorsLigne]
   | { [P in PartieHorsLigne]: Extract<Demande, { cle: P }> }[PartieHorsLigne]
-  | { table: Exclude<TableHorsLigne, "creatine_jours" | TableMenus>; action: "supprimer"; cle: string };
+  | { table: Exclude<TableHorsLigne, "creatine_jours" | "semaines_sport" | TableMenus>; action: "supprimer"; cle: string };
 
 /** Remplace à sa place, ou ajoute devant */
 function avec<T extends { id: string }>(liste: T[], x: T): T[] {
@@ -63,7 +63,14 @@ function appliquerUne(d: DonneesProfil, m: Modification): DonneesProfil {
     }
     case "courses":
       return { ...d, menus: poserCourse(d.menus, m.cle, m.valeur.grammes) };
+    case "semaines_sport": {
+      const { plansSport, semainesLe } = d.sport;
+      if (m.action === "creer" && plansSport[m.cle]) return d;
+      if (m.action === "ajuster" && (!plansSport[m.cle] || Date.parse(semainesLe[m.cle]) >= Date.parse(m.quand))) return d;
+      return { ...d, sport: { ...d.sport, plansSport: { ...plansSport, [m.cle]: m.valeur }, semainesLe: { ...semainesLe, [m.cle]: m.quand } } };
+    }
     case "profils":
+      if (m.cle === "tournois") return { ...d, sport: { ...d.sport, tournois: m.valeur } };
       if (m.cle === "styleMenus") return { ...d, menus: { ...d.menus, mode: m.valeur } };
       if (m.cle === "coursesVues") return { ...d, menus: { ...d.menus, coursesVues: m.valeur } };
       if (m.cle === "creatine") return { ...d, creatine: { ...d.creatine, suivie: m.valeur.suivie } };
@@ -89,7 +96,9 @@ function valeurDe(d: DonneesProfil, m: Modification): unknown {
       const [lundi, aliment] = lireCleCourse(m.cle);
       return d.menus.courses[lundi]?.[aliment];
     }
+    case "semaines_sport": return d.sport.plansSport[m.cle];
     case "profils":
+      if (m.cle === "tournois") return d.sport.tournois;
       if (m.cle === "styleMenus") return d.menus.mode;
       if (m.cle === "coursesVues") return d.menus.coursesVues;
       return m.cle === "creatine" ? d.creatine.suivie : m.cle === "recents" ? d.recents : m.cle === "poidsUnites" ? d.poidsUnites : undefined;
@@ -116,8 +125,8 @@ export const estDedans = (donnees: DonneesProfil, m: Modification): boolean =>
   !(m.action === "corriger" && valeurDe(donnees, m) === undefined)
   && enTexte(valeurDe(appliquerUne(donnees, m), m)) === enTexte(valeurDe(donnees, m));
 
-/** Un menu préparé par l'appli, pas par l'utilisateur. S'il n'est pas gardé, le compte en a un autre : il faut le relire. */
-export const automatique = (m: Modification) => m.table === "menus_jours" && m.action !== "poser";
+/** Un menu ou une semaine de sport préparés par l'appli, pas par l'utilisateur. Pas gardés : le compte en a d'autres, il faut le relire. */
+export const automatique = (m: Modification) => m.table === "semaines_sport" || (m.table === "menus_jours" && m.action !== "poser");
 /** Ni comptés, ni signalés s'ils se perdent : ce que l'appli note toute seule, et les aliments récents (un raccourci) */
 export const discrete = (m: Modification) =>
   automatique(m) || (m.table === "menus_recettes" && "mange" in m.valeur) || (m.table === "profils" && (m.cle === "recents" || m.cle === "coursesVues"));

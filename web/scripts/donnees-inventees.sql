@@ -16,6 +16,7 @@ select id::text, id, jsonb_build_object('sub', id, 'email', email), 'email', cre
 
 insert into public.profils (user_id, donnees)
 select id, jsonb_build_object('prenom', E'TEMOIN-SECRET « été » \\ "x" ''y''\nligne 2', 'vide', null, 'n', 1.10,
+  'profil', '{"sportReglages":{"seances":4,"references":{"course":{"temps5":1500.5,"date5":"2026-02-01"},"muscu":{"squat-barre":{"kg":62.5,"reps":8,"rir":2,"date":"2026-02-20","source":"seance"},"developpe-couche":{"kg":50,"reps":10,"source":"profil"}}}}}'::jsonb,
   'creatine', jsonb_build_object('suivie', true, 'jours', jsonb_build_array('2026-02-28', '2026-03-01')),
   'menus', '{"mode":"variete","coursesVues":"2026-02-23","avis":{"porridge":1,"dahl":-1},"mange":{"porridge":"2026-02-27","skyr-muesli":"2026-02-26"},
     "ajust":{"c9104":{"f":1.25,"date":"2026-02-22"},"c13005":{"f":0.8,"date":"2026-02-15"}},"placard":["c9104","c31008","c31008"],

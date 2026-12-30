@@ -11,9 +11,10 @@ import { formeAlimentPerso, formeLignesPlat, formeRecents } from "@/lib/formes/a
 import { facteur, formeJourMenu, formeStyleMenus } from "@/lib/formes/menus";
 import { formeLignesRepas } from "@/lib/formes/repas";
 import { formeProfil } from "@/lib/formes/profil";
-import { formeDonneesWhoop } from "@/lib/formes/sport";
+import { formeDonneesWhoop, formeReferenceCourse, formeReferenceMuscu, formeSeance, formeSemaineSport } from "@/lib/formes/sport";
 import { formeFlamme } from "@/lib/formes/suivi";
 import { exigerUtilisateur } from "@/lib/session";
+import { CLE_COURSE, rangerSemaines, type SportCompte } from "@/lib/sport/ranger-sport";
 import { creerClient } from "@/lib/supabase/server";
 import type { Aliment, Flamme, JournalNote, LigneWhoop, Menus, Pesee, Plat, Profil, Recent } from "@/lib/types";
 
@@ -45,6 +46,8 @@ export type DonneesProfil = {
   menus: Menus;
   /** L'heure de la dernière version de chaque jour de menu */
   menusLe: Record<string, string>;
+  /** Les séances notées, les semaines prévues, les tournois et les références */
+  sport: SportCompte;
 };
 
 const formePesees = z.array(z.object({ date: jour, kg: kilos }));
@@ -53,6 +56,10 @@ const formeJoursMenus = z.array(z.object({ jour, donnees: formeJourMenu, modifie
 const formeRecettesMenus = z.array(z.object({ recette: id, avis: z.number().nullable(), mange_le: jour.nullable() }));
 const formeAlimentsMenus = z.array(z.object({ aliment_id: id, maison: z.boolean().nullable(), facteur: facteur.nullable(), facteur_jour: jour.nullable() }));
 const formeCourses = z.array(z.object({ lundi: jour, aliment_id: id, grammes: z.number() }));
+const formeSemaines = z.array(z.object({ lundi: jour, donnees: formeSemaineSport, modifie_le: instant }));
+const reference = <C extends z.ZodType<string>, V extends z.ZodType>(cle: C, valeur: V) =>
+  z.object({ cle, saisie: valeur.nullable(), saisie_le: instant.nullable(), seance: valeur.nullable(), seance_le: instant.nullable() });
+const formeReferences = z.array(z.union([reference(z.literal(CLE_COURSE), formeReferenceCourse), reference(id.refine((x) => x !== CLE_COURSE), formeReferenceMuscu)]));
 const JOURS_DE_REPAS = 60;
 const JOURS_DE_MENUS = 15; // la semaine d'avant, plus de la marge pour le fuseau
 const PAR_PAGE = 1000;
@@ -81,6 +88,17 @@ async function lireRepas(supabase: Client, depuis: string) {
   return { erreur, lignes: lignes.filter((l) => l.jour > coupe), depuis: ajouterJours(coupe, 1) };
 }
 
+/** Toutes les séances notées : une seule oubliée changerait les charges conseillées */
+async function lireSeances(supabase: Client) {
+  const lignes: { donnees: unknown }[] = [];
+  for (;;) {
+    const page = await supabase.from("seances_sport").select("donnees").order("jour").order("id").range(lignes.length, lignes.length + PAR_PAGE - 1);
+    if (page.error) return { erreur: page.error, lignes };
+    lignes.push(...page.data);
+    if (page.data.length < PAR_PAGE) return { erreur: null, lignes };
+  }
+}
+
 export const lireProfil = cache(async (): Promise<DonneesProfil> => {
   const { id: compte } = await exigerUtilisateur();
   const supabase = await creerClient();
@@ -89,7 +107,7 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
   const debutWhoop = ajouterJours(cleDepuisDate(new Date()), -20);
   const debutRepas = ajouterJours(cleDepuisDate(new Date()), -JOURS_DE_REPAS);
   const debutMenus = ajouterJours(cleDepuisDate(new Date()), -JOURS_DE_MENUS);
-  const [bloc, pesees, whoop, perso, repas, creatine, plats, favoris, joursMenus, recettes, aliments, courses] = await Promise.all([
+  const [bloc, pesees, whoop, perso, repas, creatine, plats, favoris, joursMenus, recettes, aliments, courses, seances, semaines, references] = await Promise.all([
     supabase.from("profils").select("donnees").maybeSingle(),
     supabase.from("pesees").select("date:jour, kg").order("jour", { ascending: false }).limit(PESEES_MAX),
     supabase.from("whoop_donnees").select("type, whoop_id, jour, donnees").eq("type", "cycle").gte("jour", debutWhoop).limit(100),
@@ -103,9 +121,13 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
     supabase.from("menus_recettes").select("recette, avis, mange_le").order("recette").limit(PAR_PAGE),
     supabase.from("menus_aliments").select("aliment_id, maison, facteur, facteur_jour").order("aliment_id").limit(PAR_PAGE),
     supabase.from("courses").select("lundi, aliment_id, grammes").gte("lundi", debutMenus).order("lundi").order("aliment_id").limit(PAR_PAGE),
+    lireSeances(supabase),
+    supabase.from("semaines_sport").select("lundi, donnees, modifie_le").order("lundi", { ascending: false }).limit(PAR_PAGE),
+    supabase.from("references_sport").select("cle, saisie, saisie_le, seance, seance_le").order("cle").limit(PAR_PAGE),
   ]);
   const panne = bloc.error ?? pesees.error ?? whoop.error ?? perso.error ?? repas.erreur ?? creatine.error ?? plats.error ?? favoris.error
-    ?? joursMenus.error ?? recettes.error ?? aliments.error ?? courses.error;
+    ?? joursMenus.error ?? recettes.error ?? aliments.error ?? courses.error
+    ?? seances.erreur ?? semaines.error ?? references.error;
   if (panne) throw new Error(`Lecture du compte impossible (${panne.code})`);
 
   const donnees = exiger("Bloc du profil", z.record(z.string(), z.unknown()), bloc.data?.donnees ?? {});
@@ -139,5 +161,11 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
       courses: exiger("Courses", formeCourses, courses.data),
     }),
     menusLe: Object.fromEntries(jours.map((j) => [j.jour, j.modifie_le])),
+    sport: {
+      seances: exiger("Séances", z.array(z.object({ donnees: formeSeance })), seances.lignes).map((l) => l.donnees),
+      tournois: exiger("Tournois", z.array(jour).nullish(), donnees.tournois) ?? [],
+      ...rangerSemaines(exiger("Semaines de sport", formeSemaines, semaines.data), cleDepuisDate(new Date())),
+      references: exiger("Références", formeReferences, references.data),
+    },
   };
 });

@@ -3,29 +3,16 @@
 import { useEffect, useMemo } from "react";
 import { heureDuTelephone } from "@/lib/aujourdhui";
 import { donneesDuJour } from "@/lib/calculs/jour";
-import type { DemandeHorsLigne } from "@/lib/horsligne/appliquer";
-import { ajouter } from "@/lib/horsligne/magasin";
 import type { CompteAffiche } from "@/lib/horsligne/use-compte";
-import { vider } from "@/lib/horsligne/vider";
 import type { Quand } from "@/lib/menus/base";
 import { demandesAuto } from "@/lib/menus/demandes";
 import { hasardDe } from "@/lib/menus/hasard";
 import { majMenus } from "@/lib/menus/semaine";
 import type { DonneesMenus } from "@/lib/types";
-import { envoyer } from "./envoyer";
+import { garder } from "./garder";
 
 /** Le moment, pour les calculs des menus. graine : la même donne les mêmes plats. */
 export const quandMenus = (jour: string, graine: string): Quand => ({ jour, heure: heureDuTelephone(), hasard: hasardDe(graine) });
-
-/** Personne n'a rien demandé : pas de message. En cas d'échec, l'appli refera pareil à la prochaine ouverture. */
-async function garder(compte: string, demandes: DemandeHorsLigne[]) {
-  try {
-    await ajouter(compte, demandes);
-    void vider(compte);
-  } catch {
-    await envoyer(compte, demandes);
-  }
-}
 
 /**
  * Le compte avec ses menus à jour : la semaine est créée si besoin, et suit l'objectif, les refus et les allergies.

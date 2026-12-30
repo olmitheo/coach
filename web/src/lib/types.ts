@@ -217,6 +217,8 @@ export type PlanSemaine = {
   genere?: string;
   version?: number;
   choixRecup?: Record<string, "legere" | "normale">;
+  /** Un résumé de ce qui a servi à la construire, voir sport/empreinte.ts */
+  empreinte?: string;
 };
 /** Les semaines prévues, par lundi */
 export type PlansSport = Record<string, PlanSemaine>;
