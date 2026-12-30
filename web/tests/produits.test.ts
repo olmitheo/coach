@@ -7,6 +7,7 @@ import { formeAlimentPerso } from "@/lib/formes/aliments";
 import { formeModification, type Modification } from "@/lib/formes/modifications";
 import { appliquer, estDedans, nombreAEnvoyer } from "@/lib/horsligne/appliquer";
 import type { Entree } from "@/lib/horsligne/base";
+import { completerMenus } from "@/lib/menus/base";
 import { AncienMoteur, memeResultat } from "./ancien-moteur";
 import { ALIMENTS_INVENTES } from "./profils-inventes";
 
@@ -88,7 +89,7 @@ describe("un aliment créé", () => {
 describe("sans réseau : affiché avant l'envoi, reconnu ensuite", () => {
   const vide: DonneesProfil = {
     compte: "c", lueLe: "2026-12-28T10:00:00.000Z", profil: null, pesees: [], flamme: null, garde: {}, whoop: [], perso: [], journal: {}, journalDepuis: "2026-10-29",
-    creatine: { suivie: false, jours: [] }, poidsUnites: {}, recents: [], plats: [], favoris: ["vieux"],
+    creatine: { suivie: false, jours: [] }, poidsUnites: {}, recents: [], plats: [], favoris: ["vieux"], menus: completerMenus(), menusLe: {},
   };
   const commun = { id: "11111111-1111-4111-8111-111111111111", quand: "2026-12-28T11:00:00.000Z" };
   const file = (...m: Modification[]): Entree[] => m.map((modification, i) => ({ numero: i + 1, compte: "c", modification, etat: "attente" }));

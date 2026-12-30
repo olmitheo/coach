@@ -1,6 +1,6 @@
 import type { DonneesProfil } from "@/lib/donnees/lire-profil";
 import { preparer } from "@/lib/donnees/envoyer";
-import { dejaLue, estDedans, type DemandeHorsLigne } from "./appliquer";
+import { dejaLue, discrete, estDedans, type DemandeHorsLigne } from "./appliquer";
 import { avecBase, VERSION_COPIE, type Entree } from "./base";
 
 // L'état partagé par les écrans : ce qui est gardé dans le téléphone, relu après chaque changement.
@@ -66,7 +66,7 @@ export async function garderCopie(donnees: DonneesProfil) {
       if (!plusRecente) await t.objectStore("copie").put({ version: VERSION_COPIE, donnees }, "copie");
       for (const e of (await t.objectStore("file").getAll()) as Entree[])
         if (e.compte === donnees.compte && dejaLue(e, donnees.lueLe)) {
-          if (e.etat === "douteuse" && !estDedans(donnees, e.modification)) await t.objectStore("file").put({ ...e, etat: "ignoree" });
+          if (e.etat === "douteuse" && !discrete(e.modification) && !estDedans(donnees, e.modification)) await t.objectStore("file").put({ ...e, etat: "ignoree" });
           else await t.objectStore("file").delete(e.numero);
         }
       await t.done;

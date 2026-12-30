@@ -13,8 +13,10 @@ function suivreLeJour(prevenir: () => void) {
   };
 }
 
-const lireLeJour = () =>
-  momentLocal(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone).jour;
+const maintenant = () => momentLocal(new Date(), Intl.DateTimeFormat().resolvedOptions().timeZone);
+const lireLeJour = () => maintenant().jour;
+/** L'heure sur ce téléphone, de 0 à 23. Jamais pendant le rendu du serveur. */
+export const heureDuTelephone = () => maintenant().heure;
 
 /** Le jour qu'il est sur ce téléphone (« 2026-12-28 »). null tant que la page n'est pas affichée : le serveur vit en heure UTC. */
 export function useAujourdhui(): string | null {

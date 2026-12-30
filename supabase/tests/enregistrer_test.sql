@@ -45,7 +45,7 @@ select is_empty(
   'aucune fonction ouverte à tout le monde (PUBLIC)');
 
 select is(has_table_privilege(r, t, 'select, insert, update, delete, truncate'), false, t || ' : aucun droit pour ' || r)
-  from unnest(array['anon', 'service_role']) r, unnest(array['public.creatine_jours', 'public.suppressions']) t;
+  from unnest(array['anon', 'service_role']) r, unnest(array['public.creatine_jours', 'public.suppressions', 'public.menus_jours', 'public.menus_recettes', 'public.menus_aliments', 'public.courses']) t;
 
 select tests.devenir('anon');
 select throws_ok($$ select public.enregistrer_modifications('[]') $$, '42501', null, 'visiteur : enregistrer refusé');
@@ -113,13 +113,70 @@ select is(tests.envoyer(tests.m('pesees', 'poser', '2026-02-04', '{"kg":70}', -8
 select results_eq($$ select kg, modifie_le <= clock_timestamp() from public.pesees where jour = '2026-02-04' $$, 'values (72::numeric, true)', 'téléphone en avance : jamais une heure dans le futur');
 
 -- ------------------------------------------------------------
--- 6. B n'atteint rien de A
+-- 6. Les menus et les courses
+-- ------------------------------------------------------------
+reset role;
+create temp table jours (nom text primary key, v jsonb);
+insert into jours values ('un', '{"cible":2000,"repas":{"diner":{"r":"porridge"}}}'), ('deux', '{"cible":2000,"repas":{}}');
+grant select on jours to authenticated;
+create function tests.j(p_action text, p_jour text, p_nom text, p_age integer) returns text language sql as $$
+  select tests.envoyer(tests.m('menus_jours', p_action, p_jour, (select v from jours where nom = p_nom), p_age)) $$;
+create function tests.jour(p_jour date) returns text language sql as $$
+  select nom from jours join public.menus_jours on v = donnees where jour = p_jour $$;
+grant execute on function tests.j(text, text, text, integer), tests.jour(date) to authenticated;
+select tests.a();
+select is(tests.j('ajuster', (current_date + 1)::text, 'un', 90), 'ignoree', 'menus : ajuster un jour absent ne le crée pas');
+select is(tests.j('creer', (current_date + 1)::text, 'un', 90), 'faite', 'menus : la semaine est créée');
+select is(tests.j('creer', (current_date + 1)::text, 'deux', 10), 'ignoree', 'menus : un deuxième appareil ne la refait pas, même plus tard');
+select is(tests.jour(current_date + 1), 'un', 'menus : la première semaine est gardée');
+select is(tests.j('poser', (current_date + 1)::text, 'deux', 50), 'faite', 'menus : un plat changé à la main');
+select is(tests.j('ajuster', (current_date + 1)::text, 'un', 80), 'ignoree', 'menus : un ajustement parti d''une version plus ancienne ne gagne pas');
+select is(tests.jour(current_date + 1), 'deux', 'menus : le choix fait à la main est gardé');
+select is(tests.j('ajuster', (current_date + 1)::text, 'un', 40), 'faite', 'menus : un ajustement de la bonne version passe');
+select is(tests.j('poser', (current_date + 1)::text, 'deux', 60), 'ignoree', 'menus : un vieux choix en retard ne gagne pas');
+
+select is(tests.envoyer(tests.m('menus_recettes', 'poser', 'porridge', '{"mange":"2026-01-05"}', 90), tests.m('menus_recettes', 'poser', 'porridge', '{"avis":-1}', 80),
+  tests.m('menus_recettes', 'poser', 'porridge', '{"mange":"2026-01-03"}', 10), tests.m('menus_recettes', 'poser', 'porridge', '{"avis":1}', 85)),
+  'faite,faite,ignoree,ignoree', 'recettes : l''avis le plus récent et la dernière fois');
+select results_eq('select avis::int, mange_le from public.menus_recettes', $$ values (-1, '2026-01-05'::date) $$, 'recettes : noter un repas n''efface pas l''avis');
+select is(tests.envoyer(tests.m('menus_recettes', 'poser', 'porridge', '{"avis":0}', 5)), 'faite', 'recettes : retirer son avis');
+
+select is(tests.envoyer(tests.m('menus_aliments', 'poser', 'riz', '{"maison":true}', 50), tests.m('menus_aliments', 'poser', 'riz', '{"facteur":1.2,"jour":"2026-01-04"}', 90),
+  tests.m('menus_aliments', 'poser', 'riz', '{"maison":false}', 60), tests.m('menus_aliments', 'poser', 'riz', '{"facteur":0.8,"jour":"2026-01-11"}', 40)),
+  'faite,faite,ignoree,faite', 'aliments : le placard et les quantités ne se gênent pas');
+select results_eq('select maison, facteur, facteur_jour from public.menus_aliments', $$ values (true, 0.8, '2026-01-11'::date) $$, 'aliments : tout est gardé');
+
+reset role;
+create temp table lundi as select (date_trunc('week', current_date)::date)::text as cle;
+grant select on lundi to authenticated;
+select tests.a();
+select is(tests.envoyer(tests.m('courses', 'poser', cle || '|riz', '{"grammes":300}', 50), tests.m('courses', 'poser', cle || '|riz', '{"grammes":0}', 40),
+  tests.m('courses', 'poser', cle || '|riz', '{"grammes":300}', 45)), 'faite,faite,ignoree', 'courses : cocher, décocher') from lundi;
+select results_eq('select aliment_id, grammes from public.courses', $$ values ('riz', 0::numeric) $$, 'courses : décoché');
+
+select is(tests.envoyer(
+  tests.m('menus_jours', 'supprimer', '2026-01-01', null), tests.m('menus_jours', 'poser', '2026-01-01', '{"cible":1}'), tests.m('menus_jours', 'poser', '2026-01-01', null),
+  tests.m('menus_recettes', 'poser', 'x', '{"avis":5}'), tests.m('menus_recettes', 'poser', 'x', '{}'), tests.m('menus_recettes', 'creer', 'x', '{"avis":1}'),
+  tests.m('menus_aliments', 'poser', 'x', '{}'), tests.m('menus_aliments', 'poser', 'x', '{"facteur":1}'), tests.m('menus_aliments', 'poser', 'x', '{"facteur":9,"jour":"2026-01-04"}'),
+  tests.m('courses', 'poser', 'riz', '{"grammes":1}'), tests.m('courses', 'poser', '2026-01-06|riz', '{"grammes":1}'), tests.m('courses', 'poser', '2026-01-05|', '{"grammes":1}'),
+  tests.m('pesees', 'creer', '2026-01-01', '{"kg":70}'), tests.m('pesees', 'ajuster', '2026-01-01', '{"kg":70}')),
+  array_to_string(array_fill('refusee'::text, array[14]), ','), 'menus et courses : valeurs ou actions impossibles refusées');
+select is(tests.envoyer(tests.m('profils', 'poser', 'styleMenus', '"routine"'), tests.m('profils', 'poser', 'coursesVues', '"2026-01-05"')), 'faite,faite', 'profil : style des menus et courses vues');
+
+select is(tests.j('poser', (current_date - 61)::text, 'un', 30) || tests.envoyer(tests.m('courses', 'poser', '2026-01-05|riz', '{"grammes":5}', 30)), 'faitefaite', 'de vieux menus');
+select is(tests.envoyer(tests.m('favoris', 'poser', 'riz', '{}')), 'faite', 'l''envoi suivant');
+select is((select count(*)::int from public.menus_jours) + (select count(*)::int from public.courses), 2, 'menus et courses de plus de 60 jours effacés');
+
+-- ------------------------------------------------------------
+-- 7. B n'atteint rien de A
 -- ------------------------------------------------------------
 reset role;
 create function tests.contenu() returns text language sql as $$
   select md5(concat((select jsonb_agg(to_jsonb(x) order by id) from public.lignes_repas x), (select jsonb_agg(to_jsonb(x) order by jour) from public.pesees x),
     (select jsonb_agg(to_jsonb(x) order by id) from public.plats x), (select jsonb_agg(to_jsonb(x) order by aliment_id) from public.favoris x),
     (select jsonb_agg(to_jsonb(x) order by id) from public.aliments_perso x), (select jsonb_agg(to_jsonb(x) order by jour) from public.creatine_jours x),
+    (select jsonb_agg(to_jsonb(x) order by jour) from public.menus_jours x), (select jsonb_agg(to_jsonb(x) order by recette) from public.menus_recettes x),
+    (select jsonb_agg(to_jsonb(x) order by aliment_id) from public.menus_aliments x), (select jsonb_agg(to_jsonb(x) order by lundi, aliment_id) from public.courses x),
     (select jsonb_agg(to_jsonb(x)) from public.profils x), (select jsonb_agg(to_jsonb(x) order by nom_table, cle) from public.suppressions x)))
 $$;
 grant execute on function tests.contenu() to authenticated;
@@ -133,8 +190,17 @@ select is(tests.envoyer(tests.m(tab, 'supprimer', cle, null, 10)), 'ignoree', ta
 select is(tests.envoyer(tests.m(tab, 'poser', cle, deux || '{"user_id":"00000000-0000-4000-8000-00000000000a"}')), 'faite', tab || ' : B écrit la même clé, chez lui') from cas order by tab;
 select is(tests.envoyer(tests.m('profils', 'poser', 'profil', '{"age":99}')), 'faite', 'profils : B écrit le sien');
 select is((select count(*)::int from public.profils), 1, 'profils : B ne voit que le sien');
+select is(tests.j('ajuster', (current_date + 1)::text, 'deux', 0), 'ignoree', 'menus : B n''ajuste pas le jour de A');
+select is(tests.j('creer', (current_date + 1)::text, 'deux', 0), 'faite', 'menus : B crée le même jour, chez lui');
+select is(tests.envoyer(tests.m('menus_recettes', 'poser', 'porridge', '{"avis":1}'), tests.m('menus_aliments', 'poser', 'riz', '{"maison":false}'),
+  tests.m('courses', 'poser', (select cle from lundi) || '|riz', '{"grammes":9}')), 'faite,faite,faite', 'menus : B écrit les siens');
+select is((select count(*)::int from public.menus_jours) + (select count(*)::int from public.menus_recettes) + (select count(*)::int from public.menus_aliments)
+  + (select count(*)::int from public.courses), 4, 'menus : B ne voit que les siens');
 select lives_ok($$ select public.recommencer_installation('{"theme":"ciel"}') $$, 'B recommence son installation');
 select is((select count(*)::int from public.pesees) + (select count(*)::int from public.lignes_repas) + (select count(*)::int from public.creatine_jours), 0, 'recommencer : le suivi de B est effacé');
+select is((select count(*)::int from public.menus_jours) + (select count(*)::int from public.menus_recettes) + (select count(*)::int from public.menus_aliments)
+  + (select count(*)::int from public.courses), 0, 'recommencer : les menus et les courses de B sont effacés');
+select is(tests.j('creer', (current_date + 1)::text, 'un', 5), 'ignoree', 'recommencer : des menus d''avant ne reviennent pas');
 select is((select count(*)::int from public.plats) + (select count(*)::int from public.favoris) + (select count(*)::int from public.aliments_perso), 3, 'recommencer : plats, favoris et aliments perso de B gardés');
 select is((select donnees from public.profils), '{"theme":"ciel"}'::jsonb, 'recommencer : seul ce qui est gardé reste');
 select is(tests.envoyer(tests.m('pesees', 'poser', '2026-03-01', '{"kg":70}', 5), tests.m('profils', 'poser', 'profil', '{"age":99}', 5), tests.m('plats', 'poser', 'p7', '{"nom":"Vieux","lignes":[]}', 5)),

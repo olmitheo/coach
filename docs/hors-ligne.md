@@ -9,6 +9,15 @@
 
 Deux appareils changent la même ligne : la modification la plus récente gagne, et l'autre appareil le dit.
 
+## Les menus
+
+La semaine est préparée par le téléphone, à l'ouverture de Repas. Deux actions évitent que deux appareils se gênent :
+- **`creer`** : ajoute un jour seulement s'il n'existe pas. Deux appareils ne fabriquent donc pas deux semaines.
+- **`ajuster`** (objectif, refus ou allergie changés) : daté juste après la version de départ du jour. Un plat choisi à la main ailleurs entre-temps reste le plus récent.
+
+Si le compte garde une autre version, le téléphone relit le compte, sans message : personne n'avait rien demandé.
+Les avis et la dernière fois d'une recette, le placard et les quantités corrigées d'un aliment ont chacun leur heure.
+
 ## La protection de /offline
 
 Les pages normales ont un nonce, un code neuf à chaque visite. `/offline` est gardée dans le téléphone : un nonce n'y changerait jamais.

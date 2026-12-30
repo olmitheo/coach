@@ -68,7 +68,7 @@ before(async () => {
   await creer(SOURCE);
   // La source a la forme de l'ancien projet : sans les ajouts de la phase 5
   await dans(SOURCE, (c) => c.query(`
-    drop table public.creatine_jours, public.suppressions;
+    drop table public.creatine_jours, public.suppressions, public.menus_jours, public.menus_recettes, public.menus_aliments, public.courses;
     alter table public.profils drop column parties_le, drop column recommence_le;
     alter table public.favoris drop column modifie_le`));
   await dans(SOURCE, (c) => c.query(DONNEES));
@@ -85,8 +85,8 @@ test("copie tout à l'identique, sauf les tables à recréer", async () => {
   assert.equal(code, 0, sortie);
   // Comparaison écrite autrement que dans le script, pour ne pas partager ses erreurs
   for (const t of ["auth.users", "auth.identities", ...PERSONNELLES.map((n) => `public.${n}`)]) {
-    // Les jours de créatine ont changé de place, et la cible a des colonnes en plus : vérifiés plus bas
-    const nouvelles = { "public.profils": " - 'parties_le' - 'recommence_le' #- '{donnees,creatine,jours}'", "public.favoris": " - 'modifie_le'" }[t] ?? "";
+    // Les jours de créatine et les menus ont changé de place, et la cible a des colonnes en plus : vérifiés plus bas
+    const nouvelles = { "public.profils": " - 'parties_le' - 'recommence_le' #- '{donnees,creatine,jours}' #- '{donnees,menus}' #- '{donnees,styleMenus}' #- '{donnees,coursesVues}'", "public.favoris": " - 'modifie_le'" }[t] ?? "";
     const lire = (base) => dans(base, async (c) => (await c.query(`select (to_jsonb(t)${nouvelles})::text as l from ${t} t order by 1`)).rows);
     const [avant, apres] = [await lire(SOURCE), await lire(CIBLE)];
     assert.ok(avant.length >= 2, `${t} : pas assez de données d'essai`);
@@ -99,6 +99,15 @@ test("copie tout à l'identique, sauf les tables à recréer", async () => {
   assert.match(sortie, /Créatine : 4 jour/);
   assert.equal(await valeur(CIBLE, "select string_agg(jour::text || prise, ',' order by user_id, jour) from public.creatine_jours"), "2026-02-28true,2026-03-01true,2026-02-28true,2026-03-01true");
   assert.equal(await valeur(CIBLE, "select string_agg(distinct (donnees -> 'creatine')::text, '|') from public.profils"), '{"suivie": true}');
+  // Les menus : chaque chose dans sa table, et seulement le style dans le profil
+  assert.match(sortie, /Menus : 6 jour\(s\), 6 recette\(s\), 6 aliment\(s\) et 4 article\(s\)/);
+  const deA = (sql) => valeur(CIBLE, `${sql} and user_id::text like 'a%'`);
+  assert.equal(await deA("select string_agg(jour::text, ',' order by jour) from public.menus_jours where true"), "2026-02-27,2026-02-28,2026-03-02");
+  assert.deepEqual(await deA("select donnees from public.menus_jours where jour = '2026-02-27'"), { cible: 2100, repas: { diner: { k: 700, r: "dahl", lignes: [{ a: "c9104", g: 80 }], fixe: true } } });
+  assert.equal(await deA("select string_agg(concat_ws(':', recette, avis, mange_le), ',' order by recette) from public.menus_recettes where true"), "dahl:-1,porridge:1:2026-02-27,skyr-muesli:2026-02-26");
+  assert.equal(await deA("select string_agg(concat_ws(':', aliment_id, maison, facteur, facteur_jour), ',' order by aliment_id) from public.menus_aliments where true"), "c13005:0.8:2026-02-15,c31008:t,c9104:t:1.25:2026-02-22");
+  assert.equal(await deA("select string_agg(concat_ws(':', lundi, aliment_id, grammes), ',' order by aliment_id) from public.courses where true"), "2026-02-23:c13005:120.5,2026-02-23:c9104:300");
+  assert.equal(await deA("select concat_ws(',', donnees ->> 'styleMenus', donnees ->> 'coursesVues', donnees ? 'menus') from public.profils where true"), "variete,2026-02-23,f");
   // La RLS s'applique aux données copiées : B ne voit que les siennes
   await dans(CIBLE, async (c) => {
     await c.query(`begin; set local role authenticated; set local request.jwt.claims to '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}'`);
@@ -144,6 +153,24 @@ test("une valeur changée pendant la copie est détectée et tout est annulé", 
   const { code, sortie } = lancer();
   assert.equal(code, 1);
   assert.match(sortie, /public\.pesees est différente/);
+  await verifierCibleVide();
+});
+
+test("un menu impossible à ranger annule tout", async () => {
+  await dans(CIBLE, (c) => c.query("alter table public.courses add constraint panne check (grammes < 300)"));
+  const { code, sortie } = lancer();
+  assert.equal(code, 1);
+  assert.match(sortie, /code 23514, public\.courses\.panne/);
+  await verifierCibleVide();
+});
+
+test("un menu changé pendant le rangement est détecté", async () => {
+  await dans(CIBLE, (c) => c.query(`
+    create function public.abimer() returns trigger language plpgsql as $$ begin new.donnees := new.donnees || '{"cible":1}'; return new; end $$;
+    create trigger abimer before insert on public.menus_jours for each row execute function public.abimer()`));
+  const { code, sortie } = lancer();
+  assert.equal(code, 1);
+  assert.match(sortie, /Des menus sont différents/);
   await verifierCibleVide();
 });
 

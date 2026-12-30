@@ -13,7 +13,7 @@ import { ordreSuivant } from "@/lib/calculs/journal";
 import { REPAS } from "@/lib/calculs/noms-repas";
 import type { DonneesProfil } from "@/lib/donnees/lire-profil";
 import { useEnregistrer } from "@/lib/donnees/use-enregistrer";
-import type { useEtapes } from "@/lib/etapes";
+import type { Navigation } from "@/lib/etapes";
 import type { DemandeHorsLigne } from "@/lib/horsligne/appliquer";
 import type { Aliment, LigneJournal, Plat, RepasId } from "@/lib/types";
 
@@ -36,7 +36,7 @@ type Props = {
   jour: string;
   lignes: LigneJournal[];
   etape: Etape;
-  etapes: ReturnType<typeof useEtapes<Etape>>;
+  etapes: Navigation<Etape>;
 };
 
 /** Le panneau d'ajout à un repas, étape par étape. À afficher avec une « key » par ouverture. */

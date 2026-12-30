@@ -1,16 +1,18 @@
 import { poserLigne, retirerLigne, trouverLigne } from "@/lib/calculs/journal";
+import { jourMenu, lireCleCourse, poserCourse, poserJourMenu, sansCle } from "@/lib/calculs/ranger-menus";
 import type { DonneesProfil } from "@/lib/donnees/lire-profil";
 import type { Demande } from "@/lib/donnees/envoyer";
 import type { Modification } from "@/lib/formes/modifications";
 import type { Entree } from "./base";
 
-type TableHorsLigne = "pesees" | "lignes_repas" | "creatine_jours" | "plats" | "favoris" | "aliments_perso";
-type PartieHorsLigne = "creatine" | "recents" | "poidsUnites";
+type TableMenus = "menus_jours" | "menus_recettes" | "menus_aliments" | "courses";
+type TableHorsLigne = "pesees" | "lignes_repas" | "creatine_jours" | "plats" | "favoris" | "aliments_perso" | TableMenus;
+type PartieHorsLigne = "creatine" | "recents" | "poidsUnites" | "styleMenus" | "coursesVues";
 /** Ce que l'on peut changer sans réseau : l'écran sait l'afficher avant l'envoi */
 export type DemandeHorsLigne =
   | { [T in TableHorsLigne]: Extract<Demande, { table: T }> }[TableHorsLigne]
   | { [P in PartieHorsLigne]: Extract<Demande, { cle: P }> }[PartieHorsLigne]
-  | { table: Exclude<TableHorsLigne, "creatine_jours">; action: "supprimer"; cle: string };
+  | { table: Exclude<TableHorsLigne, "creatine_jours" | TableMenus>; action: "supprimer"; cle: string };
 
 /** Remplace à sa place, ou ajoute devant */
 function avec<T extends { id: string }>(liste: T[], x: T): T[] {
@@ -42,7 +44,28 @@ function appliquerUne(d: DonneesProfil, m: Modification): DonneesProfil {
     }
     case "aliments_perso":
       return { ...d, perso: m.action === "supprimer" ? sans(d.perso, m.cle) : avec(d.perso, m.valeur) };
+    case "menus_jours": {
+      const avant = jourMenu(d.menus, m.cle);
+      if (m.action === "creer" && avant) return d; // la semaine d'un autre appareil est déjà là
+      if (m.action === "ajuster" && (!avant || Date.parse(d.menusLe[m.cle]) >= Date.parse(m.quand))) return d;
+      return { ...d, menus: poserJourMenu(d.menus, m.cle, m.valeur), menusLe: { ...d.menusLe, [m.cle]: m.quand } };
+    }
+    case "menus_recettes": {
+      const { avis, mange } = d.menus;
+      if ("avis" in m.valeur) return { ...d, menus: { ...d.menus, avis: m.valeur.avis ? { ...avis, [m.cle]: m.valeur.avis } : sansCle(avis, m.cle) } };
+      return mange[m.cle] >= m.valeur.mange ? d : { ...d, menus: { ...d.menus, mange: { ...mange, [m.cle]: m.valeur.mange } } };
+    }
+    case "menus_aliments": {
+      const { ajust, placard } = d.menus;
+      if ("facteur" in m.valeur) return { ...d, menus: { ...d.menus, ajust: { ...ajust, [m.cle]: { f: m.valeur.facteur, date: m.valeur.jour } } } };
+      const autres = placard.filter((id) => id !== m.cle);
+      return { ...d, menus: { ...d.menus, placard: m.valeur.maison ? [...autres, m.cle] : autres } };
+    }
+    case "courses":
+      return { ...d, menus: poserCourse(d.menus, m.cle, m.valeur.grammes) };
     case "profils":
+      if (m.cle === "styleMenus") return { ...d, menus: { ...d.menus, mode: m.valeur } };
+      if (m.cle === "coursesVues") return { ...d, menus: { ...d.menus, coursesVues: m.valeur } };
       if (m.cle === "creatine") return { ...d, creatine: { ...d.creatine, suivie: m.valeur.suivie } };
       if (m.cle === "recents") return { ...d, recents: m.valeur };
       if (m.cle === "poidsUnites") return { ...d, poidsUnites: m.valeur };
@@ -59,7 +82,17 @@ function valeurDe(d: DonneesProfil, m: Modification): unknown {
     case "plats": return d.plats.find((p) => p.id === m.cle);
     case "favoris": return d.favoris.includes(m.cle) || undefined;
     case "aliments_perso": return d.perso.find((a) => a.id === m.cle);
-    case "profils": return m.cle === "creatine" ? d.creatine.suivie : m.cle === "recents" ? d.recents : m.cle === "poidsUnites" ? d.poidsUnites : undefined;
+    case "menus_jours": return jourMenu(d.menus, m.cle);
+    case "menus_recettes": return "avis" in m.valeur ? d.menus.avis[m.cle] : d.menus.mange[m.cle];
+    case "menus_aliments": return "facteur" in m.valeur ? d.menus.ajust[m.cle] : d.menus.placard.includes(m.cle);
+    case "courses": {
+      const [lundi, aliment] = lireCleCourse(m.cle);
+      return d.menus.courses[lundi]?.[aliment];
+    }
+    case "profils":
+      if (m.cle === "styleMenus") return d.menus.mode;
+      if (m.cle === "coursesVues") return d.menus.coursesVues;
+      return m.cle === "creatine" ? d.creatine.suivie : m.cle === "recents" ? d.recents : m.cle === "poidsUnites" ? d.poidsUnites : undefined;
   }
 }
 
@@ -83,8 +116,11 @@ export const estDedans = (donnees: DonneesProfil, m: Modification): boolean =>
   !(m.action === "corriger" && valeurDe(donnees, m) === undefined)
   && enTexte(valeurDe(appliquerUne(donnees, m), m)) === enTexte(valeurDe(donnees, m));
 
-/** Les aliments récents changent à chaque ajout et ne sont qu'un raccourci : ni comptés, ni signalés s'ils se perdent */
-export const discrete = (m: Modification) => m.table === "profils" && m.cle === "recents";
+/** Un menu préparé par l'appli, pas par l'utilisateur. S'il n'est pas gardé, le compte en a un autre : il faut le relire. */
+export const automatique = (m: Modification) => m.table === "menus_jours" && m.action !== "poser";
+/** Ni comptés, ni signalés s'ils se perdent : ce que l'appli note toute seule, et les aliments récents (un raccourci) */
+export const discrete = (m: Modification) =>
+  automatique(m) || (m.table === "menus_recettes" && "mange" in m.valeur) || (m.table === "profils" && (m.cle === "recents" || m.cle === "coursesVues"));
 
 /** Combien de choses différentes attendent : dix corrections de la même ligne comptent pour une */
 export const nombreAEnvoyer = (file: Entree[], compte: string): number =>

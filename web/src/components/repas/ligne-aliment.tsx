@@ -7,44 +7,43 @@ import { lireNombre } from "@/lib/calculs/nombres";
 import { nutriments } from "@/lib/calculs/repas";
 import { quantiteTapee, texteInfo, texteMacros } from "@/lib/calculs/textes-repas";
 import { useEnregistrer } from "@/lib/donnees/use-enregistrer";
-import type { Aliment, LigneJournal, RepasId } from "@/lib/types";
+import type { DemandeHorsLigne } from "@/lib/horsligne/appliquer";
+import type { Aliment, LigneJournal } from "@/lib/types";
 
 const GRAMMES_MAX = 20_000; // la limite de la base
 
 type Props = {
   compte: string;
-  jour: string;
-  repas: RepasId;
   ligne: LigneJournal;
   aliment?: Aliment;
   lecture?: boolean;
+  /** Ce qu'il faut enregistrer pour cette quantité (null : effacée) */
+  noter: (mange: number | null) => DemandeHorsLigne[];
   retirer: () => void;
 };
 
-/** Un aliment noté : sa quantité se corrige sur place, et s'enregistre toute seule */
-export function LigneAliment({ compte, jour, repas, ligne, aliment, lecture, retirer }: Props) {
+/** Un aliment noté ou prévu : sa quantité se corrige sur place, et s'enregistre toute seule */
+export function LigneAliment({ compte, ligne, aliment, lecture, noter, retirer }: Props) {
   const { message, enregistrer } = useEnregistrer(compte);
   const [saisie, setSaisie] = useState<string | null>(null); // null : personne n'est en train de taper
   const minuteur = useRef<ReturnType<typeof setTimeout>>(undefined);
   const nom = aliment?.nom ?? "Aliment supprimé";
   const unite = aliment?.boisson ? "ml" : "g";
 
-  async function noter(texte: string) {
+  async function garder(texte: string) {
     clearTimeout(minuteur.current);
     const nombre = lireNombre(texte);
     if (nombre === null && texte.trim()) return; // illisible : l'ancienne quantité reste
     const mange = nombre === null ? null : Math.min(GRAMMES_MAX, Math.max(0, enGrammes(nombre, aliment?.boisson)));
     if (mange === ligne.mange) return;
-    await enregistrer([{
-      table: "lignes_repas", action: "corriger", cle: ligne.id,
-      valeur: { jour, repas, ordre: ligne.ordre, aliment_id: ligne.alimentId, mange, prevu: ligne.prevu, portion: null },
-    }], "");
+    const demandes = noter(mange);
+    if (demandes.length) await enregistrer(demandes, "");
   }
 
   function taper(texte: string) {
     setSaisie(texte);
     clearTimeout(minuteur.current);
-    minuteur.current = setTimeout(() => void noter(texte), 500);
+    minuteur.current = setTimeout(() => void garder(texte), 500);
   }
 
   return (
@@ -67,7 +66,7 @@ export function LigneAliment({ compte, jour, repas, ligne, aliment, lecture, ret
                 onFocus={(e) => e.target.select()}
                 onChange={(e) => taper(e.target.value)}
                 onBlur={async (e) => {
-                  await noter(e.target.value);
+                  await garder(e.target.value);
                   setSaisie(null);
                 }}
                 onKeyDown={(e) => e.key === "Enter" && e.currentTarget.blur()}

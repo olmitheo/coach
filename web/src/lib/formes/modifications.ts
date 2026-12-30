@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { formeAlimentPerso, formeLignesPlat, formeRecents } from "./aliments";
 import { grammes, id, jour, kilos, liste, texte } from "./commun";
+import { facteur, formeJourMenu, formeStyleMenus } from "./menus";
 import { formeProfil } from "./profil";
 import { formeFlamme } from "./suivi";
 
@@ -24,18 +25,24 @@ const PARTIES = {
   derniereProposition: jour.nullable(),
   bilanVu: jour.nullable(),
   tournois: liste(jour, 400),
+  styleMenus: formeStyleMenus,
+  coursesVues: jour,
 };
 
 const commun = { id: z.uuid(), quand: z.iso.datetime({ offset: true }) };
 const poser = z.enum(["poser", "corriger"]);
 const partie = <C extends keyof typeof PARTIES>(cle: C) =>
   z.object({ ...commun, table: z.literal("profils"), action: z.literal("poser"), cle: z.literal(cle), valeur: PARTIES[cle] });
+/** Les menus et les courses ne se suppriment pas : un jour, un avis ou un article se remplace */
+const menu = <T extends string, A extends string, C extends z.ZodType, V extends z.ZodType>(table: T, action: A, cle: C, valeur: V) =>
+  z.object({ ...commun, table: z.literal(table), action: z.literal(action), cle, valeur });
 const ligne = <T extends string, C extends z.ZodType, V extends z.ZodType>(table: T, cle: C, valeur: V) =>
   z.object({ ...commun, table: z.literal(table), action: poser, cle, valeur });
 
 export const formeModification = z.union([
   partie("profil"), partie("flamme"), partie("theme"), partie("creatine"), partie("recents"),
   partie("poidsUnites"), partie("derniereProposition"), partie("bilanVu"), partie("tournois"),
+  partie("styleMenus"), partie("coursesVues"),
   ligne("lignes_repas", id, z.object({
     jour, repas: z.enum(["petitdej", "dejeuner", "collation", "diner"]), ordre, aliment_id: id,
     mange: grammes.nullable(), prevu: grammes.nullable(), portion: texte(200).nullable(),
@@ -45,6 +52,14 @@ export const formeModification = z.union([
   ligne("favoris", id, z.object({ ordre })),
   ligne("aliments_perso", id, formeAlimentPerso),
   ligne("creatine_jours", jour, z.object({ prise: z.boolean() })),
+  // creer et ajuster : l'appli prépare les menus toute seule, voir lib/menus/demandes.ts
+  menu("menus_jours", "poser", jour, formeJourMenu), menu("menus_jours", "creer", jour, formeJourMenu), menu("menus_jours", "ajuster", jour, formeJourMenu),
+  menu("menus_recettes", "poser", id, z.union([
+    z.strictObject({ avis: z.union([z.literal(1), z.literal(-1), z.literal(0)]) }),
+    z.strictObject({ mange: jour }),
+  ])),
+  menu("menus_aliments", "poser", id, z.union([z.strictObject({ maison: z.boolean() }), z.strictObject({ facteur, jour })])),
+  menu("courses", "poser", z.string().max(91).regex(/^\d{4}-\d{2}-\d{2}\|.+$/), z.object({ grammes })),
   z.object({ ...commun, table: z.enum(["lignes_repas", "plats", "favoris", "aliments_perso"]), action: z.literal("supprimer"), cle: id }),
   z.object({ ...commun, table: z.enum(["pesees", "creatine_jours"]), action: z.literal("supprimer"), cle: jour }),
 ]);

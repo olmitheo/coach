@@ -47,6 +47,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"courses": {
+                  Row: {
+                    "aliment_id": string,"grammes": number,"lundi": string,"modifie_le": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "aliment_id": string,"grammes": number,"lundi": string,"modifie_le"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "aliment_id"?: string,"grammes"?: number,"lundi"?: string,"modifie_le"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"creatine_jours": {
                   Row: {
                     "jour": string,"modifie_le": string,"prise": boolean,"user_id": string
@@ -85,6 +99,48 @@ export type Database = {
                   }
                   Update: {
                     "aliment_id"?: string,"id"?: string,"jour"?: string,"mange"?: number | null,"modifie_le"?: string,"ordre"?: number,"portion"?: string | null,"prevu"?: number | null,"repas"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"menus_aliments": {
+                  Row: {
+                    "aliment_id": string,"facteur": number | null,"facteur_jour": string | null,"facteur_le": string | null,"maison": boolean | null,"maison_le": string | null,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "aliment_id": string,"facteur"?: number | null,"facteur_jour"?: string | null,"facteur_le"?: string | null,"maison"?: boolean | null,"maison_le"?: string | null,"user_id"?: string
+                  }
+                  Update: {
+                    "aliment_id"?: string,"facteur"?: number | null,"facteur_jour"?: string | null,"facteur_le"?: string | null,"maison"?: boolean | null,"maison_le"?: string | null,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"menus_jours": {
+                  Row: {
+                    "donnees": NonNullable<Json>,"jour": string,"modifie_le": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "donnees": NonNullable<Json>,"jour": string,"modifie_le"?: string,"user_id"?: string
+                  }
+                  Update: {
+                    "donnees"?: NonNullable<Json>,"jour"?: string,"modifie_le"?: string,"user_id"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
+                },"menus_recettes": {
+                  Row: {
+                    "avis": number | null,"avis_le": string | null,"mange_le": string | null,"recette": string,"user_id": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "avis"?: number | null,"avis_le"?: string | null,"mange_le"?: string | null,"recette": string,"user_id"?: string
+                  }
+                  Update: {
+                    "avis"?: number | null,"avis_le"?: string | null,"mange_le"?: string | null,"recette"?: string,"user_id"?: string
                   }
                   Relationships: [
                     

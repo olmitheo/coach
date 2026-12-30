@@ -2,9 +2,11 @@ import { IDBFactory } from "fake-indexeddb";
 import "fake-indexeddb/auto";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { rangerJournal, type LigneCompte } from "@/lib/calculs/journal";
+import { rangerMenus } from "@/lib/calculs/ranger-menus";
 import type { DonneesProfil } from "@/lib/donnees/lire-profil";
 import { formeEnvoi, type Modification } from "@/lib/formes/modifications";
-import type { Flamme, Profil } from "@/lib/types";
+import { demandesAuto } from "@/lib/menus/demandes";
+import type { Flamme, JourMenu, Profil } from "@/lib/types";
 
 // La file d'attente et la copie, avec un faux téléphone et un faux compte qui suit les règles de la base :
 // la modification la plus récente gagne, une ligne supprimée le reste, une heure en avance est ramenée à celle du serveur.
@@ -23,6 +25,7 @@ class FauxServeur {
   repas: Record<string, Map<string, { quand: number; valeur: Omit<LigneCompte, "id"> | null }>> = { [A]: new Map(), [B]: new Map() };
   blocs: Record<string, { profil: Profil; flamme: Flamme }> = { [A]: { profil, flamme }, [B]: { profil, flamme } };
   refuserKg: number | null = null;
+  jours: Record<string, Map<string, { quand: number; v: JourMenu }>> = { [A]: new Map(), [B]: new Map() };
 
   repondre = async (_: string, options: { body: string }): Promise<Response> => {
     if (this.mode === "coupe") throw new TypeError("Failed to fetch");
@@ -40,6 +43,12 @@ class FauxServeur {
     const quand = Math.min(Date.parse(m.quand), this.heure);
     if (m.table === "profils") {
       Object.assign(this.blocs[compte], { [m.cle]: m.valeur });
+      return "faite";
+    }
+    if (m.table === "menus_jours") {
+      const avant = this.jours[compte].get(m.cle);
+      if (m.action === "creer" ? avant : m.action === "ajuster" ? !avant || avant.quand >= quand : avant && avant.quand >= quand) return "ignoree";
+      this.jours[compte].set(m.cle, { quand, v: m.valeur });
       return "faite";
     }
     if (m.table === "lignes_repas") {
@@ -67,7 +76,9 @@ class FauxServeur {
     this.heure += 1000;
     return { compte: this.connecte, lueLe: new Date(this.heure).toISOString(), pesees: this.pesees(this.connecte), garde: {}, whoop: [], perso: [], poidsUnites: {}, recents: [], plats: [], favoris: [],
       journal: rangerJournal([...this.repas[this.connecte]].flatMap(([id, l]) => (l.valeur ? [{ id, ...l.valeur }] : []))), journalDepuis: "2026-10-29",
-      creatine: { suivie: true, jours: [] }, ...structuredClone(this.blocs[this.connecte]) };
+      creatine: { suivie: true, jours: [] },
+      menus: rangerMenus({ jours: [...this.jours[this.connecte]].map(([jour, j]) => ({ jour, donnees: j.v })), recettes: [], aliments: [], courses: [] }),
+      menusLe: Object.fromEntries([...this.jours[this.connecte]].map(([jour, j]) => [jour, new Date(j.quand).toISOString()])), ...structuredClone(this.blocs[this.connecte]) };
   };
 }
 
@@ -99,6 +110,20 @@ async function ouvrir(disque = new IDBFactory()) {
     dejeuner: () => {
       const { copie, file } = magasin.lireEtat();
       return copie && (appliquer(copie, file).journal["2026-12-28"]?.dejeuner ?? []).map((l) => [l.id, l.mange]);
+    },
+    /** Le plat du dîner de ce jour, à l'écran */
+    diner: () => {
+      const { copie, file } = magasin.lireEtat();
+      return copie && appliquer(copie, file).menus.semaines["2026-12-28"]?.["2026-12-29"]?.repas.diner?.r;
+    },
+    /** action : creer et ajuster viennent de l'appli, poser de l'utilisateur */
+    prevoir: (r: string, action: "creer" | "ajuster" | "poser") => {
+      const { copie, file } = magasin.lireEtat();
+      if (!copie) throw new Error("pas de copie");
+      const d = appliquer(copie, file);
+      const valeur = { cible: 2000, repas: { diner: { r } } };
+      const apres = { ...d.menus, semaines: { "2026-12-28": { "2026-12-29": valeur } } };
+      return magasin.ajouter(A, action === "poser" ? [{ table: "menus_jours", action, cle: "2026-12-29", valeur }] : demandesAuto(d.menus, apres, d.menusLe, "2026-12-28"));
     },
     aEnvoyer: () => nombreAEnvoyer(magasin.lireEtat().file, A),
     enAttente: () => magasin.lireEtat().file.filter((e) => e.etat === "attente").length,
@@ -385,6 +410,64 @@ describe("les repas", () => {
     await un.synchroniser("2026-12-28");
     expect(un.dejeuner()).toEqual([]);
     expect(un.lireEtat().file.map((e) => e.etat)).toEqual(["ignoree"]);
+  });
+});
+
+describe("les menus", () => {
+  it("la semaine créée sur deux téléphones sans réseau : la première arrivée reste, sans alerte", async () => {
+    const un = await ouvrir();
+    await un.synchroniser("2026-12-28");
+    const deux = await ouvrir();
+    await deux.synchroniser("2026-12-28");
+    await un.prevoir("porridge", "creer");
+    expect(un.diner()).toBe("porridge");
+    expect(un.aEnvoyer()).toBe(0); // préparé par l'appli : rien à annoncer
+    await deux.prevoir("dahl", "creer");
+    await deux.vider(A);
+    await un.vider(A);
+    expect(un.lireEtat().file.map((e) => e.etat)).toEqual(["douteuse"]); // le compte en a une autre : l'appli relit
+    await un.synchroniser("2026-12-28");
+    expect(un.lireEtat().file).toEqual([]);
+    expect(un.diner()).toBe("dahl");
+  });
+
+  it("un plat changé à la main gagne sur un ajustement fait plus tard par un téléphone en retard", async () => {
+    const un = await ouvrir();
+    await un.synchroniser("2026-12-28");
+    await un.prevoir("porridge", "creer");
+    await un.vider(A);
+    await un.synchroniser("2026-12-28");
+    const deux = await ouvrir();
+    await deux.synchroniser("2026-12-28");
+    horloge("2026-12-28T10:10:00.000Z");
+    serveur.heure = Date.parse("2026-12-28T10:10:00.000Z");
+    await deux.prevoir("dahl", "poser");
+    await deux.vider(A);
+    horloge("2026-12-28T10:20:00.000Z");
+    serveur.heure = Date.parse("2026-12-28T10:20:00.000Z");
+    await un.prevoir("skyr-muesli", "ajuster"); // il n'a pas vu le changement
+    expect(un.diner()).toBe("skyr-muesli");
+    await un.vider(A);
+    await un.synchroniser("2026-12-28");
+    expect([un.diner(), un.lireEtat().file.length]).toEqual(["dahl", 0]);
+    await un.prevoir("skyr-muesli", "ajuster"); // cette fois sur la bonne version
+    await un.vider(A);
+    expect(serveur.jours[A].get("2026-12-29")?.v.repas.diner?.r).toBe("skyr-muesli");
+  });
+
+  it("changer un plat sans réseau, plusieurs fois : gardé, et compté une fois", async () => {
+    const t = await ouvrir();
+    await t.synchroniser("2026-12-28");
+    serveur.mode = "coupe";
+    await t.prevoir("porridge", "creer");
+    await t.prevoir("dahl", "poser");
+    await t.prevoir("skyr-muesli", "poser");
+    expect([t.diner(), t.aEnvoyer()]).toEqual(["skyr-muesli", 1]);
+    serveur.mode = "normal";
+    serveur.heure += 60_000;
+    await t.vider(A);
+    await t.synchroniser("2026-12-28");
+    expect([t.diner(), t.lireEtat().file.length]).toEqual(["skyr-muesli", 0]);
   });
 });
 
