@@ -6,13 +6,13 @@ import type { Modification } from "@/lib/formes/modifications";
 import type { Entree } from "./base";
 
 type TableMenus = "menus_jours" | "menus_recettes" | "menus_aliments" | "courses";
-type TableHorsLigne = "pesees" | "lignes_repas" | "creatine_jours" | "plats" | "favoris" | "aliments_perso" | "semaines_sport" | TableMenus;
+type TableHorsLigne = "pesees" | "lignes_repas" | "creatine_jours" | "plats" | "favoris" | "aliments_perso" | "semaines_sport" | "references_sport" | TableMenus;
 type PartieHorsLigne = "creatine" | "recents" | "poidsUnites" | "styleMenus" | "coursesVues" | "tournois";
 /** Ce que l'on peut changer sans réseau : l'écran sait l'afficher avant l'envoi */
 export type DemandeHorsLigne =
   | { [T in TableHorsLigne]: Extract<Demande, { table: T }> }[TableHorsLigne]
   | { [P in PartieHorsLigne]: Extract<Demande, { cle: P }> }[PartieHorsLigne]
-  | { table: Exclude<TableHorsLigne, "creatine_jours" | "semaines_sport" | TableMenus>; action: "supprimer"; cle: string };
+  | { table: Exclude<TableHorsLigne, "creatine_jours" | "semaines_sport" | "references_sport" | TableMenus>; action: "supprimer"; cle: string };
 
 /** Remplace à sa place, ou ajoute devant */
 function avec<T extends { id: string }>(liste: T[], x: T): T[] {
@@ -69,6 +69,12 @@ function appliquerUne(d: DonneesProfil, m: Modification): DonneesProfil {
       if (m.action === "ajuster" && (!plansSport[m.cle] || Date.parse(semainesLe[m.cle]) >= Date.parse(m.quand))) return d;
       return { ...d, sport: { ...d.sport, plansSport: { ...plansSport, [m.cle]: m.valeur }, semainesLe: { ...semainesLe, [m.cle]: m.quand } } };
     }
+    case "references_sport": {
+      const { references } = d.sport;
+      const avant = references.find((l) => l.cle === m.cle) ?? { cle: m.cle, saisie: null, saisie_le: null, seance: null, seance_le: null };
+      const ligne = "saisie" in m.valeur ? { ...avant, saisie: m.valeur.saisie, saisie_le: m.quand } : { ...avant, seance: m.valeur.seance, seance_le: m.quand };
+      return { ...d, sport: { ...d.sport, references: [...references.filter((l) => l.cle !== m.cle), ligne] } };
+    }
     case "profils":
       if (m.cle === "tournois") return { ...d, sport: { ...d.sport, tournois: m.valeur } };
       if (m.cle === "styleMenus") return { ...d, menus: { ...d.menus, mode: m.valeur } };
@@ -97,6 +103,10 @@ function valeurDe(d: DonneesProfil, m: Modification): unknown {
       return d.menus.courses[lundi]?.[aliment];
     }
     case "semaines_sport": return d.sport.plansSport[m.cle];
+    case "references_sport": {
+      const ligne = d.sport.references.find((l) => l.cle === m.cle);
+      return ("saisie" in m.valeur ? ligne?.saisie : ligne?.seance) ?? null;
+    }
     case "profils":
       if (m.cle === "tournois") return d.sport.tournois;
       if (m.cle === "styleMenus") return d.menus.mode;

@@ -5,6 +5,7 @@ import { Carte } from "@/components/carte";
 import { Info } from "@/components/info";
 import { BandeSemaine } from "@/components/sport/bande-semaine";
 import { CarteSeance } from "@/components/sport/carte-seance";
+import { LienReglages } from "@/components/sport/lien-reglages";
 import { ListeExercices } from "@/components/sport/liste-exercices";
 import { NavigationSemaine } from "@/components/sport/navigation-semaine";
 import { Tournois } from "@/components/sport/tournois";
@@ -20,7 +21,7 @@ const AVANT_MAX = -8;
 const APRES_MAX = 1;
 
 /** serveur : la lecture du compte. Sans elle, la copie du téléphone. */
-export function Sport({ serveur }: { serveur?: DonneesProfil }) {
+export function Sport({ serveur, rechargement }: { serveur?: DonneesProfil; rechargement?: boolean }) {
   const aujourdhui = useAujourdhui();
   const donnees = useCompte(serveur);
   /** 0 : cette semaine, -1 : la précédente, 1 : la suivante */
@@ -35,7 +36,7 @@ export function Sport({ serveur }: { serveur?: DonneesProfil }) {
     return (
       <Carte titre="Ta semaine de sport">
         <p className="text-base">L’appli construira ta semaine toute seule, à partir de quelques réglages : séances par semaine, matériel, niveau.</p>
-        <p className="text-base text-muted-foreground">Ces réglages arrivent dans la prochaine mise à jour.</p>
+        <LienReglages rechargement={rechargement} principal>Régler mon sport</LienReglages>
       </Carte>
     );
 
@@ -59,6 +60,7 @@ export function Sport({ serveur }: { serveur?: DonneesProfil }) {
       <CarteSeance d={d} adapt={adapt} seance={seance} jour={jour} aujourdhui={aujourdhui} />
       {!!seance?.exercices?.length && <ListeExercices key={jour} d={d} adapt={adapt} seance={seance} jour={jour} />}
       <Tournois compte={donnees.compte} tournois={d.tournois} lundi={lundi} aujourdhui={aujourdhui} />
+      <LienReglages rechargement={rechargement}>Modifier mon sport</LienReglages>
     </div>
   );
 }

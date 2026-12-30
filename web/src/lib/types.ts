@@ -229,6 +229,8 @@ export type DonneesSport = {
   seances: Seance[];
   tournois: string[];
   plansSport: PlansSport;
+  /** « squat-barre:oui » : remplie dans les réglages, « :non » : vidée */
+  referencesSaisies?: string[];
   /** Le nouveau départ (« Recommencer l'installation ») */
   depart?: { date: string } | null;
 };

@@ -25,7 +25,7 @@ export function BarreOnglets({ rechargement = false }: { rechargement?: boolean 
         <Lien
           key={href}
           href={href}
-          aria-current={chemin === href ? "page" : undefined}
+          aria-current={chemin === href || chemin?.startsWith(`${href}/`) ? "page" : undefined}
           className="flex min-h-[52px] flex-col items-center justify-center gap-1 rounded-md text-xs text-muted-foreground aria-[current=page]:font-semibold aria-[current=page]:text-foreground"
         >
           <Icone nom={icone} />

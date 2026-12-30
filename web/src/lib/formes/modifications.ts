@@ -3,7 +3,7 @@ import { formeAlimentPerso, formeLignesPlat, formeRecents } from "./aliments";
 import { grammes, id, jour, kilos, liste, texte } from "./commun";
 import { facteur, formeJourMenu, formeStyleMenus } from "./menus";
 import { formeProfil } from "./profil";
-import { formeSemaineSport } from "./sport";
+import { formeReferenceCourse, formeReferenceMuscu, formeSemaineSport } from "./sport";
 import { formeFlamme } from "./suivi";
 
 // Ce que le téléphone envoie à /api/enregistrer. La base refait les contrôles qui la concernent :
@@ -57,6 +57,9 @@ export const formeModification = z.union([
   menu("menus_jours", "poser", jour, formeJourMenu), menu("menus_jours", "creer", jour, formeJourMenu), menu("menus_jours", "ajuster", jour, formeJourMenu),
   // La semaine de sport aussi, mais jamais l'utilisateur, voir lib/sport/demandes.ts
   menu("semaines_sport", "creer", jour, formeSemaineSport), menu("semaines_sport", "ajuster", jour, formeSemaineSport),
+  // saisie : tapée dans les réglages. seance : apprise en notant une séance. null : oubliée.
+  menu("references_sport", "poser", z.literal("course"), z.union([z.strictObject({ saisie: formeReferenceCourse.nullable() }), z.strictObject({ seance: formeReferenceCourse.nullable() })])),
+  menu("references_sport", "poser", id.refine((x) => x !== "course"), z.union([z.strictObject({ saisie: formeReferenceMuscu.nullable() }), z.strictObject({ seance: formeReferenceMuscu.nullable() })])),
   menu("menus_recettes", "poser", id, z.union([
     z.strictObject({ avis: z.union([z.literal(1), z.literal(-1), z.literal(0)]) }),
     z.strictObject({ mange: jour }),

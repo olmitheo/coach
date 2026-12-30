@@ -7,7 +7,8 @@ import type { DonneesProfil } from "@/lib/donnees/lire-profil";
 import { formeEnvoi, type Modification } from "@/lib/formes/modifications";
 import { demandeCourse, demandesAuto } from "@/lib/menus/demandes";
 import { demandesSemaines, demandeTournoi, majSemaines } from "@/lib/sport/demandes";
-import { donneesSport, SPORT_VIDE } from "@/lib/sport/ranger-sport";
+import { demandesReferences, textesReferences } from "@/lib/sport/reglages";
+import { donneesSport, type LigneReference, SPORT_VIDE } from "@/lib/sport/ranger-sport";
 import type { Flamme, JourMenu, PlanSemaine, Profil } from "@/lib/types";
 
 // La file d'attente et la copie, avec un faux téléphone et un faux compte qui suit les règles de la base :
@@ -29,6 +30,7 @@ class FauxServeur {
   refuserKg: number | null = null;
   jours: Record<string, Map<string, { quand: number; v: JourMenu }>> = { [A]: new Map(), [B]: new Map() };
   semaines: Record<string, Map<string, { quand: number; v: PlanSemaine }>> = { [A]: new Map(), [B]: new Map() };
+  references: Record<string, Map<string, LigneReference>> = { [A]: new Map(), [B]: new Map() };
   tournois: Record<string, string[]> = { [A]: [], [B]: [] };
   courses: Record<string, Map<string, { quand: number; g: number }>> = { [A]: new Map(), [B]: new Map() };
 
@@ -58,6 +60,14 @@ class FauxServeur {
       const avant = this.courses[compte].get(m.cle);
       if (avant && avant.quand >= quand) return "ignoree";
       this.courses[compte].set(m.cle, { quand, g: m.valeur.grammes });
+      return "faite";
+    }
+    if (m.table === "references_sport") {
+      const vide = { cle: m.cle, saisie: null, saisie_le: null, seance: null, seance_le: null };
+      const avant = this.references[compte].get(m.cle) ?? vide;
+      const cote = "saisie" in m.valeur ? "saisie" : "seance";
+      if (Date.parse(avant[`${cote}_le`] ?? "") >= quand) return "ignoree";
+      this.references[compte].set(m.cle, { ...avant, ...m.valeur, [`${cote}_le`]: new Date(quand).toISOString() });
       return "faite";
     }
     if (m.table === "semaines_sport") {
@@ -100,7 +110,7 @@ class FauxServeur {
       creatine: { suivie: true, jours: [] },
       menus: rangerMenus({ jours: [...this.jours[this.connecte]].map(([jour, j]) => ({ jour, donnees: j.v })), recettes: [], aliments: [], courses: [...this.courses[this.connecte]].map(([cle, c]) => ({ lundi: lireCleCourse(cle)[0], aliment_id: lireCleCourse(cle)[1], grammes: c.g })) }),
       menusLe: Object.fromEntries([...this.jours[this.connecte]].map(([jour, j]) => [jour, new Date(j.quand).toISOString()])),
-      sport: { ...SPORT_VIDE, tournois: this.tournois[this.connecte],
+      sport: { ...SPORT_VIDE, tournois: this.tournois[this.connecte], references: [...this.references[this.connecte].values()],
         plansSport: Object.fromEntries([...this.semaines[this.connecte]].map(([lundi, s]) => [lundi, s.v])),
         semainesLe: Object.fromEntries([...this.semaines[this.connecte]].map(([lundi, s]) => [lundi, new Date(s.quand).toISOString()])) },
       ...structuredClone(this.blocs[this.connecte]) };
@@ -164,6 +174,18 @@ async function ouvrir(disque = new IDBFactory()) {
       const demandes = demandesSemaines(sport.plansSport, apres, sport.semainesLe, auj);
       if (demandes.length) await magasin.ajouter(A, demandes);
       return { samedi: apres["2026-12-28"].jours["2027-01-02"].titre, demandes: demandes.map((d) => d.action) };
+    },
+    /** Ouvre les références, change ces champs, enregistre */
+    async references(textes: Record<string, string>) {
+      const { copie, file } = magasin.lireEtat();
+      if (!copie?.profil) throw new Error("pas de copie");
+      const { sport, profil: p } = appliquer(copie, file);
+      const avant = textesReferences(donneesSport(p as Profil, sport));
+      await magasin.ajouter(A, demandesReferences(avant, { ...avant, ...textes }, sport.references, "2026-12-28"));
+    },
+    squat: () => {
+      const { copie, file } = magasin.lireEtat();
+      return copie && textesReferences(donneesSport(copie.profil as Profil, appliquer(copie, file).sport))["kg-squat-barre"];
     },
     async tournoi(jour: string, joue: boolean) {
       const { copie, file } = magasin.lireEtat();
@@ -552,6 +574,31 @@ describe("la semaine de sport", () => {
     await un.synchroniser("2026-12-28");
     const fin = await un.ouvrirSport();
     expect([fin.samedi === "Tournoi de padel", fin.demandes, un.lireEtat().file]).toEqual([false, [], []]);
+  });
+
+  it("une charge saisie sans réseau : visible tout de suite, gardée app fermée, puis sur l'autre téléphone ; vidée, elle ne revient pas", async () => {
+    const [un, deux] = [await ouvrir(), await ouvrir()];
+    await un.synchroniser("2026-12-28");
+    await un.ouvrirSport();
+    await un.vider(A);
+    await un.synchroniser("2026-12-28");
+    serveur.mode = "coupe";
+    await un.references({ "kg-squat-barre": "80", "reps-squat-barre": "8" });
+    expect([un.squat(), un.aEnvoyer(), (await un.ouvrirSport()).demandes]).toEqual(["80", 1, ["ajuster"]]);
+    const rouvert = await ouvrir(un.disque);
+    expect(rouvert.squat()).toBe("80");
+    serveur.mode = "normal";
+    await rouvert.vider(A);
+    // Une séance a appris mieux entre-temps ; vider le champ oublie les deux
+    serveur.references[A].set("squat-barre", { ...serveur.references[A].get("squat-barre")!, seance: { kg: 90, reps: 8, date: "2026-12-29" }, seance_le: "2026-12-28T09:00:00.000Z" });
+    await deux.synchroniser("2026-12-28");
+    expect(deux.squat()).toBe("90");
+    horloge("2026-12-28T10:10:00.000Z");
+    await deux.references({ "kg-squat-barre": "", "reps-squat-barre": "" });
+    await deux.vider(A);
+    await rouvert.synchroniser("2026-12-28");
+    expect([deux.squat(), rouvert.squat(), rouvert.lireEtat().file]).toEqual(["", "", []]);
+    expect(serveur.blocs[A].profil).toEqual(sportif); // le profil n'a pas bougé
   });
 
   it("deux téléphones refont la semaine pour des raisons différentes : le dernier voit tout et la refait bien", async () => {

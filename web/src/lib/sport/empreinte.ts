@@ -20,13 +20,15 @@ const enTexte = (x: unknown) =>
  * Ce qui a servi à construire cette semaine : réglages, pause, phase, tournois, séances notées cette semaine et celle d'avant.
  * Si l'empreinte gardée avec la semaine est différente, il faut la refaire, d'où que vienne le changement (cet appareil ou un autre).
  */
-export function empreinteSemaine({ profil: p, seances, tournois }: DonneesSport, lundi: string): string {
+export function empreinteSemaine({ profil: p, seances, tournois, referencesSaisies = [] }: DonneesSport, lundi: string): string {
   const [debut, fin] = [ajouterJours(lundi, -7), ajouterJours(lundi, 6)];
   const dedans = (date: string) => date >= debut && date <= fin;
   // Sans « references » ni « propositionVue » : une charge apprise en séance ne déplace pas la semaine
   const { seances: nombre, lieux, niveauMuscu, niveauCourse, exclus, debut: depart, referencesDate } = p.sportReglages ?? {};
   return resumer(enTexte([
     [nombre, lieux && [...lieux].sort(), niveauMuscu, niveauCourse, exclus && [...exclus].sort(), depart, referencesDate],
+    // Une référence remplie ou vidée dans les réglages change ce que la séance test doit mesurer
+    referencesSaisies,
     p.preferencesSport, p.objectif, p.pause && [p.pause.debut, p.pause.fin], p.reprise, p.parcours?.maintien, numeroPhase(p),
     Object.fromEntries(Object.entries(p.modifsSport ?? {}).filter(([date]) => dedans(date))),
     [...new Set(tournois)].filter(dedans).sort(),
