@@ -48,11 +48,11 @@ export function demandesStyle(avant: Menus, apres: Menus, mode: ModeMenus, aujou
   ];
 }
 
-/** Un plat choisi à la main, ou plus rien de prévu (null) */
+/** Un plat choisi à la main, ou plus rien de prévu (null). Avec « Pas de menus », il vaut pour ce jour seulement. */
 export function demandePlat(menus: Menus, jour: string, repas: RepasId, plat: RepasPrevu | null, cible: number): DemandeHorsLigne {
   const j = jourMenu(menus, jour) ?? { cible, repas: {} };
   const autres = Object.fromEntries(Object.entries(j.repas).filter(([r]) => r !== repas));
-  return { table: "menus_jours", action: "poser", cle: jour, valeur: { ...j, repas: plat ? { ...autres, [repas]: plat } : autres } };
+  return { table: "menus_jours", action: "poser", cle: jour, valeur: { ...j, repas: plat ? { ...autres, [repas]: menus.mode === "sans" ? { ...plat, seul: true } : plat } : autres } };
 }
 
 function noter(menus: Menus, jour: string, repas: RepasId, aliment: string, mange: number): DemandeHorsLigne[] {

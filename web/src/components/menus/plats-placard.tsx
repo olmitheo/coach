@@ -36,7 +36,6 @@ export function PlatsPlacard({ d, aujourdhui, repas, changerRepas, ouvrir, retou
           <ChoixRapide nom="repas" legende="Pour quel repas" options={libres} valeur={choisi} changer={changerRepas} />
           <p className="text-base text-muted-foreground">
             {reste > 0 ? `Il te reste ${fmt(Math.round(reste))} kcal aujourd’hui.` : "Tu as atteint ton objectif de kcal du jour."}
-            {d.menus.mode === "sans" && " Choisir un plat réactive les menus."}
           </p>
           <div aria-live="polite" className="flex flex-col gap-3">
             {plats.map((p) => <CartePlat key={p.r.id} plat={p} note={p.note} ouvrir={() => ouvrir(p, choisi)} />)}

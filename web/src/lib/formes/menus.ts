@@ -8,6 +8,7 @@ const repasPrevu = z.looseObject({
   lignes: liste(z.looseObject({ a: id, g: grammes }), 40).optional(),
   sans: liste(id, 40).optional(),
   fixe: z.boolean().optional(),
+  seul: z.boolean().optional(),
 });
 /** Les repas prévus d'un jour */
 export const formeJourMenu = z.looseObject({
