@@ -24,6 +24,9 @@ const CarteCalories = dynamic(() => import("@/components/aujourdhui/carte-calori
   loading: () => <div className="h-60 rounded-carte bg-card" aria-hidden="true" />,
 });
 
+// Sans « loading », tout l'écran attendrait
+const Rappels = dynamic(() => import("@/components/aujourdhui/rappels").then((m) => m.Rappels), { loading: () => null });
+
 /** Le résumé de la journée. serveur : la lecture du compte. Sans elle, la copie du téléphone. */
 export function Aujourdhui({ serveur, rechargement }: { serveur?: DonneesProfil; rechargement?: boolean }) {
   const aujourdhui = useAujourdhui();
@@ -45,6 +48,7 @@ export function Aujourdhui({ serveur, rechargement }: { serveur?: DonneesProfil;
       <CarteCalories plan={planDuJour({ profil, pesees }, aujourdhui)} journal={donnees.journal} perso={donnees.perso} aujourdhui={aujourdhui} lien={vers("/repas")} />
       {enCours && !(commencee && aNoter) && <CarteEnCours enCours={enCours} reprendre={deroule.reprendre} />}
       {profil.sportReglages && <SeanceDuJour deroule={deroule} lien={vers("/sport")} />}
+      <Rappels donnees={donnees} profil={profil} flamme={flamme} aujourdhui={aujourdhui} rechargement={rechargement} />
       <PoidsCourt profil={profil} pesees={pesees} aujourdhui={aujourdhui} lien={vers("/suivi")} />
       <PanneauxSeance compte={donnees.compte} d={d} adapt={adapt} jour={aujourdhui} deroule={deroule} />
     </div>

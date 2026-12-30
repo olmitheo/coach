@@ -6,6 +6,7 @@ import { Carte } from "@/components/carte";
 import { AjusterQuantites } from "@/components/menus/ajuster-quantites";
 import { NavigationSemaine } from "@/components/sport/navigation-semaine";
 import { useAujourdhui } from "@/lib/aujourdhui";
+import { propositionAjustement } from "@/lib/calculs/ajustement";
 import { bilanSemaine, messageCoach, phraseAjustement } from "@/lib/calculs/bilan";
 import { ajouterJours, jourSemaine, lundiDe } from "@/lib/calculs/dates";
 import { fmt } from "@/lib/calculs/nombres";
@@ -65,6 +66,9 @@ export function Bilan({ serveur }: { serveur?: DonneesProfil }) {
           <Carte titre="Semaine prochaine">
             <p className="text-xl font-semibold">{fmt(b.plan.cible)} kcal par jour</p>
             <p className="text-base">{phraseAjustement(b)}</p>
+            {propositionAjustement({ ...d, derniereProposition: donnees.derniereProposition }, aujourdhui) && (
+              <p className="text-base">Une proposition d’ajustement plus précise, d’après tes 14 derniers jours, t’attend sur l’écran Aujourd’hui.</p>
+            )}
           </Carte>
         </>
       )}

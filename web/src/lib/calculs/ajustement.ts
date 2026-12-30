@@ -1,4 +1,4 @@
-import type { Donnees } from "@/lib/types";
+import type { Donnees, Profil } from "@/lib/types";
 import { calculerPlan, planDuJour } from "./calories";
 import { ajouterJours, ecartEnJours } from "./dates";
 import { poidsActuel, poidsMoyen7j } from "./poids";
@@ -9,7 +9,7 @@ import { jourBienNote, totalJour } from "./repas";
 //   dépense réelle = kcal moyennes par jour − (variation du poids moyen × 7 700 ÷ 14)
 const JOURS_AJUSTEMENT = 14;
 const JOURS_NOTES_MINIMUM = 10;
-const CHANGEMENT_MAXIMUM = 300; // jamais plus de ±300 kcal d'un coup
+export const CHANGEMENT_MAXIMUM = 300; // jamais plus de ±300 kcal d'un coup
 
 export function estimerDepenseReelle(d: Donnees, cle: string) {
   const poidsDebut = poidsMoyen7j(d.pesees, ajouterJours(cle, -JOURS_AJUSTEMENT));
@@ -34,6 +34,8 @@ export function estimerDepenseReelle(d: Donnees, cle: string) {
   return { depense, kcalMoyennes, variation, joursNotes, poidsDebut, poidsFin };
 }
 
+export const accepterAjustement = (p: Profil, kcal: number, aujourdhui: string): Profil => ({ ...p, cibleChoisie: undefined, depenseAjustee: { kcal, date: aujourdhui } });
+
 /** Une proposition de nouvel objectif, ou null s'il n'y a rien à proposer cette semaine */
 export function propositionAjustement(d: Donnees, aujourdhui: string) {
   if (d.derniereProposition && ecartEnJours(d.derniereProposition, aujourdhui) < 7) return null;
@@ -46,7 +48,7 @@ export function propositionAjustement(d: Donnees, aujourdhui: string) {
   const nouvelleDepense = Math.round((plan.depense + changement) / 10) * 10;
   // Accepter cette proposition remplace un objectif choisi avec le coach
   const nouveauPlan = calculerPlan(
-    { ...d.profil, cibleChoisie: null, depenseAjustee: { kcal: nouvelleDepense, date: aujourdhui } },
+    accepterAjustement(d.profil, nouvelleDepense, aujourdhui),
     poidsActuel(d.profil, d.pesees, aujourdhui).kg, aujourdhui,
   );
   if (Math.abs(nouveauPlan.cible - plan.cible) < 50) return null; // l'objectif actuel est déjà juste
@@ -55,3 +57,4 @@ export function propositionAjustement(d: Donnees, aujourdhui: string) {
     ancienneCible: plan.cible, nouvelleCible: nouveauPlan.cible,
   };
 }
+export type PropositionAjustement = NonNullable<ReturnType<typeof propositionAjustement>>;

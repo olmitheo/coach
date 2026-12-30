@@ -8,7 +8,7 @@ import type { Entree } from "./base";
 
 type TableMenus = "menus_jours" | "menus_recettes" | "menus_aliments" | "courses";
 type TableHorsLigne = "pesees" | "lignes_repas" | "creatine_jours" | "plats" | "favoris" | "aliments_perso" | "seances_sport" | "seance_en_cours" | "semaines_sport" | "references_sport" | TableMenus;
-type PartieHorsLigne = "creatine" | "recents" | "poidsUnites" | "styleMenus" | "coursesVues" | "tournois" | "bilanVu";
+type PartieHorsLigne = "creatine" | "recents" | "poidsUnites" | "styleMenus" | "coursesVues" | "tournois" | "bilanVu" | "derniereProposition";
 /** Ce que l'on peut changer sans réseau : l'écran sait l'afficher avant l'envoi */
 export type DemandeHorsLigne =
   | { [T in TableHorsLigne]: Extract<Demande, { table: T }> }[TableHorsLigne]
@@ -92,6 +92,7 @@ function appliquerUne(d: DonneesProfil, m: Modification): DonneesProfil {
       if (m.cle === "styleMenus") return { ...d, menus: { ...d.menus, mode: m.valeur } };
       if (m.cle === "coursesVues") return { ...d, menus: { ...d.menus, coursesVues: m.valeur } };
       if (m.cle === "bilanVu") return { ...d, bilanVu: m.valeur };
+      if (m.cle === "derniereProposition") return { ...d, derniereProposition: m.valeur };
       if (m.cle === "creatine") return { ...d, creatine: { ...d.creatine, suivie: m.valeur.suivie } };
       if (m.cle === "recents") return { ...d, recents: m.valeur };
       if (m.cle === "poidsUnites") return { ...d, poidsUnites: m.valeur };
@@ -127,6 +128,7 @@ function valeurDe(d: DonneesProfil, m: Modification): unknown {
       if (m.cle === "styleMenus") return d.menus.mode;
       if (m.cle === "coursesVues") return d.menus.coursesVues;
       if (m.cle === "bilanVu") return d.bilanVu;
+      if (m.cle === "derniereProposition") return d.derniereProposition;
       return m.cle === "creatine" ? d.creatine.suivie : m.cle === "recents" ? d.recents : m.cle === "poidsUnites" ? d.poidsUnites : undefined;
   }
 }
