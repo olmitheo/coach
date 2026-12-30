@@ -28,7 +28,7 @@ const nextConfig: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           {
             key: "Permissions-Policy",
-            value: "camera=(), microphone=(), geolocation=()",
+            value: "camera=(self), microphone=(), geolocation=()",
           },
         ],
       },
@@ -36,6 +36,12 @@ const nextConfig: NextConfig = {
         source,
         headers: [{ key: "Content-Security-Policy", value: cspSansDonnees }],
       })),
+      {
+        // Le lecteur de code-barres (scripts/preparer-scan.mjs) : le seul endroit où WebAssembly est permis.
+        // Il ne peut charger que des fichiers de notre site, et aucun autre script.
+        source: "/scan/:fichier*",
+        headers: [{ key: "Content-Security-Policy", value: "default-src 'none'; script-src 'wasm-unsafe-eval'; connect-src 'self'; frame-ancestors 'none'" }],
+      },
       {
         // Toujours revérifié, pour que les mises à jour arrivent
         source: "/serwist/:fichier*",

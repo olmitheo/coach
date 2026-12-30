@@ -1,7 +1,7 @@
 /// <reference lib="esnext" />
 /// <reference lib="webworker" />
 import type { PrecacheEntry, SerwistGlobalConfig } from "serwist";
-import { NetworkOnly, Serwist } from "serwist";
+import { NetworkFirst, NetworkOnly, Serwist } from "serwist";
 import { cspHorsLigne } from "@/lib/csp-hors-ligne";
 
 declare global {
@@ -18,6 +18,7 @@ declare const self: ServiceWorkerGlobalScope;
 // Les écrans qui savent s'afficher avec la copie du téléphone : sur un très mauvais réseau, on n'attend pas plus
 const AVEC_COPIE = ["/", "/repas", "/sport", "/suivi", "/profil"];
 const ATTENTE_SECONDES = 6;
+const LECTEUR = ["/scan/lecteur.js", "/scan/zxing_reader.wasm"];
 const reseau = new NetworkOnly();
 const reseauPresse = new NetworkOnly({ networkTimeoutSeconds: ATTENTE_SECONDES });
 
@@ -40,7 +41,7 @@ async function pageHorsLigne(): Promise<Response> {
       "X-Content-Type-Options": "nosniff",
       "X-Frame-Options": "DENY",
       "Referrer-Policy": "strict-origin-when-cross-origin",
-      "Permissions-Policy": "camera=(), microphone=(), geolocation=()",
+      "Permissions-Policy": "camera=(self), microphone=(), geolocation=()",
     },
   });
 }
@@ -51,6 +52,11 @@ const serwist = new Serwist({
   clientsClaim: true,
   navigationPreload: true,
   runtimeCaching: [
+    {
+      // Le lecteur de code-barres, gardé après la première ouverture du scan : le même pour tous, aucune donnée
+      matcher: ({ url, sameOrigin }) => sameOrigin && LECTEUR.includes(url.pathname),
+      handler: new NetworkFirst({ cacheName: "scan", networkTimeoutSeconds: ATTENTE_SECONDES }),
+    },
     {
       matcher: ({ request }) => request.mode === "navigate",
       handler: async ({ request, url, event }) => {

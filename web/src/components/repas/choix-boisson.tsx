@@ -1,6 +1,7 @@
 import { useDeferredValue, useState } from "react";
 import { MessageFormulaire } from "@/components/message-formulaire";
 import { Panneau } from "@/components/panneau";
+import { BoutonScanner } from "@/components/repas/bouton-scanner";
 import { ChampRecherche } from "@/components/repas/champ-recherche";
 import { ListeAliments, type ActionsListe } from "@/components/repas/liste-aliments";
 import { Button } from "@/components/ui/button";
@@ -8,10 +9,10 @@ import { BOISSONS } from "@/lib/aliments/catalogue";
 import { chercherAliments, sansAccents } from "@/lib/aliments/recherche";
 import type { Aliment } from "@/lib/types";
 
-type Props = ActionsListe & { perso: Aliment[]; erreur?: string; creer: (nom: string) => void; retour: () => void; fermer: () => void };
+type Props = ActionsListe & { perso: Aliment[]; erreur?: string; creer: (nom: string) => void; scanner: () => void; retour: () => void; fermer: () => void };
 
 /** Les boissons par groupe, celles de l'utilisateur en premier */
-export function ChoixBoisson({ perso, erreur, creer, retour, fermer, ...actions }: Props) {
+export function ChoixBoisson({ perso, erreur, creer, scanner, retour, fermer, ...actions }: Props) {
   const [texte, setTexte] = useState("");
   const cherche = useDeferredValue(texte);
   const assez = sansAccents(cherche).trim().length >= 2;
@@ -29,6 +30,7 @@ export function ChoixBoisson({ perso, erreur, creer, retour, fermer, ...actions 
         <ListeAliments aliments={trouvees} {...actions} />
       ) : (
         <>
+          <BoutonScanner scanner={scanner} />
           <ListeAliments titre="Mes boissons" aliments={perso.filter((a) => a.boisson && !a.supprime)} {...actions} />
           {BOISSONS.map((b) => <ListeAliments key={b.nom} titre={b.nom} aliments={b.liste} {...actions} />)}
         </>

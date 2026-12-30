@@ -1,6 +1,7 @@
 import { useDeferredValue } from "react";
 import { MessageFormulaire } from "@/components/message-formulaire";
 import { Panneau } from "@/components/panneau";
+import { BoutonScanner } from "@/components/repas/bouton-scanner";
 import { ChampRecherche } from "@/components/repas/champ-recherche";
 import { ListeAliments, type ActionsListe } from "@/components/repas/liste-aliments";
 import { MesPlats } from "@/components/repas/mes-plats";
@@ -19,7 +20,7 @@ type Props = ActionsListe & {
   chercher: (texte: string) => void;
   ajouterPlat: (p: Plat) => void;
   supprimerPlat: (p: Plat) => void;
-  ouvrir: (vue: "boissons" | "complements" | "produit") => void;
+  ouvrir: (vue: "boissons" | "complements" | "produit" | "scan") => void;
   fermer: () => void;
 };
 
@@ -50,7 +51,8 @@ export function RechercheAliment({ titre, perso, plats, favoris, erreur, texte, 
         </>
       ) : (
         <>
-          <div className="grid grid-cols-2 gap-2">
+          <div className="grid grid-cols-2 gap-2 *:first:col-span-2">
+            <BoutonScanner scanner={() => ouvrir("scan")} />
             <Button variant="outline" onClick={() => ouvrir("boissons")}>Boissons</Button>
             <Button variant="outline" onClick={() => ouvrir("complements")}>Compléments</Button>
           </div>
