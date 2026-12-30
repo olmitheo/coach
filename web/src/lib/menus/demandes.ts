@@ -1,8 +1,9 @@
-import { jourMenu } from "@/lib/calculs/ranger-menus";
+import { cleCourse, jourMenu } from "@/lib/calculs/ranger-menus";
 import type { DemandeHorsLigne } from "@/lib/horsligne/appliquer";
 import type { DonneesMenus, JourMenu, LigneJournal, Menus, ModeMenus, RepasId, RepasPrevu } from "@/lib/types";
-import { idLignePrevue, repasPrevu } from "./base";
-import { lignesDuRepas, noterLignePrevue } from "./semaine";
+import { idLignePrevue, type Quand, repasPrevu } from "./base";
+import type { PropositionMenu } from "./bilan";
+import { lignesDuRepas, noterLignePrevue, recalculerMenus } from "./semaine";
 
 // Ce qu'il faut enregistrer quand un menu change ou qu'un repas prévu est mangé.
 
@@ -34,12 +35,16 @@ export function demandesAuto(avant: Menus, apres: Menus, versions: Record<string
   });
 }
 
+/** Les jours à venir que l'utilisateur vient de faire changer */
+const joursChanges = (avant: Menus, apres: Menus, aujourdhui: string): DemandeHorsLigne[] =>
+  joursAVenir(apres, aujourdhui).filter(([cle, j]) => !memeJour(jourMenu(avant, cle), j))
+    .map(([cle, valeur]) => ({ table: "menus_jours", action: "poser", cle, valeur }));
+
 /** Un nouveau style, choisi par l'utilisateur : les jours refaits remplacent les anciens */
 export function demandesStyle(avant: Menus, apres: Menus, mode: ModeMenus, aujourdhui: string): DemandeHorsLigne[] {
   return [
     { table: "profils", action: "poser", cle: "styleMenus", valeur: mode },
-    ...joursAVenir(apres, aujourdhui).filter(([cle, j]) => !memeJour(jourMenu(avant, cle), j))
-      .map(([cle, valeur]): DemandeHorsLigne => ({ table: "menus_jours", action: "poser", cle, valeur })),
+    ...joursChanges(avant, apres, aujourdhui),
   ];
 }
 
@@ -105,4 +110,21 @@ export function demandesRemettre(jour: string, repas: RepasId, l: LigneAffichee,
 /** 👍 ou 👎. Le même une deuxième fois : plus d'avis. */
 export function demandeAvis(menus: Menus, recette: string, avis: 1 | -1): DemandeHorsLigne {
   return { table: "menus_recettes", action: "poser", cle: recette, valeur: { avis: menus.avis[recette] === avis ? 0 : avis } };
+}
+
+/** Un article de la liste de courses. 0 gramme : décoché. */
+export const demandeCourse = (lundi: string, aliment: string, grammes: number): DemandeHorsLigne =>
+  ({ table: "courses", action: "poser", cle: cleCourse(lundi, aliment), valeur: { grammes } });
+
+/** Un aliment à la maison, ou plus */
+export const demandeMaison = (aliment: string, maison: boolean): DemandeHorsLigne =>
+  ({ table: "menus_aliments", action: "poser", cle: aliment, valeur: { maison } });
+
+/** La réponse du dimanche. Non : la quantité reste, et la question ne revient pas pour les mêmes repas. */
+export function demandesAjuster(d: DonneesMenus, quand: Quand, x: PropositionMenu, oui: boolean): DemandeHorsLigne[] {
+  const f = Math.round((oui ? x.f : x.ancien) * 100) / 100;
+  const demande: DemandeHorsLigne = { table: "menus_aliments", action: "poser", cle: x.a, valeur: { facteur: f, jour: quand.jour } };
+  if (!oui) return [demande];
+  const menus = { ...d.menus, ajust: { ...d.menus.ajust, [x.a]: { f, date: quand.jour } } };
+  return [demande, ...joursChanges(menus, recalculerMenus({ ...d, menus }, quand), quand.jour)];
 }

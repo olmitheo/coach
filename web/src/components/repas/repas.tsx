@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { AccesMenus } from "@/components/menus/acces-menus";
+import { AjusterQuantites } from "@/components/menus/ajuster-quantites";
 import { PanneauxMenus, type EtapeMenu } from "@/components/menus/menus";
 import { Ajout, type Etape } from "@/components/repas/ajout";
 import { CarteCreatine } from "@/components/repas/carte-creatine";
@@ -10,6 +11,7 @@ import { CarteRepas } from "@/components/repas/carte-repas";
 import { NavigationJour } from "@/components/repas/navigation-jour";
 import { useAujourdhui } from "@/lib/aujourdhui";
 import { planDuJour } from "@/lib/calculs/calories";
+import { lundiDe } from "@/lib/calculs/dates";
 import { REPAS, totalJour } from "@/lib/calculs/repas";
 import type { DonneesProfil } from "@/lib/donnees/lire-profil";
 import { useJourAncien } from "@/lib/donnees/use-jour-ancien";
@@ -42,6 +44,8 @@ export function Repas({ serveur }: { serveur?: DonneesProfil }) {
     etapes.avancer(premiere);
   }
 
+  // Les courses de la semaine affichée, si elle est à venir et déjà prévue
+  const semaineCourses = lundiDe(jour > aujourdhui && menus.menus.semaines[lundiDe(jour)] ? jour : aujourdhui);
   const voirJour = (j: string) => setChoisi(j === aujourdhui ? null : j);
 
   return (
@@ -55,7 +59,15 @@ export function Repas({ serveur }: { serveur?: DonneesProfil }) {
         <>
           {ancien && <p className="text-base text-muted-foreground">Ce jour a plus de 60 jours : tu peux le lire, pas le changer.</p>}
           <CarteJournee plan={planDuJour(menus, aujourdhui)} mange={totalJour({ journal, aliments: perso }, jour, "mange")} />
-          {!ancien && <AccesMenus d={d} jour={jour} aujourdhui={aujourdhui} ouvrirSemaine={() => ouvrir({ menu: true, vue: "semaine" })} />}
+          {!ancien && (
+            <AccesMenus
+              d={d}
+              jour={jour}
+              aujourdhui={aujourdhui}
+              ouvrir={(vue) => ouvrir(vue === "courses" ? { menu: true, vue, lundi: semaineCourses } : { menu: true, vue })}
+            />
+          )}
+          {jour === aujourdhui && <AjusterQuantites compte={donnees.compte} d={d} aujourdhui={aujourdhui} />}
           {REPAS.map((r) => (
             <CarteRepas
               key={`${jour}|${r.id}`}

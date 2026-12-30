@@ -8,9 +8,12 @@ import { formeModification } from "@/lib/formes/modifications";
 import { appliquer, discrete, type DemandeHorsLigne } from "@/lib/horsligne/appliquer";
 import type { Entree } from "@/lib/horsligne/base";
 import { completerMenus, repasPrevu } from "@/lib/menus/base";
-import { demandeAvis, demandePlat, demandesAuto, demandesCommePrevu, demandesQuantite, demandesRemettre, demandesRetirer, demandesStyle, lignesAffichees } from "@/lib/menus/demandes";
+import { propositionsMenus } from "@/lib/menus/bilan";
+import { articlePris, listeCourses } from "@/lib/menus/courses";
+import { demandeAvis, demandeCourse, demandeMaison, demandePlat, demandesAjuster, demandesAuto, demandesCommePrevu, demandesQuantite, demandesRemettre, demandesRetirer, demandesStyle, lignesAffichees } from "@/lib/menus/demandes";
 import { hasardDe } from "@/lib/menus/hasard";
-import { changerModeMenus, majMenus } from "@/lib/menus/semaine";
+import { platsAvecPlacard } from "@/lib/menus/placard";
+import { changerModeMenus, majMenus, recalculerMenus } from "@/lib/menus/semaine";
 import type { DonneesMenus, Profil } from "@/lib/types";
 
 const COMPTE = "11111111-1111-4111-8111-111111111111";
@@ -153,6 +156,48 @@ describe("choisir", () => {
       { table: "courses", action: "poser", cle: "2026-12-28|c9104", valeur: { grammes: 0 } },
     ]);
     expect([d.menus.placard, d.menus.courses]).toEqual([[], { "2026-12-28": {} }]);
+  });
+});
+
+describe("courses, placard et bilan du dimanche", () => {
+  const lundi = lundiDe(JOUR);
+  it("changer un plat change la liste, sans décocher le reste", () => {
+    const liste = listeCourses(depart.menus, lundi);
+    let d = faire(depart, liste.map((x) => demandeCourse(lundi, x.a, x.g)));
+    const aPrendre = () => listeCourses(d.menus, lundi).filter((x) => !articlePris(d.menus.courses[lundi][x.a], x.g)).map((x) => x.a);
+    expect(aPrendre()).toEqual([]);
+    d = faire(d, [demandePlat(d.menus, JOUR, "diner", { r: "porridge", k: 700, lignes: [{ a: "c9104", g: 9000 }] }, 2000)]);
+    expect(aPrendre()).toEqual(["c9104"]);
+    expect(faire(d, [demandeCourse(lundi, liste[0].a, 0)]).menus.courses[lundi]).not.toHaveProperty(liste[0].a);
+  });
+  it("un plat choisi avec le placard : gardé tel quel, même quand l'objectif change", () => {
+    let d = depart;
+    const tout = listeCourses(depart.menus, lundi).map((x) => x.a);
+    d = faire(d, tout.map((a) => demandeMaison(a, true)));
+    expect([...d.menus.placard].sort()).toEqual([...tout].sort());
+    const [p] = platsAvecPlacard(pourMenus(d), moment(), "diner").plats;
+    d = faire(d, [demandePlat(d.menus, JOUR, "diner", { r: p.r.id, k: 600, lignes: p.lignes, fixe: true }, 2000)]);
+    const apres = majMenus({ ...pourMenus(d), profil: { ...profil, objectif: "perte" } }, moment());
+    expect(apres.change).toBe(true);
+    expect(repasPrevu(apres.menus, JOUR, "diner")?.lignes).toEqual(p.lignes);
+  });
+  it("« Ajuster » corrige les jours à venir ; « Non » ne change rien et ne redemande pas", () => {
+    const [l] = depart.menus.semaines[lundi][JOUR].repas.dejeuner?.lignes ?? [];
+    if (!l) throw new Error("pas de déjeuner");
+    const journal = rangerJournal([1, 2, 3, 4].map((n) => {
+      const jour = ajouterJours(JOUR, -n);
+      return { id: `m-${jour}-dejeuner-${l.a}`, jour, repas: "dejeuner", ordre: 0, aliment_id: l.a, mange: l.g * 1.4, prevu: l.g, portion: null };
+    }));
+    const d = { ...depart, journal };
+    const [x] = propositionsMenus(pourMenus(d), JOUR);
+    expect(x).toMatchObject({ a: l.a, fois: 4, plus: true });
+    const oui = faire(d, demandesAjuster(pourMenus(d), moment(), x, true));
+    expect(oui.menus.ajust[l.a]).toEqual({ f: 1.4, date: JOUR });
+    expect(oui.menus.semaines).toEqual(recalculerMenus({ ...pourMenus(d), menus: { ...d.menus, ajust: oui.menus.ajust } }, moment()).semaines);
+    expect(oui.menus.semaines).not.toEqual(d.menus.semaines);
+    const non = faire(d, demandesAjuster(pourMenus(d), moment(), x, false));
+    expect([non.menus.ajust[l.a].f, non.menus.semaines]).toEqual([1, d.menus.semaines]);
+    for (const reponse of [oui, non]) expect(propositionsMenus(pourMenus(reponse), JOUR)).toEqual([]);
   });
 });
 

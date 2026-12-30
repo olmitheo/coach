@@ -56,6 +56,10 @@ Différence **voulue**, décidée le 28 décembre 2026. Les refus (« je n'aime 
 - Un mot pas reconnu avec certitude est affiché dans le Profil.
 - Un refus retire l'aliment lui-même : ne pas aimer le pain ne retire pas les pâtes. Une allergie retire plus large.
 
-## 5. Sans effet
+## 5. Réactiver les menus par le placard ne prépare que ce jour-là
+
+Avec « Pas de menus », choisir un plat dans « Avec ce que j'ai » remet le style « Mixte ». La semaine existe alors avec ce seul jour, donc l'appli ne prépare pas les autres : ils restent vides jusqu'à la semaine suivante, ou jusqu'à un changement de style. Même comportement dans les deux applis, pas corrigé.
+
+## 6. Sans effet
 
 Un commentaire de l'ancien code annonce 49 exercices : il y en a 60.
