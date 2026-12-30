@@ -1,6 +1,6 @@
 import { z } from "zod";
 import type { DonneesWhoop, PlanSemaine, ReglagesSport, Seance, SeancePrevue } from "@/lib/types";
-import { id, jour, liste, texte } from "./commun";
+import { id, instant, jour, liste, texte } from "./commun";
 
 const nombre = (max: number) => z.number().min(0).max(max);
 const zone = z.enum(["haut", "bas", "complet"]);
@@ -68,6 +68,7 @@ export const formeSeance = z.looseObject({
     id: texte(80).optional(), sport: texte(80).nullish(), kcal: nombre(20_000).nullish(), fcMoy: nombre(300).nullish(), fcMax: nombre(300).nullish(), effort: nombre(21).nullish(),
   }).optional(),
   enPlus: z.boolean().optional(),
+  noteeLe: instant.optional(),
 }) satisfies z.ZodType<Seance>;
 
 const seancePrevue = {

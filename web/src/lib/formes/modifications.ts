@@ -3,7 +3,7 @@ import { formeAlimentPerso, formeLignesPlat, formeRecents } from "./aliments";
 import { grammes, id, jour, kilos, liste, texte } from "./commun";
 import { facteur, formeJourMenu, formeStyleMenus } from "./menus";
 import { formeProfil } from "./profil";
-import { formeReferenceCourse, formeReferenceMuscu, formeSemaineSport } from "./sport";
+import { formeReferenceCourse, formeReferenceMuscu, formeSeance, formeSemaineSport } from "./sport";
 import { formeFlamme } from "./suivi";
 
 // Ce que le téléphone envoie à /api/enregistrer. La base refait les contrôles qui la concernent :
@@ -55,6 +55,7 @@ export const formeModification = z.union([
   ligne("creatine_jours", jour, z.object({ prise: z.boolean() })),
   // creer et ajuster : l'appli prépare les menus toute seule, voir lib/menus/demandes.ts
   menu("menus_jours", "poser", jour, formeJourMenu), menu("menus_jours", "creer", jour, formeJourMenu), menu("menus_jours", "ajuster", jour, formeJourMenu),
+  ligne("seances_sport", id, formeSeance),
   // La semaine de sport aussi, mais jamais l'utilisateur, voir lib/sport/demandes.ts
   menu("semaines_sport", "creer", jour, formeSemaineSport), menu("semaines_sport", "ajuster", jour, formeSemaineSport),
   // saisie : tapée dans les réglages. seance : apprise en notant une séance. null : oubliée.
@@ -66,7 +67,7 @@ export const formeModification = z.union([
   ])),
   menu("menus_aliments", "poser", id, z.union([z.strictObject({ maison: z.boolean() }), z.strictObject({ facteur, jour })])),
   menu("courses", "poser", z.string().max(91).regex(/^\d{4}-\d{2}-\d{2}\|.+$/), z.object({ grammes })),
-  z.object({ ...commun, table: z.enum(["lignes_repas", "plats", "favoris", "aliments_perso"]), action: z.literal("supprimer"), cle: id }),
+  z.object({ ...commun, table: z.enum(["lignes_repas", "plats", "favoris", "aliments_perso", "seances_sport"]), action: z.literal("supprimer"), cle: id }),
   z.object({ ...commun, table: z.enum(["pesees", "creatine_jours"]), action: z.literal("supprimer"), cle: jour }),
 ]);
 export type Modification = z.infer<typeof formeModification>;

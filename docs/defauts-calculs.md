@@ -64,11 +64,12 @@ Différence **voulue**, décidée le 30 décembre 2026. L'ancienne appli n'est p
 - Nouvelle appli : le réglage reste « Pas de menus ». Le plat est prévu pour ce jour-là seulement (`seul: true` dans `menus_jours`), et les plats d'avant l'arrêt restent cachés.
 - Une allergie ou un refus ajouté ensuite retire ce plat, sans en proposer un autre.
 
-## 6. Annuler une séance ne rend pas l'ancienne charge de référence : correction acceptée, prévue en phase 6 (PR C)
+## 6. Annuler une séance ne rendait pas l'ancienne charge de référence : corrigé dans la nouvelle appli
 
 - **Le défaut** : noter une séance remplace la charge de référence de l'exercice (et ajuste l'allure facile). Annuler la séance l'efface de l'historique, mais la référence reste. Une charge tapée par erreur continue donc d'influencer les séances suivantes.
-- **Recommandation** : à la suppression d'une séance, recalculer la référence avec les séances qui restent. S'il n'en reste aucune, revenir à la valeur saisie dans les réglages.
-- **Décision du 30 décembre 2026** : correction acceptée dans la nouvelle appli, avec un test. L'ancienne appli n'est pas modifiée.
+- **Nouvelle appli** (différence voulue, décidée le 30 décembre 2026) : annuler une séance rejoue celles qui restent (`lib/sport/apprises.ts`). La charge et l'allure facile d'avant reviennent. S'il ne reste aucune séance, c'est la valeur saisie dans les réglages. Corriger ou effacer une charge déjà notée suit la même règle.
+- **Preuve** : `tests/sport-noter.test.ts` compare 2 000 sportifs inventés à ceux qui n'ont jamais noté la séance. L'ancienne appli n'est pas modifiée.
+- **Limite** : l'allure copiée de l'ancienne appli est un point de départ. Annuler une course notée avant la copie ne la change pas.
 - La table `references_sport` le permet : la valeur saisie et celle apprise en séance y sont gardées séparément.
 
 ## 7. Sans effet

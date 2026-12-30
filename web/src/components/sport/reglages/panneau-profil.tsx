@@ -4,7 +4,7 @@ import { ChampsMateriel } from "@/components/sport/reglages/champs-materiel";
 import { ChampsNiveaux } from "@/components/sport/reglages/champs-niveaux";
 import { ChampsPreferences } from "@/components/sport/reglages/champs-preferences";
 import { ChampsSeances } from "@/components/sport/reglages/champs-seances";
-import { FormulaireReglage } from "@/components/sport/reglages/formulaire-reglage";
+import { FormulairePanneau } from "@/components/formulaire-panneau";
 import { TYPES_PREF } from "@/lib/sport/preferences";
 import { avecReglages } from "@/lib/sport/reglages";
 import type { LieuId, NiveauSport, Profil, ReglagesSport } from "@/lib/types";
@@ -38,12 +38,12 @@ export function PanneauProfil({ reglage, profil, reglages, aujourdhui, attente, 
   }
 
   return (
-    <FormulaireReglage attente={attente} erreur={refus ?? erreur} enregistrer={enregistrer}>
+    <FormulairePanneau attente={attente} erreur={refus ?? erreur} enregistrer={enregistrer}>
       {reglage === "seances" && <ChampsSeances seances={reglages.seances} />}
       {reglage === "materiel" && <ChampsMateriel lieux={reglages.lieux ?? []} />}
       {reglage === "niveaux" && <ChampsNiveaux reglages={reglages} />}
       {reglage === "preferences" && <ChampsPreferences profil={profil} />}
       {reglage === "exercices" && <ChampsExercices exclus={reglages.exclus ?? []} />}
-    </FormulaireReglage>
+    </FormulairePanneau>
   );
 }
