@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import type { ReactNode } from "react";
-import { EcranAVenir } from "@/components/ecran-a-venir";
+import { Aujourdhui } from "@/components/aujourdhui/aujourdhui";
 import { EntetePage } from "@/components/entete-page";
 import { BandeauHorsLigne } from "@/components/hors-ligne/bandeau-hors-ligne";
 import { EtatEnvoi } from "@/components/hors-ligne/etat-envoi";
@@ -20,7 +20,12 @@ const Repas = dynamic(() => import("@/components/repas/repas").then((m) => m.Rep
 const Bilan = dynamic(() => import("@/components/bilan/bilan").then((m) => m.Bilan));
 
 const ECRANS: Record<string, ReactNode> = {
-  "/": <EcranAVenir titre="Aujourd’hui" rechargement />,
+  "/": (
+    <>
+      <EntetePage titre="Aujourd’hui" rechargement />
+      <Aujourdhui rechargement />
+    </>
+  ),
   "/repas": (
     <>
       <EntetePage titre="Repas" rechargement />

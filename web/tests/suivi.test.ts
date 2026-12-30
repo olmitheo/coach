@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { bilanSemaine, compteARebours, messageCoach, phraseAjustement } from "@/lib/calculs/bilan";
+import { compteARebours } from "@/lib/calculs/rebours";
+import { bilanSemaine, messageCoach, phraseAjustement } from "@/lib/calculs/bilan";
 import { ajouterJours, lundiDe } from "@/lib/calculs/dates";
 import { parcoursActif } from "@/lib/calculs/etapes";
 import { phraseKcal, phrasePoids } from "@/lib/calculs/textes-bilan";

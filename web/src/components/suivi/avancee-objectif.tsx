@@ -1,7 +1,7 @@
 import { Carte } from "@/components/carte";
 import { CartePalier } from "@/components/suivi/carte-palier";
 import { CheminObjectif } from "@/components/suivi/chemin-objectif";
-import { compteARebours } from "@/lib/calculs/bilan";
+import { compteARebours } from "@/lib/calculs/rebours";
 import { enPause, parcoursActif } from "@/lib/calculs/etapes";
 import { fmt } from "@/lib/calculs/nombres";
 import type { Pesee, Profil } from "@/lib/types";
@@ -10,7 +10,7 @@ type Props = { profil: Profil; pesees: Pesee[]; aujourdhui: string };
 
 /** Le palier en cours, ou le compte à rebours quand il n'y a pas de palier (prise de masse, pause) */
 export function AvanceeObjectif({ profil, pesees, aujourdhui }: Props) {
-  const c = compteARebours({ profil, pesees, journal: {}, aliments: [] }, aujourdhui);
+  const c = compteARebours({ profil, pesees }, aujourdhui);
   if (parcoursActif(profil) && !profil.parcours.atteint && !enPause(profil, aujourdhui))
     return <CartePalier profil={profil} pesees={pesees} aujourdhui={aujourdhui} rebours={c} />;
   if (!c) return null;
