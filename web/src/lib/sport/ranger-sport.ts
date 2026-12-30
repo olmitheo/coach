@@ -1,5 +1,5 @@
 import { ajouterJours, cleDepuisDate, lundiDe } from "@/lib/calculs/dates";
-import type { DonneesSport, PlanSemaine, PlansSport, Profil, ReferenceMuscu, ReferencesSport, Seance, SeancePrevue } from "@/lib/types";
+import type { DonneesSport, PlanSemaine, PlansSport, Profil, ReferenceMuscu, ReferencesSport, Seance, SeanceEnCours, SeancePrevue } from "@/lib/types";
 
 // Ranger le sport lu dans le compte.
 
@@ -25,8 +25,9 @@ export type SportCompte = {
   /** L'heure de la dernière version de chaque semaine */
   semainesLe: Record<string, string>;
   references: LigneReference[];
+  enCours: SeanceEnCours | null;
 };
-export const SPORT_VIDE: SportCompte = { seances: [], tournois: [], plansSport: {}, semainesLe: {}, references: [] };
+export const SPORT_VIDE: SportCompte = { seances: [], tournois: [], plansSport: {}, semainesLe: {}, references: [], enCours: null };
 
 /** Dans l'ordre des jours, puis dans celui où elles ont été notées : le même sur tous les appareils */
 export const rangerSeances = (seances: Seance[]): Seance[] =>

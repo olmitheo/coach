@@ -1,6 +1,6 @@
 import type { DonneesProfil } from "@/lib/donnees/lire-profil";
 import { preparer } from "@/lib/donnees/envoyer";
-import { dejaLue, discrete, estDedans, type DemandeHorsLigne } from "./appliquer";
+import { dejaLue, discrete, estDedans, remplacee, type DemandeHorsLigne } from "./appliquer";
 import { avecBase, VERSION_COPIE, type Entree } from "./base";
 
 // L'état partagé par les écrans : ce qui est gardé dans le téléphone, relu après chaque changement.
@@ -81,7 +81,10 @@ export async function ajouter(compte: string, demandes: DemandeHorsLigne[]) {
   await avecBase(async (base) => {
     const t = base.transaction("file", "readwrite");
     // Deux changements de la même ligne ne doivent jamais porter la même heure : le second gagne
-    for (const e of await t.store.getAll()) derniereHeure = Math.max(derniereHeure, Date.parse(e.modification.quand));
+    for (const e of (await t.store.getAll()) as Entree[]) {
+      derniereHeure = Math.max(derniereHeure, Date.parse(e.modification.quand));
+      if (e.compte === compte && demandes.some((d) => remplacee(e.modification, d))) await t.store.delete(e.numero);
+    }
     const maintenant = Date.now();
     // (une heure notée dans le futur, horloge corrigée depuis : on ne la suit pas)
     derniereHeure = derniereHeure > maintenant + 60_000 ? maintenant : Math.max(maintenant, derniereHeure + 1);

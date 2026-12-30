@@ -8,9 +8,11 @@ import { formeEnvoi, type Modification } from "@/lib/formes/modifications";
 import { demandeCourse, demandesAuto } from "@/lib/menus/demandes";
 import { demandesSemaines, demandeTournoi, majSemaines } from "@/lib/sport/demandes";
 import { annulerSeance, noterSeance } from "@/lib/sport/noter";
+import { adaptation } from "@/lib/sport/adaptation";
+import { changerSerie, commencer, demandeBrouillon, demandeFermer, finir } from "@/lib/sport/seance-en-cours";
 import { demandesReferences, textesReferences } from "@/lib/sport/reglages";
 import { donneesSport, type LigneReference, rangerSeances, SPORT_VIDE } from "@/lib/sport/ranger-sport";
-import type { Flamme, JourMenu, PlanSemaine, Profil, Seance } from "@/lib/types";
+import type { Flamme, JourMenu, PlanSemaine, Profil, Seance, SeanceEnCours, SeancePrevue } from "@/lib/types";
 
 // La file d'attente et la copie, avec un faux téléphone et un faux compte qui suit les règles de la base :
 // la modification la plus récente gagne, une ligne supprimée le reste, une heure en avance est ramenée à celle du serveur.
@@ -33,6 +35,8 @@ class FauxServeur {
   semaines: Record<string, Map<string, { quand: number; v: PlanSemaine }>> = { [A]: new Map(), [B]: new Map() };
   references: Record<string, Map<string, LigneReference>> = { [A]: new Map(), [B]: new Map() };
   seances: Record<string, Map<string, { quand: number; v: Seance | null }>> = { [A]: new Map(), [B]: new Map() };
+  enCours: Record<string, { quand: number; id: string; v: SeanceEnCours["donnees"] } | null> = { [A]: null, [B]: null };
+  fermees = new Set<string>();
   tournois: Record<string, string[]> = { [A]: [], [B]: [] };
   courses: Record<string, Map<string, { quand: number; g: number }>> = { [A]: new Map(), [B]: new Map() };
 
@@ -70,6 +74,18 @@ class FauxServeur {
       const cote = "saisie" in m.valeur ? "saisie" : "seance";
       if (Date.parse(avant[`${cote}_le`] ?? "") >= quand) return "ignoree";
       this.references[compte].set(m.cle, { ...avant, ...m.valeur, [`${cote}_le`]: new Date(quand).toISOString() });
+      return "faite";
+    }
+    if (m.table === "seance_en_cours") {
+      const avant = this.enCours[compte];
+      if (m.action === "supprimer") {
+        this.fermees.add(m.cle);
+        if (avant?.id !== m.cle) return "ignoree";
+        this.enCours[compte] = null;
+        return "faite";
+      }
+      if (this.fermees.has(m.cle) || this.seances[compte].has(m.cle) || (avant && avant.quand >= quand)) return "ignoree";
+      this.enCours[compte] = { quand, id: m.cle, v: m.valeur };
       return "faite";
     }
     if (m.table === "seances_sport") {
@@ -112,6 +128,10 @@ class FauxServeur {
     this.lignes[compte].set(m.cle, { quand, kg });
     return "faite";
   }
+  private lireEnCours(compte: string): SeanceEnCours | null {
+    const e = this.enCours[compte];
+    return e && { id: e.id, le: new Date(e.quand).toISOString(), donnees: structuredClone(e.v) };
+  }
   envoisPesees = () => this.envois.filter((e) => e[0].table === "pesees");
   pesees = (compte = A) => [...this.lignes[compte]].filter(([, l]) => l.kg !== null).map(([date, l]) => ({ date, kg: l.kg as number })).sort((a, b) => a.date.localeCompare(b.date));
   lire = async (): Promise<DonneesProfil> => {
@@ -123,6 +143,7 @@ class FauxServeur {
       menus: rangerMenus({ jours: [...this.jours[this.connecte]].map(([jour, j]) => ({ jour, donnees: j.v })), recettes: [], aliments: [], courses: [...this.courses[this.connecte]].map(([cle, c]) => ({ lundi: lireCleCourse(cle)[0], aliment_id: lireCleCourse(cle)[1], grammes: c.g })) }),
       menusLe: Object.fromEntries([...this.jours[this.connecte]].map(([jour, j]) => [jour, new Date(j.quand).toISOString()])),
       sport: { ...SPORT_VIDE, seances: rangerSeances([...this.seances[this.connecte].values()].flatMap((s) => (s.v ? [s.v] : []))), tournois: this.tournois[this.connecte], references: [...this.references[this.connecte].values()],
+        enCours: this.lireEnCours(this.connecte),
         plansSport: Object.fromEntries([...this.semaines[this.connecte]].map(([lundi, s]) => [lundi, s.v])),
         semainesLe: Object.fromEntries([...this.semaines[this.connecte]].map(([lundi, s]) => [lundi, new Date(s.quand).toISOString()])) },
       ...structuredClone(this.blocs[this.connecte]) };
@@ -212,6 +233,36 @@ async function ouvrir(disque = new IDBFactory()) {
       const { copie, file } = magasin.lireEtat();
       return copie && appliquer(copie, file).sport.seances.map((s) => s.id);
     },
+    enCours: () => {
+      const { copie, file } = magasin.lireEtat();
+      const e = copie && appliquer(copie, file).sport.enCours;
+      return e ? { id: e.id, faites: e.donnees.exercices[0].series.map((s) => (s.fait ? s.kg : 0)) } : null;
+    },
+    /** Commence une séance de squat */
+    async demarrer(id: string) {
+      const { copie, file } = magasin.lireEtat();
+      if (!copie?.profil) throw new Error("pas de copie");
+      const d = donneesSport(copie.profil, appliquer(copie, file).sport);
+      await magasin.ajouter(A, [demandeBrouillon(id, commencer(d, SEANCE, "2026-12-28", adaptation(d)))]);
+    },
+    /** Coche la série n */
+    async cocherSerie(n: number, kg: number) {
+      const { copie, file } = magasin.lireEtat();
+      const e = copie && appliquer(copie, file).sport.enCours;
+      if (!e) throw new Error("pas de séance en cours");
+      await magasin.ajouter(A, [demandeBrouillon(e.id, changerSerie(e.donnees, "squat-barre", n, { kg, fait: true }))]);
+    },
+    async terminer(abandon = false) {
+      const { copie, file } = magasin.lireEtat();
+      if (!copie?.profil) throw new Error("pas de copie");
+      const { sport } = appliquer(copie, file);
+      if (!sport.enCours) throw new Error("pas de séance en cours");
+      const { id, donnees } = sport.enCours;
+      const carnet = { d: donneesSport(copie.profil, sport), lignes: sport.references, aujourdhui: "2026-12-28" };
+      const lu = finir(donnees, {});
+      if (!lu.donnees) throw new Error(lu.erreur);
+      await magasin.ajouter(A, [demandeFermer(id), ...(abandon ? [] : noterSeance(carnet, lu.donnees, id, new Date()).demandes)]);
+    },
     async tournoi(jour: string, joue: boolean) {
       const { copie, file } = magasin.lireEtat();
       if (copie) await magasin.ajouter(A, [demandeTournoi(appliquer(copie, file).sport.tournois, jour, joue)]);
@@ -221,6 +272,7 @@ async function ouvrir(disque = new IDBFactory()) {
   };
 }
 
+const SEANCE: SeancePrevue = { id: "plan-2026-12-28", type: "muscu", intensite: "intense", titre: "Bas du corps", mode: "salle", duree: 50, exercices: [{ id: "squat-barre", series: 3, reps: "8–10", repos: 150 }] };
 const horloge = (heure: string) => vi.setSystemTime(new Date(heure));
 
 beforeEach(() => {
@@ -665,6 +717,121 @@ describe("la semaine de sport", () => {
     await t.vider(A);
     await t.synchroniser("2026-12-28");
     expect([t.squat(), t.seances(), t.lireEtat().file]).toEqual(["", [], []]);
+  });
+
+  describe("la séance en cours", () => {
+    const heure = (h: string) => { horloge(`2026-12-28T${h}:00.000Z`); serveur.heure = Date.parse(`2026-12-28T${h}:00.000Z`); };
+    async function deuxTelephones() {
+      const deux = [await ouvrir(), await ouvrir()];
+      for (const t of deux) await t.synchroniser("2026-12-28");
+      return deux;
+    }
+
+    it("chaque série est gardée sans réseau, appli fermée. Une seule version attend dans la file.", async () => {
+      const [un] = await deuxTelephones();
+      serveur.mode = "coupe";
+      await un.demarrer("s1");
+      for (const n of [0, 1, 2]) await un.cocherSerie(n, 80 + n);
+      expect([un.enAttente(), un.aEnvoyer()]).toEqual([1, 1]);
+      const rouvert = await ouvrir(un.disque);
+      expect(rouvert.enCours()).toEqual({ id: "s1", faites: [80, 81, 82] });
+      serveur.mode = "normal";
+      await rouvert.vider(A);
+      expect(serveur.enCours[A]?.v.exercices[0].series.map((s) => s.kg)).toEqual([80, 81, 82]);
+      expect(serveur.enCours[B]).toBeNull();
+    });
+
+    it("commencée sur le téléphone, reprise et finie sur l'ordinateur : une seule séance, et la charge est retenue", async () => {
+      const [tel, ordi] = await deuxTelephones();
+      await tel.demarrer("s1");
+      await tel.cocherSerie(0, 85);
+      await tel.vider(A);
+      await ordi.synchroniser("2026-12-28");
+      expect(ordi.enCours()).toEqual({ id: "s1", faites: [85, 0, 0] });
+      heure("10:10");
+      await ordi.cocherSerie(1, 90);
+      await ordi.terminer();
+      await ordi.vider(A);
+      await tel.synchroniser("2026-12-28");
+      expect([tel.enCours(), tel.seances(), tel.squat(), tel.lireEtat().file]).toEqual([null, ["s1"], "90", []]);
+    });
+
+    it("une série envoyée en retard ne fait pas revenir une séance finie ailleurs", async () => {
+      const [un, deux] = await deuxTelephones();
+      await un.demarrer("s1");
+      await un.vider(A);
+      await deux.synchroniser("2026-12-28");
+      heure("10:10");
+      await deux.terminer();
+      await deux.vider(A);
+      heure("10:20"); // plus tard, mais sans savoir qu'elle est finie
+      await un.cocherSerie(0, 70);
+      await un.vider(A);
+      await un.synchroniser("2026-12-28");
+      expect([serveur.enCours[A], un.enCours(), un.seances()]).toEqual([null, null, ["s1"]]);
+    });
+
+    it("finie sur deux téléphones sans réseau : une seule séance, la plus récente", async () => {
+      const [un, deux] = await deuxTelephones();
+      await un.demarrer("s1");
+      await un.vider(A);
+      await deux.synchroniser("2026-12-28");
+      serveur.mode = "coupe";
+      await un.cocherSerie(0, 70);
+      await un.terminer();
+      heure("10:10");
+      await deux.cocherSerie(0, 75);
+      await deux.terminer();
+      heure("10:11");
+      serveur.mode = "normal";
+      await deux.vider(A);
+      await un.vider(A);
+      for (const t of [un, deux]) {
+        await t.synchroniser("2026-12-28");
+        expect([t.enCours(), t.seances(), t.squat()]).toEqual([null, ["s1"], "75"]);
+      }
+    });
+
+    it("abandonnée, puis une autre commencée ailleurs : finir la vieille n'efface pas la nouvelle", async () => {
+      const [un, deux] = await deuxTelephones();
+      await un.demarrer("s1");
+      await un.vider(A);
+      await deux.synchroniser("2026-12-28");
+      heure("10:10");
+      await deux.terminer(true);
+      await deux.demarrer("s2");
+      await deux.vider(A);
+      heure("10:20");
+      await un.terminer(true);
+      await un.vider(A);
+      await un.synchroniser("2026-12-28");
+      expect([un.enCours()?.id, un.seances()]).toEqual(["s2", []]);
+    });
+
+    it("la coupure arrive pendant l'envoi : rien n'est perdu, rien n'est doublé", async () => {
+      const [un] = await deuxTelephones();
+      await un.demarrer("s1");
+      serveur.mode = "reponse-perdue";
+      await un.cocherSerie(0, 70);
+      await un.vider(A);
+      await un.terminer();
+      await un.vider(A);
+      serveur.mode = "normal";
+      await un.vider(A);
+      await un.synchroniser("2026-12-28");
+      expect([un.enCours(), un.seances(), un.squat(), un.lireEtat().file]).toEqual([null, ["s1"], "70", []]);
+    });
+
+    it("« Repartir de zéro » pendant une séance : elle ne revient pas", async () => {
+      const [un] = await deuxTelephones();
+      serveur.mode = "coupe";
+      await un.demarrer("s1");
+      await un.effacerCompte(A);
+      serveur.mode = "normal";
+      await un.vider(A);
+      await un.synchroniser("2026-12-28");
+      expect([serveur.enCours[A], un.enCours()]).toEqual([null, null]);
+    });
   });
 
   it("deux téléphones refont la semaine pour des raisons différentes : le dernier voit tout et la refait bien", async () => {
