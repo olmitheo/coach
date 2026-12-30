@@ -41,3 +41,9 @@ Une seule version suffit : en salle, à la maison, ou dehors.
 - [ ] Toucher n'importe où sur une carte ouvre le bon écran ; toucher « Commencer » ouvre la séance, pas l'écran Sport.
 - [ ] Noter un repas, revenir : les calories restantes ont changé.
 - [ ] Commencer une séance depuis l'accueil, fermer : le bouton devient « Reprendre ».
+
+## Aujourd'hui, les rappels (PR G)
+- [ ] Un lundi : la liste de courses est rappelée. Une fois ouverte, le rappel part.
+- [ ] Un dimanche : « Ton bilan de la semaine est prêt » s'affiche, puis part une fois le bilan ouvert.
+- [ ] Mettre une pause dans le Profil, puis « Reprendre maintenant » depuis l'accueil : la semaine de reprise commence.
+- [ ] **L'essai final** : une journée entière avec repas, pesée, séance et bilan, un passage en mode avion et un deuxième appareil.

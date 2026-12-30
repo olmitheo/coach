@@ -53,4 +53,5 @@ Les pages normales ont un nonce, un code neuf à chaque visite. `/offline` est g
 
 - Il se calcule sur le téléphone, avec la copie. Une semaine qui commence avant `journalDepuis` (60 jours) est lue en entier dans le compte : il faut Internet.
 - Ouvert un dimanche, il note `bilanVu` par la file, sans être compté ni signalé.
+- Les rappels de l'accueil notent de même `coursesVues` (liste ouverte) et `derniereProposition` (réponse au nouvel objectif). Une réponse qui change le profil (pause, palier, phase, objectif) demande Internet.
 - « Passer au niveau supérieur ? » change un réglage du profil : il faut Internet.

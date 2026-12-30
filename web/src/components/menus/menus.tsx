@@ -6,6 +6,7 @@ import { MonPlacard } from "@/components/menus/mon-placard";
 import { PanneauRecette } from "@/components/menus/panneau-recette";
 import { PlatsPlacard } from "@/components/menus/plats-placard";
 import { planDuJour } from "@/lib/calculs/calories";
+import { useCoursesVues } from "@/lib/donnees/use-courses-vues";
 import { useEnregistrer } from "@/lib/donnees/use-enregistrer";
 import { quandMenus } from "@/lib/donnees/use-menus";
 import type { Navigation } from "@/lib/etapes";
@@ -38,6 +39,7 @@ type Props = {
 export function PanneauxMenus({ compte, d, aujourdhui, etape, etapes, voirJour }: Props) {
   const { avancer, remplacer, reculer, fermer } = etapes;
   const { attente, message, enregistrer } = useEnregistrer(compte);
+  useCoursesVues(compte, etape.vue === "courses", d.menus.coursesVues, aujourdhui);
 
   const prevoir = (jour: string, repas: RepasId, plat: RepasPrevu | null) =>
     void enregistrer([demandePlat(d.menus, jour, repas, plat, planDuJour(d, aujourdhui).cible)], "", fermer);
