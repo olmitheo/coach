@@ -1,3 +1,4 @@
+import { Carte } from "@/components/carte";
 import { AlertesPlan } from "@/components/alertes-plan";
 import { ChiffresPlan } from "@/components/chiffres-plan";
 import { LigneValeur } from "@/components/ligne-valeur";
@@ -20,27 +21,26 @@ export function EtapeRecap({ brouillon, poids, whoop, aujourdhui }: Props) {
 
   return (
     <>
-      <p className="text-[15px]">
+      <p className="text-base">
         {OBJECTIFS[profil.objectif].nom}
         {objectifAvecPoids(profil) && profil.poidsVise && ` : de ${fmt(poids.kg, 1)} à ${fmt(profil.poidsVise, 1)} kg`}
       </p>
-      <section className="flex flex-col gap-4 rounded-lg bg-card p-4">
-        <h2 className="text-sm text-muted-foreground">Objectif par jour</h2>
+      <Carte titre="Objectif par jour">
         <ChiffresPlan plan={plan} />
         <div className="border-t pt-3">
           <OrigineDepense origine={origineDepense(profil, poids.kg, aujourdhui)} />
         </div>
-      </section>
+      </Carte>
       <dl>
         <LigneValeur nom="Métabolisme de base" valeur={`${fmt(plan.base)} kcal`} />
         <LigneValeur nom="Rythme estimé" valeur={texteRythme(plan.variationParSemaine)} />
         {plan.dateFin && <LigneValeur nom="Objectif atteint vers" valeur={dateAvecAnnee(plan.dateFin)} />}
       </dl>
       <AlertesPlan alertes={plan.alertes} />
-      <p className="text-sm text-muted-foreground">
+      <p className="text-base text-muted-foreground">
         Si tu as un problème de santé, parles-en à un médecin avant de commencer. Jamais de repas sauté pour compenser un écart.
       </p>
-      <p className="text-sm text-muted-foreground">
+      <p className="text-base text-muted-foreground">
         Calculé avec {fmt(poids.kg, 1)} kg ({poids.source}). Le plan se met à jour à chaque nouvelle pesée.
       </p>
     </>

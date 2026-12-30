@@ -1,3 +1,4 @@
+import { Carte } from "@/components/carte";
 import { cn } from "cn";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -30,7 +31,7 @@ export default async function PageRecommencer() {
   return (
     <>
       <EntetePage titre="Repartir de zéro" sousTitre="Efface ton programme et ton suivi" avecProfil={false} />
-      <section className="flex flex-col gap-bloc rounded-carte bg-card p-carte">
+      <section className="flex flex-col gap-bloc rounded-carte bg-card p-carte shadow-carte">
         <p className="text-base">
           Pour changer juste un détail (poids visé, activité…), utilise « Modifier mes réponses ». Rien n’est effacé.
         </p>
@@ -39,14 +40,13 @@ export default async function PageRecommencer() {
         </Link>
       </section>
       {[["Ce qui sera effacé", EFFACE] as const, ["Ce qui est gardé", GARDE] as const].map(([titre, lignes]) => (
-        <section key={titre} className="flex flex-col gap-2 rounded-lg bg-card p-4">
-          <h2 className="text-[15px] font-semibold">{titre}</h2>
-          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-[15px]">
+        <Carte key={titre} titre={titre}>
+          <ul className="flex list-disc flex-col gap-1.5 pl-5 text-base">
             {lignes.map((ligne) => <li key={ligne}>{ligne}</li>)}
           </ul>
-        </section>
+        </Carte>
       ))}
-      <p className="text-[15px]">
+      <p className="text-base">
         L’effacement vaut pour ton compte et tous tes appareils. On ne peut pas revenir en arrière.
       </p>
       <FormulaireRecommencer compte={id} />

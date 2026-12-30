@@ -8,7 +8,7 @@ export default function PanneLecture({ retry }: { error: unknown; retry: () => v
   return (
     <>
       <EntetePage titre="Impossible d’afficher la page" avecProfil={false} />
-      <p className="text-[15px] text-muted-foreground">
+      <p className="text-base text-muted-foreground">
         Tes données n’ont pas pu être lues. Rien n’est perdu ni modifié. Réessaie dans un instant.
       </p>
       <Button onClick={retry}>Réessayer</Button>

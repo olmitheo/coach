@@ -19,11 +19,11 @@ export function EtapeSeances({ jours }: { jours: string[] }) {
           ))}
         </div>
       </fieldset>
-      <p aria-live="polite" className="text-[15px]">
+      <p aria-live="polite" className="text-base">
         {n ? `${n} séance${n > 1 ? "s" : ""} par semaine` : "Aucun jour choisi"}
       </p>
-      <p className="text-sm text-muted-foreground">
-        Ces jours seront repris quand ta semaine de sport arrivera dans l’appli.
+      <p className="text-base text-muted-foreground">
+        L’appli prépare ta semaine avec ce nombre de séances (3 au minimum). Tu pourras le changer dans les réglages du sport.
       </p>
     </>
   );

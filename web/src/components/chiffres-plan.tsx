@@ -16,7 +16,7 @@ export function ChiffresPlan({ plan }: { plan: Plan }) {
       <dl className="grid grid-cols-3 gap-2">
         {macros.map(([nom, grammes]) => (
           <div key={nom}>
-            <dt className="text-sm text-muted-foreground">{nom}</dt>
+            <dt className="text-base text-muted-foreground">{nom}</dt>
             <dd className="font-semibold">{grammes} g</dd>
           </div>
         ))}

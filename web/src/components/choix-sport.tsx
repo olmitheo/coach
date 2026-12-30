@@ -3,7 +3,7 @@ import { LISTE_SPORTS } from "@/lib/calculs/reglages";
 export function ChoixSport({ nom, libelle, valeur }: { nom: string; libelle: string; valeur?: string | null }) {
   return (
     <div className="flex flex-col gap-1.5">
-      <label htmlFor={nom} className="text-[15px] font-medium">
+      <label htmlFor={nom} className="text-base font-medium">
         {libelle}
       </label>
       <select

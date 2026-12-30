@@ -1,7 +1,7 @@
+import { CartePli } from "@/components/carte-pli";
 import { useState, type FormEvent } from "react";
 import { Champ } from "@/components/champ";
 import { MessageFormulaire } from "@/components/message-formulaire";
-import { Pli } from "@/components/pli";
 import { Button } from "@/components/ui/button";
 import { avecNotes, type Notes } from "@/lib/calculs/reglages-profil";
 import { useChangerProfil } from "@/lib/donnees/use-changer-profil";
@@ -36,41 +36,40 @@ export function AllergiesRefus({ compte, profil, perso, noms }: Props) {
   }
 
   return (
-    <section className="flex flex-col rounded-lg bg-card px-4 py-1.5">
-      {alerteEnregistree && (
-        <p className="mt-2 mb-1 border-l-3 border-depasse pl-3 text-[15px] text-depasse-texte">{alerteEnregistree}</p>
-      )}
-      <Pli titre="Allergies et aliments refusés" apercu={enregistrees.allergies ? `Allergies : ${enregistrees.allergies}` : "Aucune allergie notée"}>
-        <form
-          noValidate
-          onSubmit={enregistrer}
-          className="flex flex-col gap-4 pb-2.5"
-        >
-          <div className="flex flex-col gap-1.5">
-            <Champ nom="allergies" libelle="Mes allergies" maxLength={300} autoComplete="off" value={notes.allergies} onChange={(e) => modifier({ allergies: e.target.value })} placeholder="ex. arachide, lactose" />
-            <div aria-live="polite" className="flex flex-col gap-1.5 text-sm">
-              {alerte && !(alerte === alerteEnregistree) && <p className="text-depasse-texte">{alerte}</p>}
-              <p className="text-muted-foreground empty:hidden">{phraseCompris(notes.allergies, { ids: allergies.ids, inconnus: allergies.inconnues }, noms)}</p>
-            </div>
+    <CartePli
+      titre="Allergies et aliments refusés"
+      apercu={enregistrees.allergies ? `Allergies : ${enregistrees.allergies}` : "Aucune allergie notée"}
+      avant={alerteEnregistree && <p className="border-l-3 border-depasse pl-3 text-base text-depasse-texte">{alerteEnregistree}</p>}
+    >
+      <form
+        noValidate
+        onSubmit={enregistrer}
+        className="flex flex-col gap-4 pb-2.5"
+      >
+        <div className="flex flex-col gap-1.5">
+          <Champ nom="allergies" libelle="Mes allergies" maxLength={300} autoComplete="off" value={notes.allergies} onChange={(e) => modifier({ allergies: e.target.value })} placeholder="ex. arachide, lactose" />
+          <div aria-live="polite" className="flex flex-col gap-1.5 text-base">
+            {alerte && !(alerte === alerteEnregistree) && <p className="text-depasse-texte">{alerte}</p>}
+            <p className="text-muted-foreground empty:hidden">{phraseCompris(notes.allergies, { ids: allergies.ids, inconnus: allergies.inconnues }, noms)}</p>
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Champ nom="refus" libelle="Aliments que je refuse" maxLength={300} autoComplete="off" value={notes.refus} onChange={(e) => modifier({ refus: e.target.value })} placeholder="ex. champignons, poisson" />
-            <div aria-live="polite" className="flex flex-col gap-1.5 text-sm">
-              {refus.inconnus.length > 0 && (
-                <p className="text-depasse-texte">
-                  Pas reconnu : {refus.inconnus.join(", ")}. Écris-le autrement, sinon les menus n’en tiennent pas compte.
-                </p>
-              )}
-              <p className="text-muted-foreground empty:hidden">{phraseCompris(notes.refus, refus, noms)}</p>
-            </div>
+        </div>
+        <div className="flex flex-col gap-1.5">
+          <Champ nom="refus" libelle="Aliments que je refuse" maxLength={300} autoComplete="off" value={notes.refus} onChange={(e) => modifier({ refus: e.target.value })} placeholder="ex. champignons, poisson" />
+          <div aria-live="polite" className="flex flex-col gap-1.5 text-base">
+            {refus.inconnus.length > 0 && (
+              <p className="text-depasse-texte">
+                Pas reconnu : {refus.inconnus.join(", ")}. Écris-le autrement, sinon les menus n’en tiennent pas compte.
+              </p>
+            )}
+            <p className="text-muted-foreground empty:hidden">{phraseCompris(notes.refus, refus, noms)}</p>
           </div>
-          <p className="text-sm text-muted-foreground">
-            {[phrases.recettes, phrases.manque, phrases.etiquettes].filter(Boolean).join(" ")}
-          </p>
-          <MessageFormulaire {...message} />
-          <Button type="submit" disabled={attente}>{attente ? "Un instant…" : "Enregistrer"}</Button>
-        </form>
-      </Pli>
-    </section>
+        </div>
+        <p className="text-base text-muted-foreground">
+          {[phrases.recettes, phrases.manque, phrases.etiquettes].filter(Boolean).join(" ")}
+        </p>
+        <MessageFormulaire {...message} />
+        <Button type="submit" disabled={attente}>{attente ? "Un instant…" : "Enregistrer"}</Button>
+      </form>
+    </CartePli>
   );
 }

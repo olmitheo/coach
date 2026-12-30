@@ -43,7 +43,7 @@ export function ChoixTheme() {
 
   return (
     <fieldset className="flex flex-col gap-2.5">
-      <legend className="mb-2.5 text-[15px] font-semibold">Thème</legend>
+      <legend className="mb-2.5 text-base font-semibold">Thème</legend>
       {Object.entries(THEMES).map(([nom, { nom: libelle, pastille }]) => (
         <label
           key={nom}

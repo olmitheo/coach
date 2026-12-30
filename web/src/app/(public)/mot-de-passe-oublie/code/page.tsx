@@ -14,7 +14,7 @@ export default async function PageCode() {
   return (
     <>
       <EntetePage titre="Code reçu par e-mail" avecProfil={false} />
-      <p className="text-[15px] text-muted-foreground">
+      <p className="text-base text-muted-foreground">
         Si un compte existe avec cette adresse, un code vient d’être envoyé.
         Regarde aussi dans les indésirables.
       </p>

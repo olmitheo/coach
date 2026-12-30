@@ -11,7 +11,7 @@ type Props = { compte: string; profil: Profil; pesees: Pesee[]; perso: Aliment[]
 /** Ce que l'on règle sans refaire l'installation */
 export function ReglagesProgramme({ compte, profil, pesees, perso, noms }: Props) {
   const aujourdhui = useAujourdhui();
-  if (!aujourdhui) return <div className="h-40 rounded-lg bg-card" aria-hidden="true" />;
+  if (!aujourdhui) return <div className="h-40 rounded-carte bg-card" aria-hidden="true" />;
   return (
     <>
       <CalculAutomatique compte={compte} profil={profil} pesees={pesees} aujourdhui={aujourdhui} />

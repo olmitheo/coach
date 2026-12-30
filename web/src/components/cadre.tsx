@@ -12,7 +12,7 @@ export function Cadre({ children, onglets = false, rechargement }: Props) {
   return (
     <div className="mx-auto min-h-dvh max-w-[480px]">
       <main
-        className={`flex flex-col gap-[22px] px-5 pt-[calc(env(safe-area-inset-top)+16px)] ${
+        className={`flex flex-col gap-ecran px-5 pt-[calc(env(safe-area-inset-top)+16px)] ${
           onglets
             ? "pb-[calc(env(safe-area-inset-bottom)+104px)]"
             : "pb-[calc(env(safe-area-inset-bottom)+24px)]"
