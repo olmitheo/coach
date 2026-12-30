@@ -9,6 +9,7 @@ import { EtatEnvoi } from "@/components/hors-ligne/etat-envoi";
 import { SansCopie } from "@/components/hors-ligne/sans-copie";
 import { Synchro } from "@/components/hors-ligne/synchro";
 import { PlanEtReponses } from "@/components/profil/plan-et-reponses";
+import { Sport } from "@/components/sport/sport";
 import { Suivi } from "@/components/suivi/suivi";
 import { useCheminReel } from "@/lib/chemin-reel";
 import { useCompte } from "@/lib/horsligne/use-compte";
@@ -24,7 +25,12 @@ const ECRANS: Record<string, ReactNode> = {
       <Repas />
     </>
   ),
-  "/sport": <EcranAVenir titre="Sport" rechargement />,
+  "/sport": (
+    <>
+      <EntetePage titre="Sport" sousTitre="Ta semaine, jour par jour" rechargement />
+      <Sport />
+    </>
+  ),
   "/suivi": (
     <>
       <EntetePage titre="Suivi" sousTitre="Ton poids et ta régularité" rechargement />

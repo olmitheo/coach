@@ -45,7 +45,8 @@ select is_empty(
   'aucune fonction ouverte à tout le monde (PUBLIC)');
 
 select is(has_table_privilege(r, t, 'select, insert, update, delete, truncate'), false, t || ' : aucun droit pour ' || r)
-  from unnest(array['anon', 'service_role']) r, unnest(array['public.creatine_jours', 'public.suppressions', 'public.menus_jours', 'public.menus_recettes', 'public.menus_aliments', 'public.courses']) t;
+  from unnest(array['anon', 'service_role']) r, unnest(array['public.creatine_jours', 'public.suppressions', 'public.menus_jours', 'public.menus_recettes', 'public.menus_aliments', 'public.courses',
+    'public.references_sport', 'public.seance_en_cours']) t;
 
 select tests.devenir('anon');
 select throws_ok($$ select public.enregistrer_modifications('[]') $$, '42501', null, 'visiteur : enregistrer refusé');
@@ -77,7 +78,8 @@ insert into cas values
   ('plats', 'p1', '{"nom":"Plat","lignes":[]}', '{"nom":"Autre","lignes":[{"alimentId":"riz"}]}'),
   ('favoris', 'riz', '{"ordre":1}', '{"ordre":2}'),
   ('aliments_perso', 'u1', '{"nom":"Barre"}', '{"nom":"Barre 2"}'),
-  ('creatine_jours', '2026-01-01', '{"prise":true}', '{"prise":false}');
+  ('creatine_jours', '2026-01-01', '{"prise":true}', '{"prise":false}'),
+  ('seances_sport', 's1', '{"id":"s1","date":"2026-01-01","statut":"fait","type":"muscu"}', '{"id":"s1","date":"2026-01-02","statut":"fait","type":"muscu"}');
 grant select on cas to authenticated;
 select tests.a();
 select is(tests.envoyer(tests.m(tab, 'corriger', cle, un, 100)), 'ignoree', tab || ' : corriger une ligne absente ne la crée pas') from cas order by tab;
@@ -88,6 +90,7 @@ select is(tests.envoyer(tests.m(tab, 'poser', cle, un, 85)), 'ignoree', tab || '
 select is(tests.envoyer(tests.m(tab, 'supprimer', cle, null, 85)), 'ignoree', tab || ' : une suppression plus ancienne non plus') from cas order by tab;
 select results_eq('select kg from public.pesees', 'values (71::numeric)', 'pesees : la plus récente est gardée');
 select results_eq('select jour, repas, mange, portion from public.lignes_repas', $$ values ('2026-01-02'::date, 'dejeuner', 90::numeric, '1 bol') $$, 'lignes_repas : tout est corrigé');
+select results_eq('select jour, donnees ->> ''date'' from public.seances_sport', $$ values ('2026-01-02'::date, '2026-01-02') $$, 'seances_sport : le jour suit la séance');
 select is(tests.envoyer(tests.m(tab, 'supprimer', cle, null, 70)), 'faite', tab || ' : supprimer') from cas order by tab;
 select is(tests.envoyer(tests.m(tab, 'corriger', cle, un, 60)), 'ignoree', tab || ' : une ligne supprimée reste supprimée') from cas order by tab;
 select is(tests.envoyer(tests.m(tab, 'poser', cle, un, 75)), 'ignoree', tab || ' : un vieil ajout en retard ne la fait pas revenir') from cas order by tab;
@@ -168,7 +171,46 @@ select is(tests.envoyer(tests.m('favoris', 'poser', 'riz', '{}')), 'faite', 'l''
 select is((select count(*)::int from public.menus_jours) + (select count(*)::int from public.courses), 2, 'menus et courses de plus de 60 jours effacés');
 
 -- ------------------------------------------------------------
--- 7. B n'atteint rien de A
+-- 7. Le sport : la semaine, les références, la séance en cours
+-- ------------------------------------------------------------
+select is(tests.envoyer(tests.m('semaines_sport', 'ajuster', '2026-01-05', '{"jours":{"n":1}}', 95), tests.m('semaines_sport', 'creer', '2026-01-05', '{"jours":{"n":2}}', 90),
+  tests.m('semaines_sport', 'creer', '2026-01-05', '{"jours":{"n":3}}', 10), tests.m('semaines_sport', 'ajuster', '2026-01-05', '{"jours":{"n":4}}', 90),
+  tests.m('semaines_sport', 'ajuster', '2026-01-05', '{"jours":{"n":5}}', 80)), 'ignoree,faite,ignoree,ignoree,faite', 'semaine : créée une fois, puis ajustée depuis sa dernière version');
+select results_eq('select donnees from public.semaines_sport', $$ values ('{"jours":{"n":5}}'::jsonb) $$, 'semaine : la bonne version est gardée');
+
+select is(tests.envoyer(tests.m('references_sport', 'poser', 'squat-barre', '{"saisie":{"kg":60,"reps":8}}', 90), tests.m('references_sport', 'poser', 'squat-barre', '{"seance":{"kg":70,"reps":8}}', 80),
+  tests.m('references_sport', 'poser', 'squat-barre', '{"saisie":{"kg":50,"reps":8}}', 95), tests.m('references_sport', 'poser', 'squat-barre', '{"seance":{"kg":65,"reps":8}}', 85)),
+  'faite,faite,ignoree,ignoree', 'références : la plus récente de chaque sorte');
+select results_eq($$ select (saisie ->> 'kg')::int, (seance ->> 'kg')::int from public.references_sport $$, 'values (60, 70)', 'références : une séance n''efface pas la valeur saisie');
+select is(tests.envoyer(tests.m('references_sport', 'poser', 'squat-barre', '{"seance":null}', 70)), 'faite', 'références : oublier la valeur apprise');
+select results_eq($$ select (saisie ->> 'kg')::int, seance is null, seance_le is not null from public.references_sport $$, 'values (60, true, true)', 'références : la valeur saisie revient');
+
+select is(tests.envoyer(tests.m('seance_en_cours', 'poser', 'c1', '{"n":1}', 90), tests.m('seance_en_cours', 'poser', 'c1', '{"n":3}', 70), tests.m('seance_en_cours', 'poser', 'c1', '{"n":2}', 80)),
+  'faite,faite,ignoree', 'séance en cours : la dernière série gagne');
+select results_eq('select seance_id, donnees from public.seance_en_cours', $$ values ('c1', '{"n":3}'::jsonb) $$, 'séance en cours : une seule ligne');
+select is(tests.envoyer(tests.m('seance_en_cours', 'poser', 'c2', '{"n":1}', 60)), 'faite', 'séance en cours : une autre, commencée depuis');
+select is(tests.envoyer(tests.m('seance_en_cours', 'supprimer', 'c1', null, 10)), 'ignoree', 'séance en cours : finir la première n''efface pas la suivante');
+select results_eq('select seance_id from public.seance_en_cours', $$ values ('c2') $$, 'séance en cours : la suivante est gardée');
+select is(tests.envoyer(tests.m('seance_en_cours', 'poser', 'c1', '{"n":9}', 0)), 'ignoree', 'séance en cours : finie, une série envoyée en retard ne la fait pas revenir');
+select is(tests.envoyer(tests.m('seance_en_cours', 'supprimer', 'c2', null, 90)), 'faite', 'séance en cours : finie ailleurs avant la dernière série, elle est quand même finie');
+select is((select count(*)::int from public.seance_en_cours), 0, 'séance en cours : plus rien');
+select is(tests.envoyer(tests.m('seances_sport', 'poser', 'c3', '{"id":"c3","date":"2026-01-06","statut":"fait","type":"muscu"}', 50), tests.m('seance_en_cours', 'poser', 'c3', '{"n":1}', 0)),
+  'faite,ignoree', 'séance en cours : déjà notée, elle ne revient pas');
+select is(tests.envoyer(tests.m('seances_sport', 'supprimer', 'c3', null, 40), tests.m('seance_en_cours', 'poser', 'c3', '{"n":1}', 0)), 'faite,ignoree', 'séance en cours : annulée, elle ne revient pas');
+
+select is(tests.envoyer(
+  tests.m('semaines_sport', 'poser', '2026-01-05', '{"jours":{}}'), tests.m('semaines_sport', 'supprimer', '2026-01-05', null), tests.m('semaines_sport', 'creer', '2026-01-06', '{"jours":{}}'),
+  tests.m('semaines_sport', 'creer', '2026-01-12', null), tests.m('semaines_sport', 'creer', '2026-01-12', jsonb_build_object('x', repeat('x', 60000))),
+  tests.m('seances_sport', 'poser', 's8', '{"id":"s9","date":"2026-01-01"}'), tests.m('seances_sport', 'poser', 's8', '{"id":"s8"}'), tests.m('seances_sport', 'poser', 's8', '[]'),
+  tests.m('seances_sport', 'poser', 's8', jsonb_build_object('id', 's8', 'date', '2026-01-01', 'x', repeat('x', 60000))), tests.m('seances_sport', 'creer', 's8', '{"id":"s8","date":"2026-01-01"}'),
+  tests.m('references_sport', 'poser', 'x', '{}'), tests.m('references_sport', 'poser', 'x', '{"saisie":5}'), tests.m('references_sport', 'poser', 'x', jsonb_build_object('saisie', jsonb_build_object('x', repeat('x', 1000)))),
+  tests.m('references_sport', 'supprimer', 'x', null), tests.m('seance_en_cours', 'poser', 'x', null), tests.m('seance_en_cours', 'corriger', 'x', '{}'),
+  tests.m('seance_en_cours', 'poser', 'x', jsonb_build_object('x', repeat('x', 30000)))),
+  array_to_string(array_fill('refusee'::text, array[17]), ','), 'sport : valeurs ou actions impossibles refusées');
+select is(tests.envoyer(tests.m('seance_en_cours', 'poser', 'c4', '{"n":1}', 20)), 'faite', 'séance en cours : A en a une');
+
+-- ------------------------------------------------------------
+-- 8. B n'atteint rien de A
 -- ------------------------------------------------------------
 reset role;
 create function tests.contenu() returns text language sql as $$
@@ -177,6 +219,8 @@ create function tests.contenu() returns text language sql as $$
     (select jsonb_agg(to_jsonb(x) order by id) from public.aliments_perso x), (select jsonb_agg(to_jsonb(x) order by jour) from public.creatine_jours x),
     (select jsonb_agg(to_jsonb(x) order by jour) from public.menus_jours x), (select jsonb_agg(to_jsonb(x) order by recette) from public.menus_recettes x),
     (select jsonb_agg(to_jsonb(x) order by aliment_id) from public.menus_aliments x), (select jsonb_agg(to_jsonb(x) order by lundi, aliment_id) from public.courses x),
+    (select jsonb_agg(to_jsonb(x) order by id) from public.seances_sport x), (select jsonb_agg(to_jsonb(x) order by lundi) from public.semaines_sport x),
+    (select jsonb_agg(to_jsonb(x) order by cle) from public.references_sport x), (select jsonb_agg(to_jsonb(x)) from public.seance_en_cours x),
     (select jsonb_agg(to_jsonb(x)) from public.profils x), (select jsonb_agg(to_jsonb(x) order by nom_table, cle) from public.suppressions x)))
 $$;
 grant execute on function tests.contenu() to authenticated;
@@ -196,11 +240,19 @@ select is(tests.envoyer(tests.m('menus_recettes', 'poser', 'porridge', '{"avis":
   tests.m('courses', 'poser', (select cle from lundi) || '|riz', '{"grammes":9}')), 'faite,faite,faite', 'menus : B écrit les siens');
 select is((select count(*)::int from public.menus_jours) + (select count(*)::int from public.menus_recettes) + (select count(*)::int from public.menus_aliments)
   + (select count(*)::int from public.courses), 4, 'menus : B ne voit que les siens');
+select is(tests.envoyer(tests.m('semaines_sport', 'ajuster', '2026-01-05', '{"jours":{"n":9}}'), tests.m('seance_en_cours', 'supprimer', 'c4', null, 5)), 'ignoree,ignoree', 'sport : B ne change ni la semaine ni la séance en cours de A');
+select is(tests.envoyer(tests.m('semaines_sport', 'creer', '2026-01-05', '{"jours":{}}'), tests.m('references_sport', 'poser', 'squat-barre', '{"saisie":{"kg":20}}'),
+  tests.m('seance_en_cours', 'poser', 'c1', '{"n":1}')), 'faite,faite,faite', 'sport : B écrit les mêmes clés, chez lui');
+select is((select count(*)::int from public.semaines_sport) + (select count(*)::int from public.references_sport) + (select count(*)::int from public.seance_en_cours), 3, 'sport : B ne voit que les siens');
 select lives_ok($$ select public.recommencer_installation('{"theme":"ciel"}') $$, 'B recommence son installation');
 select is((select count(*)::int from public.pesees) + (select count(*)::int from public.lignes_repas) + (select count(*)::int from public.creatine_jours), 0, 'recommencer : le suivi de B est effacé');
 select is((select count(*)::int from public.menus_jours) + (select count(*)::int from public.menus_recettes) + (select count(*)::int from public.menus_aliments)
   + (select count(*)::int from public.courses), 0, 'recommencer : les menus et les courses de B sont effacés');
 select is(tests.j('creer', (current_date + 1)::text, 'un', 5), 'ignoree', 'recommencer : des menus d''avant ne reviennent pas');
+select is((select count(*)::int from public.seances_sport) + (select count(*)::int from public.semaines_sport) + (select count(*)::int from public.references_sport)
+  + (select count(*)::int from public.seance_en_cours), 0, 'recommencer : le sport de B est effacé');
+select is(tests.envoyer(tests.m('seances_sport', 'poser', 's5', '{"id":"s5","date":"2026-01-01"}', 5), tests.m('semaines_sport', 'creer', '2026-01-05', '{"jours":{}}', 5),
+  tests.m('references_sport', 'poser', 'squat-barre', '{"seance":{"kg":20}}', 5), tests.m('seance_en_cours', 'poser', 'c5', '{}', 5)), 'ignoree,ignoree,ignoree,ignoree', 'recommencer : le sport d''avant ne revient pas');
 select is((select count(*)::int from public.plats) + (select count(*)::int from public.favoris) + (select count(*)::int from public.aliments_perso), 3, 'recommencer : plats, favoris et aliments perso de B gardés');
 select is((select donnees from public.profils), '{"theme":"ciel"}'::jsonb, 'recommencer : seul ce qui est gardé reste');
 select is(tests.envoyer(tests.m('pesees', 'poser', '2026-03-01', '{"kg":70}', 5), tests.m('profils', 'poser', 'profil', '{"age":99}', 5), tests.m('plats', 'poser', 'p7', '{"nom":"Vieux","lignes":[]}', 5)),

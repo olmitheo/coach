@@ -66,9 +66,10 @@ before(async () => {
   // La base locale peut contenir des comptes d'autres essais : on vide le modèle, pas elle
   await dans(MODELE, (c) => c.query("truncate auth.users, public.notif_cle_cron cascade"), "supabase_admin");
   await creer(SOURCE);
-  // La source a la forme de l'ancien projet : sans les ajouts de la phase 5
+  // La source a la forme de l'ancien projet : sans les ajouts des phases 5 et 6
   await dans(SOURCE, (c) => c.query(`
-    drop table public.creatine_jours, public.suppressions, public.menus_jours, public.menus_recettes, public.menus_aliments, public.courses;
+    drop table public.creatine_jours, public.suppressions, public.menus_jours, public.menus_recettes, public.menus_aliments, public.courses,
+      public.references_sport, public.seance_en_cours;
     alter table public.profils drop column parties_le, drop column recommence_le;
     alter table public.favoris drop column modifie_le`));
   await dans(SOURCE, (c) => c.query(DONNEES));
@@ -85,8 +86,8 @@ test("copie tout à l'identique, sauf les tables à recréer", async () => {
   assert.equal(code, 0, sortie);
   // Comparaison écrite autrement que dans le script, pour ne pas partager ses erreurs
   for (const t of ["auth.users", "auth.identities", ...PERSONNELLES.map((n) => `public.${n}`)]) {
-    // Les jours de créatine et les menus ont changé de place, et la cible a des colonnes en plus : vérifiés plus bas
-    const nouvelles = { "public.profils": " - 'parties_le' - 'recommence_le' #- '{donnees,creatine,jours}' #- '{donnees,menus}' #- '{donnees,styleMenus}' #- '{donnees,coursesVues}'", "public.favoris": " - 'modifie_le'" }[t] ?? "";
+    // Les jours de créatine, les menus et les références ont changé de place, et la cible a des colonnes en plus : vérifiés plus bas
+    const nouvelles = { "public.profils": " - 'parties_le' - 'recommence_le' #- '{donnees,creatine,jours}' #- '{donnees,menus}' #- '{donnees,styleMenus}' #- '{donnees,coursesVues}' #- '{donnees,profil,sportReglages,references}'", "public.favoris": " - 'modifie_le'" }[t] ?? "";
     const lire = (base) => dans(base, async (c) => (await c.query(`select (to_jsonb(t)${nouvelles})::text as l from ${t} t order by 1`)).rows);
     const [avant, apres] = [await lire(SOURCE), await lire(CIBLE)];
     assert.ok(avant.length >= 2, `${t} : pas assez de données d'essai`);
@@ -108,6 +109,10 @@ test("copie tout à l'identique, sauf les tables à recréer", async () => {
   assert.equal(await deA("select string_agg(concat_ws(':', aliment_id, maison, facteur, facteur_jour), ',' order by aliment_id) from public.menus_aliments where true"), "c13005:0.8:2026-02-15,c31008:t,c9104:t:1.25:2026-02-22");
   assert.equal(await deA("select string_agg(concat_ws(':', lundi, aliment_id, grammes), ',' order by aliment_id) from public.courses where true"), "2026-02-23:c13005:120.5,2026-02-23:c9104:300");
   assert.equal(await deA("select concat_ws(',', donnees ->> 'styleMenus', donnees ->> 'coursesVues', donnees ? 'menus') from public.profils where true"), "variete,2026-02-23,f");
+  // Les références : ce qui vient d'une séance à part de ce qui a été saisi, et plus rien dans le profil
+  assert.match(sortie, /Références du sport : 6 rangée/);
+  assert.equal(await deA("select string_agg(concat_ws(':', cle, saisie ->> 'kg', saisie ->> 'temps5', 'séance ' || (seance ->> 'kg')), ',' order by cle) from public.references_sport where true"), "course:1500.5,developpe-couche:50,squat-barre:séance 62.5");
+  assert.deepEqual(await deA("select donnees -> 'profil' from public.profils where true"), { sportReglages: { seances: 4 } });
   // La RLS s'applique aux données copiées : B ne voit que les siennes
   await dans(CIBLE, async (c) => {
     await c.query(`begin; set local role authenticated; set local request.jwt.claims to '{"sub":"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb","role":"authenticated"}'`);
@@ -171,6 +176,14 @@ test("un menu changé pendant le rangement est détecté", async () => {
   const { code, sortie } = lancer();
   assert.equal(code, 1);
   assert.match(sortie, /Des menus sont différents/);
+  await verifierCibleVide();
+});
+
+test("une référence impossible à ranger annule tout", async () => {
+  await dans(CIBLE, (c) => c.query("alter table public.references_sport add constraint panne check (cle <> 'squat-barre')"));
+  const { code, sortie } = lancer();
+  assert.equal(code, 1);
+  assert.match(sortie, /code 23514, public\.references_sport\.panne/);
   await verifierCibleVide();
 });
 

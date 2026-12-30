@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ALIMENTS_LISTE } from "@/lib/aliments/catalogue";
 import { alimentDepuisProduit, erreurAliment, erreurProduit, produitDepuisAliment, remarquesValeurs, unitePortion, type Produit } from "@/lib/aliments/produit";
 import { avecRecent, quantiteRapide } from "@/lib/aliments/recents";
+import { SPORT_VIDE } from "@/lib/sport/ranger-sport";
 import type { DonneesProfil } from "@/lib/donnees/lire-profil";
 import { formeAlimentPerso } from "@/lib/formes/aliments";
 import { formeModification, type Modification } from "@/lib/formes/modifications";
@@ -89,7 +90,7 @@ describe("un aliment créé", () => {
 describe("sans réseau : affiché avant l'envoi, reconnu ensuite", () => {
   const vide: DonneesProfil = {
     compte: "c", lueLe: "2026-12-28T10:00:00.000Z", profil: null, pesees: [], flamme: null, garde: {}, whoop: [], perso: [], journal: {}, journalDepuis: "2026-10-29",
-    creatine: { suivie: false, jours: [] }, poidsUnites: {}, recents: [], plats: [], favoris: ["vieux"], menus: completerMenus(), menusLe: {},
+    creatine: { suivie: false, jours: [] }, poidsUnites: {}, recents: [], plats: [], favoris: ["vieux"], menus: completerMenus(), menusLe: {}, sport: SPORT_VIDE,
   };
   const commun = { id: "11111111-1111-4111-8111-111111111111", quand: "2026-12-28T11:00:00.000Z" };
   const file = (...m: Modification[]): Entree[] => m.map((modification, i) => ({ numero: i + 1, compte: "c", modification, etat: "attente" }));

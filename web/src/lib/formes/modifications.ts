@@ -3,6 +3,7 @@ import { formeAlimentPerso, formeLignesPlat, formeRecents } from "./aliments";
 import { grammes, id, jour, kilos, liste, texte } from "./commun";
 import { facteur, formeJourMenu, formeStyleMenus } from "./menus";
 import { formeProfil } from "./profil";
+import { formeSemaineSport } from "./sport";
 import { formeFlamme } from "./suivi";
 
 // Ce que le téléphone envoie à /api/enregistrer. La base refait les contrôles qui la concernent :
@@ -33,7 +34,7 @@ const commun = { id: z.uuid(), quand: z.iso.datetime({ offset: true }) };
 const poser = z.enum(["poser", "corriger"]);
 const partie = <C extends keyof typeof PARTIES>(cle: C) =>
   z.object({ ...commun, table: z.literal("profils"), action: z.literal("poser"), cle: z.literal(cle), valeur: PARTIES[cle] });
-/** Les menus et les courses ne se suppriment pas : un jour, un avis ou un article se remplace */
+/** Les menus, les courses et les semaines de sport ne se suppriment pas : un jour, un avis ou un article se remplace */
 const menu = <T extends string, A extends string, C extends z.ZodType, V extends z.ZodType>(table: T, action: A, cle: C, valeur: V) =>
   z.object({ ...commun, table: z.literal(table), action: z.literal(action), cle, valeur });
 const ligne = <T extends string, C extends z.ZodType, V extends z.ZodType>(table: T, cle: C, valeur: V) =>
@@ -54,6 +55,8 @@ export const formeModification = z.union([
   ligne("creatine_jours", jour, z.object({ prise: z.boolean() })),
   // creer et ajuster : l'appli prépare les menus toute seule, voir lib/menus/demandes.ts
   menu("menus_jours", "poser", jour, formeJourMenu), menu("menus_jours", "creer", jour, formeJourMenu), menu("menus_jours", "ajuster", jour, formeJourMenu),
+  // La semaine de sport aussi, mais jamais l'utilisateur, voir lib/sport/demandes.ts
+  menu("semaines_sport", "creer", jour, formeSemaineSport), menu("semaines_sport", "ajuster", jour, formeSemaineSport),
   menu("menus_recettes", "poser", id, z.union([
     z.strictObject({ avis: z.union([z.literal(1), z.literal(-1), z.literal(0)]) }),
     z.strictObject({ mange: jour }),

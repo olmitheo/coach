@@ -6,9 +6,14 @@ const nombre = (max: number) => z.number().min(0).max(max);
 const zone = z.enum(["haut", "bas", "complet"]);
 const parExercice = <T extends z.ZodType>(forme: T) => z.record(texte(60), forme);
 
-const reference = z.looseObject({
+export const formeReferenceMuscu = z.looseObject({
   kg: nombre(500).optional(), reps: nombre(200).optional(), rir: nombre(20).optional(), rm: nombre(1000).optional(),
   date: z.union([jour, z.literal("")]).optional(), source: texte(20).optional(),
+});
+
+/** date : le jour de l'allure facile, dans references_sport */
+export const formeReferenceCourse = z.looseObject({
+  facile: nombre(3000).optional(), temps5: nombre(20_000).optional(), date5: jour.optional(), temps10: nombre(40_000).optional(), date10: jour.optional(), date: jour.optional(),
 });
 
 /** profil.sportReglages */
@@ -21,8 +26,8 @@ export const formeReglagesSport = z.looseObject({
   debut: jour.optional(),
   connait: z.boolean().optional(),
   references: z.looseObject({
-    course: z.looseObject({ facile: nombre(3000).optional(), temps5: nombre(20_000).optional(), date5: jour.optional(), temps10: nombre(40_000).optional(), date10: jour.optional() }).optional(),
-    muscu: parExercice(reference).optional(),
+    course: formeReferenceCourse.optional(),
+    muscu: parExercice(formeReferenceMuscu).optional(),
   }).optional(),
   referencesDate: jour.optional(),
   propositionVue: z.looseObject({ muscu: jour.optional(), course: jour.optional() }).optional(),
@@ -102,6 +107,7 @@ export const formeSemaineSport = z.looseObject({
   genere: jour.optional(),
   version: z.int().min(0).max(10_000).optional(),
   choixRecup: z.record(jour, z.enum(["legere", "normale"])).optional(),
+  empreinte: texte(40).optional(),
 }) satisfies z.ZodType<PlanSemaine>;
 
 /** whoop_donnees.donnees */
