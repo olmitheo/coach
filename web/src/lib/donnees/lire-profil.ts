@@ -26,6 +26,8 @@ export type DonneesProfil = {
   profil: Profil | null;
   pesees: Pesee[];
   flamme: Flamme | null;
+  /** Le dernier dimanche où le bilan a été ouvert */
+  bilanVu: string | null;
   /** Ce que « Recommencer l'installation » a gardé (allergies, réglages) */
   garde: Partial<Profil>;
   /** Les journées Whoop récentes, pour la dépense mesurée */
@@ -141,6 +143,7 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
     profil: donnees.profil ? exiger("Profil", formeProfil, migrerProfil(donnees.profil as AncienProfil)) : null,
     pesees: exiger("Pesées", formePesees, pesees.data).reverse(),
     flamme: exiger("Flamme", formeFlamme.nullish(), donnees.flamme) ?? null,
+    bilanVu: exiger("Bilan vu", jour.nullish(), donnees.bilanVu) ?? null,
     garde: exiger("Réglages gardés", formeProfil.partial(), depart?.garde ?? {}),
     whoop: exiger("Données Whoop", formeWhoop, whoop.data),
     perso: exiger("Aliments perso", z.array(z.object({ donnees: formeAlimentPerso })), perso.data).map((l) => l.donnees),

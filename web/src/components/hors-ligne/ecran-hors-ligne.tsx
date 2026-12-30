@@ -17,6 +17,7 @@ import { useCompte } from "@/lib/horsligne/use-compte";
 
 // À part : la table des aliments est lourde, les autres écrans n'en ont pas besoin
 const Repas = dynamic(() => import("@/components/repas/repas").then((m) => m.Repas));
+const Bilan = dynamic(() => import("@/components/bilan/bilan").then((m) => m.Bilan));
 
 const ECRANS: Record<string, ReactNode> = {
   "/": <EcranAVenir titre="Aujourd’hui" rechargement />,
@@ -41,7 +42,13 @@ const ECRANS: Record<string, ReactNode> = {
   "/suivi": (
     <>
       <EntetePage titre="Suivi" sousTitre="Ton poids et ta régularité" rechargement />
-      <Suivi />
+      <Suivi rechargement />
+    </>
+  ),
+  "/bilan": (
+    <>
+      <EntetePage titre="Bilan de la semaine" retour={{ href: "/suivi", nom: "Suivi" }} avecProfil={false} rechargement />
+      <Bilan />
     </>
   ),
   "/profil": (

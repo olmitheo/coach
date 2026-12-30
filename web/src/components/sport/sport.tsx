@@ -6,6 +6,7 @@ import { Confirmation } from "@/components/confirmation";
 import { Info } from "@/components/info";
 import { MessageFormulaire } from "@/components/message-formulaire";
 import { BandeSemaine } from "@/components/sport/bande-semaine";
+import { CarteNiveau } from "@/components/sport/carte-niveau";
 import { CarteSeance } from "@/components/sport/carte-seance";
 import { CarteEnCours } from "@/components/sport/en-cours/carte-en-cours";
 import { PanneauFin } from "@/components/sport/en-cours/panneau-fin";
@@ -31,6 +32,7 @@ import { adaptation } from "@/lib/sport/adaptation";
 import { SEMAINES_LEGERES } from "@/lib/sport/affichage";
 import { seanceRealisee, seancesDuJour } from "@/lib/sport/bases";
 import { douleursActives } from "@/lib/sport/douleurs";
+import { propositionNiveau } from "@/lib/sport/niveaux";
 import { annulerSeance, changerCharges, changerRessenti, leverDouleur, noterSeance } from "@/lib/sport/noter";
 import { commencer, demandeBrouillon, demandeFermer } from "@/lib/sport/seance-en-cours";
 import { exercicesACharger } from "@/lib/sport/saisies";
@@ -88,6 +90,7 @@ export function Sport({ serveur, rechargement }: { serveur?: DonneesProfil; rech
   }
   const reprendre = () => avancer({ vue: "seance" });
   const avecSeries = seance?.type === "muscu" && commencer(d, seance, jour, adapt).exercices.length > 0;
+  const niveau = decalage === 0 ? propositionNiveau(d, aujourdhui) : null;
   const vers = (n: number) => () => setDecalage(decalage + n);
   return (
     <div className="flex flex-col gap-ecran">
@@ -131,6 +134,7 @@ export function Sport({ serveur, rechargement }: { serveur?: DonneesProfil; rech
       )}
       {!!seance?.exercices?.length && <ListeExercices key={jour} d={d} adapt={adapt} seance={seance} jour={jour} />}
       {passe && <Button variant="outline" onClick={() => avancer({ vue: "ajouter" })}>Ajouter une séance non prévue</Button>}
+      {niveau && <CarteNiveau compte={donnees.compte} niveau={niveau} aujourdhui={aujourdhui} />}
       <Tournois compte={donnees.compte} tournois={d.tournois} lundi={lundi} aujourdhui={aujourdhui} />
       <LienReglages rechargement={rechargement}>Modifier mon sport</LienReglages>
       {aRemplacer && enCours && (

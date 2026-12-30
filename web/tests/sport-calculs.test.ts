@@ -4,7 +4,7 @@ import { adaptation, arrondiMateriel, hautFourchette, semaineAAlleger } from "@/
 import { lireAllure, lireDuree, RESSENTIS, texteAllure, texteDuree, TYPES_REELS } from "@/lib/sport/bases";
 import { courseDeconseillee, douleursActives, exerciceDouloureux, JOURS_DOULEUR, ZONES_DOULEUR } from "@/lib/sport/douleurs";
 import { CATEGORIES_EXERCICES, EXERCICES_LISTE, LIEUX, lieuxPoidsDuCorps } from "@/lib/sport/exercices";
-import { propositionNiveau } from "@/lib/sport/niveaux";
+import { niveauAccepte, niveauPlusTard, propositionNiveau } from "@/lib/sport/niveaux";
 import { modeMuscu, NIVEAUX_PREF, NIVEAUX_SPORT, preferencesSport, sportDur, sportFacile, TYPES_PREF } from "@/lib/sport/preferences";
 import { recordsDe } from "@/lib/sport/records";
 import { besoinTest, EXERCICES_REFERENCE, referenceSport } from "@/lib/sport/references";
@@ -72,6 +72,17 @@ describe("cas limites du sport", () => {
     const avec = (vue: string): DonneesSport => ({ profil: { ...profil, sportReglages: { ...reglages, propositionVue: { muscu: vue } } }, seances: faciles, tournois: [], plansSport: {} });
     expect(propositionNiveau(avec("2026-12-15"), lundi)).toBeNull();
     expect(propositionNiveau(avec("2026-12-14"), lundi)).toMatchObject({ discipline: "muscu", suivant: "habitue" });
+  });
+  it("niveau supérieur : accepté ou remis à plus tard, le reste des réglages ne change pas", () => {
+    const d: DonneesSport = { profil: { ...profil, sportReglages: { ...reglages, propositionVue: { course: "2026-01-01" } } }, seances: faciles, tournois: [], plansSport: {} };
+    const n = propositionNiveau(d, lundi)!;
+    const apres = (p: Profil, jour = lundi) => propositionNiveau({ ...d, profil: p }, jour);
+    const oui = niveauAccepte(d.profil, n, lundi);
+    expect(oui).toEqual({ ...d.profil, sportReglages: { ...d.profil.sportReglages, niveauMuscu: "habitue" } });
+    expect(apres(oui)).toBeNull();
+    const non = niveauPlusTard(d.profil, n, lundi);
+    expect(non).toEqual({ ...d.profil, sportReglages: { ...d.profil.sportReglages, propositionVue: { course: "2026-01-01", muscu: lundi } } });
+    expect(apres(non)).toBeNull();
   });
   it("séance test : pas redemandée si elle date du jour où les références ont changé", () => {
     const test: Seance = { id: "t", date: "2026-12-10", statut: "fait", type: "test", resultats: { charges: {} } };

@@ -22,7 +22,7 @@ const JOUR = "2026-12-30"; // un mercredi
 const profil: Profil = { sexe: "homme", age: 30, taille: 180, poids: 85, objectif: "maintien", rythme: "normal", travail: "assis", sport: "0" };
 const moment = () => ({ jour: JOUR, heure: 6, hasard: hasardDe("essai") }); // un hasard neuf à chaque fois
 const VIDE: DonneesProfil = {
-  compte: COMPTE, lueLe: "2026-12-30T05:00:00.000Z", profil, pesees: [], flamme: null, garde: {}, whoop: [], perso: [], journal: {}, journalDepuis: "2026-11-01",
+  compte: COMPTE, lueLe: "2026-12-30T05:00:00.000Z", profil, pesees: [], flamme: null, bilanVu: null, garde: {}, whoop: [], perso: [], journal: {}, journalDepuis: "2026-11-01",
   creatine: { suivie: false, jours: [] }, poidsUnites: {}, recents: [], plats: [], favoris: [], menus: completerMenus(), menusLe: {}, sport: SPORT_VIDE,
 };
 const pourMenus = (d: DonneesProfil): DonneesMenus => ({ profil, pesees: [], aliments: d.perso, poidsUnites: d.poidsUnites, journal: d.journal, menus: d.menus });

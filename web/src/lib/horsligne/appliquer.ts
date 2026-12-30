@@ -8,7 +8,7 @@ import type { Entree } from "./base";
 
 type TableMenus = "menus_jours" | "menus_recettes" | "menus_aliments" | "courses";
 type TableHorsLigne = "pesees" | "lignes_repas" | "creatine_jours" | "plats" | "favoris" | "aliments_perso" | "seances_sport" | "seance_en_cours" | "semaines_sport" | "references_sport" | TableMenus;
-type PartieHorsLigne = "creatine" | "recents" | "poidsUnites" | "styleMenus" | "coursesVues" | "tournois";
+type PartieHorsLigne = "creatine" | "recents" | "poidsUnites" | "styleMenus" | "coursesVues" | "tournois" | "bilanVu";
 /** Ce que l'on peut changer sans réseau : l'écran sait l'afficher avant l'envoi */
 export type DemandeHorsLigne =
   | { [T in TableHorsLigne]: Extract<Demande, { table: T }> }[TableHorsLigne]
@@ -91,6 +91,7 @@ function appliquerUne(d: DonneesProfil, m: Modification): DonneesProfil {
       if (m.cle === "tournois") return { ...d, sport: { ...d.sport, tournois: m.valeur } };
       if (m.cle === "styleMenus") return { ...d, menus: { ...d.menus, mode: m.valeur } };
       if (m.cle === "coursesVues") return { ...d, menus: { ...d.menus, coursesVues: m.valeur } };
+      if (m.cle === "bilanVu") return { ...d, bilanVu: m.valeur };
       if (m.cle === "creatine") return { ...d, creatine: { ...d.creatine, suivie: m.valeur.suivie } };
       if (m.cle === "recents") return { ...d, recents: m.valeur };
       if (m.cle === "poidsUnites") return { ...d, poidsUnites: m.valeur };
@@ -125,6 +126,7 @@ function valeurDe(d: DonneesProfil, m: Modification): unknown {
       if (m.cle === "tournois") return d.sport.tournois;
       if (m.cle === "styleMenus") return d.menus.mode;
       if (m.cle === "coursesVues") return d.menus.coursesVues;
+      if (m.cle === "bilanVu") return d.bilanVu;
       return m.cle === "creatine" ? d.creatine.suivie : m.cle === "recents" ? d.recents : m.cle === "poidsUnites" ? d.poidsUnites : undefined;
   }
 }
@@ -153,7 +155,7 @@ export const estDedans = (donnees: DonneesProfil, m: Modification): boolean =>
 export const automatique = (m: Modification) => m.table === "semaines_sport" || (m.table === "menus_jours" && m.action !== "poser");
 /** Ni comptés, ni signalés s'ils se perdent : ce que l'appli note toute seule, ce qu'une séance apprend, et les aliments récents (un raccourci) */
 export const discrete = (m: Modification) =>
-  automatique(m) || (m.table === "seance_en_cours" && m.action === "supprimer") || (m.table === "references_sport" && "seance" in m.valeur) || (m.table === "menus_recettes" && "mange" in m.valeur) || (m.table === "profils" && (m.cle === "recents" || m.cle === "coursesVues"));
+  automatique(m) || (m.table === "seance_en_cours" && m.action === "supprimer") || (m.table === "references_sport" && "seance" in m.valeur) || (m.table === "menus_recettes" && "mange" in m.valeur) || (m.table === "profils" && (m.cle === "recents" || m.cle === "coursesVues" || m.cle === "bilanVu"));
 
 /** La séance en cours est envoyée entière à chaque série : seule la dernière version sert */
 export const remplacee = (avant: Modification, apres: DemandeHorsLigne) =>

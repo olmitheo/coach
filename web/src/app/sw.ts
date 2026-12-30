@@ -16,7 +16,7 @@ declare const self: ServiceWorkerGlobalScope;
 // N'utilise pas `defaultCache` de Serwist : il garde les pages et /api.
 
 // Les écrans qui savent s'afficher avec la copie du téléphone : sur un très mauvais réseau, on n'attend pas plus
-const AVEC_COPIE = ["/", "/repas", "/sport", "/suivi", "/profil"];
+const AVEC_COPIE = ["/", "/repas", "/sport", "/suivi", "/bilan", "/profil"];
 const ATTENTE_SECONDES = 6;
 const LECTEUR = ["/scan/lecteur.js", "/scan/zxing_reader.wasm"];
 const reseau = new NetworkOnly();

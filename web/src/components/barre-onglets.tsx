@@ -9,7 +9,8 @@ import { ONGLETS } from "@/lib/onglets";
 export function BarreOnglets({ rechargement = false }: { rechargement?: boolean }) {
   const cheminNext = usePathname();
   const cheminReel = useCheminReel(); // hors ligne, le HTML a été fabriqué pour /offline
-  const chemin = rechargement ? cheminReel : cheminNext;
+  const page = rechargement ? cheminReel : cheminNext;
+  const chemin = page === "/bilan" ? "/suivi" : page; // le bilan s'ouvre depuis Suivi
   // Une page hors ligne garde sa propre CSP : la quitter doit recharger
   const Lien = rechargement ? "a" : Link;
 
