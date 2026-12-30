@@ -7,7 +7,7 @@ import { rangerSeances } from "@/lib/sport/ranger-sport";
 import type { Entree } from "./base";
 
 type TableMenus = "menus_jours" | "menus_recettes" | "menus_aliments" | "courses";
-type TableHorsLigne = "pesees" | "lignes_repas" | "creatine_jours" | "plats" | "favoris" | "aliments_perso" | "seances_sport" | "semaines_sport" | "references_sport" | TableMenus;
+type TableHorsLigne = "pesees" | "lignes_repas" | "creatine_jours" | "plats" | "favoris" | "aliments_perso" | "seances_sport" | "seance_en_cours" | "semaines_sport" | "references_sport" | TableMenus;
 type PartieHorsLigne = "creatine" | "recents" | "poidsUnites" | "styleMenus" | "coursesVues" | "tournois";
 /** Ce que l'on peut changer sans réseau : l'écran sait l'afficher avant l'envoi */
 export type DemandeHorsLigne =
@@ -68,6 +68,13 @@ function appliquerUne(d: DonneesProfil, m: Modification): DonneesProfil {
       const autres = d.sport.seances.filter((s) => s.id !== m.cle);
       return { ...d, sport: { ...d.sport, seances: m.action === "supprimer" ? autres : rangerSeances([...autres, m.valeur]) } };
     }
+    case "seance_en_cours": {
+      const { enCours, seances } = d.sport;
+      if (m.action === "supprimer") return enCours?.id === m.cle ? { ...d, sport: { ...d.sport, enCours: null } } : d;
+      // Déjà notée, ou changée plus tard sur un autre appareil
+      if (seances.some((s) => s.id === m.cle) || (enCours && Date.parse(enCours.le) >= Date.parse(m.quand))) return d;
+      return { ...d, sport: { ...d.sport, enCours: { id: m.cle, le: m.quand, donnees: m.valeur } } };
+    }
     case "semaines_sport": {
       const { plansSport, semainesLe } = d.sport;
       if (m.action === "creer" && plansSport[m.cle]) return d;
@@ -108,6 +115,7 @@ function valeurDe(d: DonneesProfil, m: Modification): unknown {
       return d.menus.courses[lundi]?.[aliment];
     }
     case "seances_sport": return d.sport.seances.find((s) => s.id === m.cle);
+    case "seance_en_cours": return d.sport.enCours?.id === m.cle ? d.sport.enCours.donnees : undefined;
     case "semaines_sport": return d.sport.plansSport[m.cle];
     case "references_sport": {
       const ligne = d.sport.references.find((l) => l.cle === m.cle);
@@ -145,7 +153,11 @@ export const estDedans = (donnees: DonneesProfil, m: Modification): boolean =>
 export const automatique = (m: Modification) => m.table === "semaines_sport" || (m.table === "menus_jours" && m.action !== "poser");
 /** Ni comptés, ni signalés s'ils se perdent : ce que l'appli note toute seule, ce qu'une séance apprend, et les aliments récents (un raccourci) */
 export const discrete = (m: Modification) =>
-  automatique(m) || (m.table === "references_sport" && "seance" in m.valeur) || (m.table === "menus_recettes" && "mange" in m.valeur) || (m.table === "profils" && (m.cle === "recents" || m.cle === "coursesVues"));
+  automatique(m) || (m.table === "seance_en_cours" && m.action === "supprimer") || (m.table === "references_sport" && "seance" in m.valeur) || (m.table === "menus_recettes" && "mange" in m.valeur) || (m.table === "profils" && (m.cle === "recents" || m.cle === "coursesVues"));
+
+/** La séance en cours est envoyée entière à chaque série : seule la dernière version sert */
+export const remplacee = (avant: Modification, apres: DemandeHorsLigne) =>
+  avant.table === "seance_en_cours" && apres.table === "seance_en_cours" && avant.action === "poser" && avant.cle === apres.cle;
 
 /** Combien de choses différentes attendent : dix corrections de la même ligne comptent pour une */
 export const nombreAEnvoyer = (file: Entree[], compte: string): number =>

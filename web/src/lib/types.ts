@@ -151,6 +151,18 @@ export type ReglagesSport = {
 };
 
 export type SerieFaite = { kg?: number | null; reps?: number | string | null; fait?: boolean };
+/** La séance de muscu commencée, pas encore notée. Une seule par personne. id : celui qu'aura la séance notée. */
+export type SeanceEnCours = {
+  id: string;
+  /** L'heure du dernier changement */
+  le: string;
+  donnees: {
+    planId?: string; date: string; titre: string; focus?: ZoneMuscu; duree?: number;
+    /** Au poids du corps : des tours au lieu de séries */
+    circuit: boolean;
+    exercices: { id: string; nom: string; reps?: string; repos?: number; avecKg: boolean; series: SerieFaite[] }[];
+  };
+};
 export type SeanceWhoop = { id?: string; sport?: string | null; kcal?: number | null; fcMoy?: number | null; fcMax?: number | null; effort?: number | null };
 /** Ce qui a vraiment été fait */
 export type Seance = {

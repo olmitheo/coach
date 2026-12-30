@@ -11,7 +11,7 @@ import { formeAlimentPerso, formeLignesPlat, formeRecents } from "@/lib/formes/a
 import { facteur, formeJourMenu, formeStyleMenus } from "@/lib/formes/menus";
 import { formeLignesRepas } from "@/lib/formes/repas";
 import { formeProfil } from "@/lib/formes/profil";
-import { formeDonneesWhoop, formeReferenceCourse, formeReferenceMuscu, formeSeance, formeSemaineSport } from "@/lib/formes/sport";
+import { formeDonneesWhoop, formeReferenceCourse, formeReferenceMuscu, formeSeance, formeSeanceEnCours, formeSemaineSport } from "@/lib/formes/sport";
 import { formeFlamme } from "@/lib/formes/suivi";
 import { exigerUtilisateur } from "@/lib/session";
 import { CLE_COURSE, rangerSeances, rangerSemaines, type SportCompte } from "@/lib/sport/ranger-sport";
@@ -60,6 +60,7 @@ const formeSemaines = z.array(z.object({ lundi: jour, donnees: formeSemaineSport
 const reference = <C extends z.ZodType<string>, V extends z.ZodType>(cle: C, valeur: V) =>
   z.object({ cle, saisie: valeur.nullable(), saisie_le: instant.nullable(), seance: valeur.nullable(), seance_le: instant.nullable() });
 const formeReferences = z.array(z.union([reference(z.literal(CLE_COURSE), formeReferenceCourse), reference(id.refine((x) => x !== CLE_COURSE), formeReferenceMuscu)]));
+const formeEnCours = z.object({ id, le: instant, donnees: formeSeanceEnCours });
 const JOURS_DE_REPAS = 60;
 const JOURS_DE_MENUS = 15; // la semaine d'avant, plus de la marge pour le fuseau
 const PAR_PAGE = 1000;
@@ -107,7 +108,7 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
   const debutWhoop = ajouterJours(cleDepuisDate(new Date()), -20);
   const debutRepas = ajouterJours(cleDepuisDate(new Date()), -JOURS_DE_REPAS);
   const debutMenus = ajouterJours(cleDepuisDate(new Date()), -JOURS_DE_MENUS);
-  const [bloc, pesees, whoop, perso, repas, creatine, plats, favoris, joursMenus, recettes, aliments, courses, seances, semaines, references] = await Promise.all([
+  const [bloc, pesees, whoop, perso, repas, creatine, plats, favoris, joursMenus, recettes, aliments, courses, seances, semaines, references, enCours] = await Promise.all([
     supabase.from("profils").select("donnees").maybeSingle(),
     supabase.from("pesees").select("date:jour, kg").order("jour", { ascending: false }).limit(PESEES_MAX),
     supabase.from("whoop_donnees").select("type, whoop_id, jour, donnees").eq("type", "cycle").gte("jour", debutWhoop).limit(100),
@@ -124,10 +125,11 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
     lireSeances(supabase),
     supabase.from("semaines_sport").select("lundi, donnees, modifie_le").order("lundi", { ascending: false }).limit(PAR_PAGE),
     supabase.from("references_sport").select("cle, saisie, saisie_le, seance, seance_le").order("cle").limit(PAR_PAGE),
+    supabase.from("seance_en_cours").select("id:seance_id, le:modifie_le, donnees").maybeSingle(),
   ]);
   const panne = bloc.error ?? pesees.error ?? whoop.error ?? perso.error ?? repas.erreur ?? creatine.error ?? plats.error ?? favoris.error
     ?? joursMenus.error ?? recettes.error ?? aliments.error ?? courses.error
-    ?? seances.erreur ?? semaines.error ?? references.error;
+    ?? seances.erreur ?? semaines.error ?? references.error ?? enCours.error;
   if (panne) throw new Error(`Lecture du compte impossible (${panne.code})`);
 
   const donnees = exiger("Bloc du profil", z.record(z.string(), z.unknown()), bloc.data?.donnees ?? {});
@@ -166,6 +168,7 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
       tournois: exiger("Tournois", z.array(jour).nullish(), donnees.tournois) ?? [],
       ...rangerSemaines(exiger("Semaines de sport", formeSemaines, semaines.data), cleDepuisDate(new Date())),
       references: exiger("Références", formeReferences, references.data),
+      enCours: exiger("Séance en cours", formeEnCours.nullable(), enCours.data),
     },
   };
 });

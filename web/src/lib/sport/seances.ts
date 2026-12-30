@@ -33,8 +33,8 @@ export const VOLUME_MUSCU: Record<NiveauSport, { series: number; reps: string; r
 const EXERCICES_LOURDS = ['developpe-couche', 'chest-press', 'developpe-incline', 'dips', 'tractions', 'tirage-vertical',
   'rowing-haltere', 'rowing-machine', 'developpe-militaire', 'squat-barre', 'goblet-squat', 'presse', 'squat-bulgare', 'sdt-roumain', 'hip-thrust'];
 const REPOS_AUTRES = 90;
-const REPOS_CIRCUIT = 60;        // entre deux exercices d'un circuit
-const REPOS_TOUR = 150;          // entre deux tours d'un circuit
+export const REPOS_CIRCUIT = 60;        // entre deux exercices d'un circuit
+export const REPOS_TOUR = 150;          // entre deux tours d'un circuit
 function reposExercice(id: string, niveau: NiveauSport, style: number, court: boolean): number {
   if (!EXERCICES_LOURDS.includes(id)) return REPOS_AUTRES;
   const repos = Math.max(120, Math.min(180, VOLUME_MUSCU[niveau].repos + REPOS_PHASE[style]));

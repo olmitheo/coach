@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { DonneesWhoop, PlanSemaine, ReglagesSport, Seance, SeancePrevue } from "@/lib/types";
+import type { DonneesWhoop, PlanSemaine, ReglagesSport, Seance, SeanceEnCours, SeancePrevue } from "@/lib/types";
 import { id, instant, jour, liste, texte } from "./commun";
 
 const nombre = (max: number) => z.number().min(0).max(max);
@@ -39,6 +39,8 @@ export const formePreferencesSport = z.looseObject({
   salle: gout.optional(), poids: gout.optional(), mobilite: gout.optional(),
 });
 
+const formeSerie = z.looseObject({ kg: nombre(1000).nullish(), reps: z.union([nombre(1000), texte(20)]).nullish(), fait: z.boolean().optional() });
+
 /** seances_sport.donnees */
 export const formeSeance = z.looseObject({
   id,
@@ -57,7 +59,7 @@ export const formeSeance = z.looseObject({
   allure: nombre(100_000).nullish(),
   douleur: z.looseObject({ zone: texte(30), levee: jour.optional() }).optional(),
   repsTenues: z.boolean().nullish(),
-  series: parExercice(liste(z.looseObject({ kg: nombre(1000).nullish(), reps: z.union([nombre(1000), texte(20)]).nullish(), fait: z.boolean().optional() }), 50)).optional(),
+  series: parExercice(liste(formeSerie, 50)).optional(),
   charges: parExercice(z.looseObject({ kg: nombre(1000), reps: nombre(1000) })).optional(),
   records: liste(texte(300), 100).optional(),
   resultats: z.looseObject({
@@ -70,6 +72,19 @@ export const formeSeance = z.looseObject({
   enPlus: z.boolean().optional(),
   noteeLe: instant.optional(),
 }) satisfies z.ZodType<Seance>;
+
+/** seance_en_cours.donnees. La base refuse plus de 30 000 octets. */
+export const formeSeanceEnCours = z.looseObject({
+  planId: texte(80).optional(),
+  date: jour,
+  titre: texte(200),
+  focus: zone.optional(),
+  duree: nombre(1440).optional(),
+  circuit: z.boolean(),
+  exercices: liste(z.looseObject({
+    id: texte(60), nom: texte(100), reps: texte(40).optional(), repos: nombre(3600).optional(), avecKg: z.boolean(), series: liste(formeSerie, 20),
+  }), 20),
+}) satisfies z.ZodType<SeanceEnCours["donnees"]>;
 
 const seancePrevue = {
   id: texte(80).optional(),

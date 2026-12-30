@@ -19,3 +19,13 @@ Ce que les essais automatiques ne peuvent pas vérifier : ils tournent dans Chro
 - [ ] Après un vrai footing : durée et distance notées, l'allure affichée est juste.
 - [ ] Le clavier des durées et des charges montre bien des chiffres.
 - [ ] Les exercices retirés après une douleur te semblent logiques.
+
+## La séance en cours (PR D)
+Une seule version suffit : en salle, à la maison, ou dehors.
+- [ ] **En salle** : « Commencer », cocher les séries, corriger une charge et des répétitions. Les cases se touchent bien d'une main.
+- [ ] **À la maison** (matériel réglé sur « maison ») : cocher les tours du circuit.
+- [ ] **Dehors** : noter une course, puis ouvrir une séance de muscu et cocher quelques séries.
+- [ ] L'écran reste allumé pendant la séance.
+- [ ] Verrouiller l'iPhone, puis fermer l'appli et la rouvrir : « Reprendre » montre les séries cochées.
+- [ ] Une partie de la séance en mode avion ou avec un mauvais réseau : rien n'est perdu.
+- [ ] Commencer sur l'iPhone, reprendre sur l'ordinateur.

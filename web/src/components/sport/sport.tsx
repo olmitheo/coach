@@ -2,10 +2,15 @@
 
 import { useMemo, useState } from "react";
 import { Carte } from "@/components/carte";
+import { Confirmation } from "@/components/confirmation";
 import { Info } from "@/components/info";
 import { MessageFormulaire } from "@/components/message-formulaire";
 import { BandeSemaine } from "@/components/sport/bande-semaine";
 import { CarteSeance } from "@/components/sport/carte-seance";
+import { CarteEnCours } from "@/components/sport/en-cours/carte-en-cours";
+import { PanneauFin } from "@/components/sport/en-cours/panneau-fin";
+import { PanneauSeance } from "@/components/sport/en-cours/panneau-seance";
+import { SeancePartie } from "@/components/sport/en-cours/partie";
 import { LienReglages } from "@/components/sport/lien-reglages";
 import { ListeExercices } from "@/components/sport/liste-exercices";
 import { ActionsSeance } from "@/components/sport/noter/actions-seance";
@@ -27,8 +32,9 @@ import { SEMAINES_LEGERES } from "@/lib/sport/affichage";
 import { seanceRealisee, seancesDuJour } from "@/lib/sport/bases";
 import { douleursActives } from "@/lib/sport/douleurs";
 import { annulerSeance, changerCharges, changerRessenti, leverDouleur, noterSeance } from "@/lib/sport/noter";
+import { commencer, demandeBrouillon, demandeFermer } from "@/lib/sport/seance-en-cours";
 import { exercicesACharger } from "@/lib/sport/saisies";
-import type { Seance } from "@/lib/types";
+import type { Seance, SeanceEnCours } from "@/lib/types";
 
 const AVANT_MAX = -8;
 const APRES_MAX = 1;
@@ -44,7 +50,9 @@ export function Sport({ serveur, rechargement }: { serveur?: DonneesProfil; rech
   const d = useSport(donnees, aujourdhui, lundi);
   const adapt = useMemo(() => d && adaptation(d), [d]);
   const { attente, message, enregistrer } = useEnregistrer(donnees?.compte ?? "");
-  const { etape, avancer, remplacer, fermer } = useEtapes<EtapeNoter>();
+  const { etape, avancer, remplacer, reculer, fermer } = useEtapes<EtapeNoter | { vue: "seance" } | { vue: "fin"; enCours: SeanceEnCours }>();
+  /** Une séance d'un autre jour est en cours : la remplacer ? */
+  const [aRemplacer, setRemplacer] = useState(false);
   if (!aujourdhui || !lundi || !donnees || !d || !adapt) return <div className="h-96 rounded-carte bg-card" aria-hidden="true" />;
 
   if (!d.profil.sportReglages)
@@ -63,11 +71,23 @@ export function Sport({ serveur, rechargement }: { serveur?: DonneesProfil; rech
   const passe = jour <= aujourdhui;
   const aNoter = passe && seance && seance.type !== "repos" && !notees.some((s) => s.statut !== "ajoutee");
   const carnet = { d, lignes: donnees.sport.references, aujourdhui };
-  function noter(valeurs: Omit<Seance, "id" | "noteeLe">) {
-    const resultat = noterSeance(carnet, valeurs, crypto.randomUUID(), new Date());
+  const { enCours } = donnees.sport;
+  const commencee = !!enCours && enCours.donnees.date === jour && enCours.donnees.planId === seance?.id;
+  /** fin : la séance en cours se termine. Notée autrement, elle se termine aussi. */
+  function noter(valeurs: Omit<Seance, "id" | "noteeLe">, fin = commencee && valeurs.statut !== "ajoutee" ? enCours : null) {
+    const resultat = noterSeance(carnet, valeurs, fin?.id ?? crypto.randomUUID(), new Date());
+    if (fin) resultat.demandes.unshift(demandeFermer(fin.id));
     const aDire = resultat.seance.statut !== "fait" || resultat.seance.douleur || resultat.seance.records;
     void enregistrer(resultat.demandes, "", () => (!aDire ? fermer() : (etape ? remplacer : avancer)({ vue: "resultat", resultat })));
   }
+  function demarrer() {
+    setRemplacer(false);
+    if (!d || !adapt || !seance) return;
+    const demandes = [...(enCours ? [demandeFermer(enCours.id)] : []), demandeBrouillon(crypto.randomUUID(), commencer(d, seance, jour, adapt))];
+    void enregistrer(demandes, "", () => avancer({ vue: "seance" }));
+  }
+  const reprendre = () => avancer({ vue: "seance" });
+  const avecSeries = seance?.type === "muscu" && commencer(d, seance, jour, adapt).exercices.length > 0;
   const vers = (n: number) => () => setDecalage(decalage + n);
   return (
     <div className="flex flex-col gap-ecran">
@@ -84,10 +104,12 @@ export function Sport({ serveur, rechargement }: { serveur?: DonneesProfil; rech
       {douleursActives(d.seances, jour).map((x) => (
         <CarteDouleur key={x.seanceId} douleur={x} passee={() => void enregistrer(d.seances.filter((s) => s.id === x.seanceId).flatMap((s) => leverDouleur(s, aujourdhui)), "")} />
       ))}
+      {enCours && !(commencee && aNoter) && <CarteEnCours enCours={enCours} reprendre={reprendre} />}
       <CarteSeance d={d} adapt={adapt} seance={seance} jour={jour} aujourdhui={aujourdhui}>
         {aNoter && (
           <ActionsSeance
-            prevu={seance} attente={attente} ouvrir={(vue) => avancer({ vue })}
+            prevu={seance} attente={attente} ouvrir={(vue) => avancer({ vue })} commencee={commencee}
+            commencer={commencee ? reprendre : !avecSeries ? undefined : enCours ? () => setRemplacer(true) : demarrer}
             pasFaite={() => noter({ date: jour, statut: "pas-faite", type: seance.type, planId: seance.id })}
           />
         )}
@@ -111,7 +133,20 @@ export function Sport({ serveur, rechargement }: { serveur?: DonneesProfil; rech
       {passe && <Button variant="outline" onClick={() => avancer({ vue: "ajouter" })}>Ajouter une séance non prévue</Button>}
       <Tournois compte={donnees.compte} tournois={d.tournois} lundi={lundi} aujourdhui={aujourdhui} />
       <LienReglages rechargement={rechargement}>Modifier mon sport</LienReglages>
-      {etape && (
+      {aRemplacer && enCours && (
+        <Confirmation
+          titre="Remplacer la séance en cours ?" texte={`« ${enCours.donnees.titre} » n’est pas terminée. Ce qui y est coché sera perdu.`} oui="Remplacer" non="La garder"
+          confirmer={demarrer} annuler={() => setRemplacer(false)}
+        />
+      )}
+      {etape?.vue === "seance" && (enCours ? (
+        <PanneauSeance
+          key={enCours.id} compte={donnees.compte} enCours={enCours} fermer={fermer} terminer={() => avancer({ vue: "fin", enCours })}
+          abandonner={() => void enregistrer([demandeFermer(enCours.id)], "")}
+        />
+      ) : <SeancePartie fermer={fermer} />)}
+      {etape?.vue === "fin" && <PanneauFin enCours={etape.enCours} attente={attente} erreur={message.erreur} noter={(v) => noter(v, etape.enCours)} retour={reculer} fermer={fermer} />}
+      {etape && etape.vue !== "seance" && etape.vue !== "fin" && (
         <PanneauNoter
           key={etape.vue} etape={etape} d={d} adapt={adapt} prevu={seance} jour={jour} attente={attente} erreur={message.erreur} noter={noter} fermer={fermer}
           noterCharges={(s, charges) => void enregistrer(changerCharges(carnet, s, charges, new Date()), "", fermer)}

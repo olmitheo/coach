@@ -18,7 +18,7 @@ const dureeJuste = (n: number | null): n is number => !!n && n >= 1 && n <= 600;
 const arrondi = (km: number) => Math.round(km * 100) / 100;
 
 /** Le ressenti et la douleur, à la fin de chaque formulaire */
-function lireFin(t: Textes): Lecture<Pick<Seance, "ressenti" | "douleur">> {
+export function lireFin(t: Textes): Lecture<Pick<Seance, "ressenti" | "douleur">> {
   if (t.mal && !t.zoneMal) return { erreur: "Indique où tu as eu mal." };
   return { donnees: { ...(t.ressenti ? { ressenti: t.ressenti as Ressenti } : {}), ...(t.mal && t.zoneMal ? { douleur: { zone: t.zoneMal } } : {}) } };
 }
