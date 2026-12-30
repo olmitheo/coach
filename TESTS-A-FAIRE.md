@@ -35,3 +35,9 @@ Une seule version suffit : en salle, à la maison, ou dehors.
 - [ ] Le geste retour depuis le bilan ramène à Suivi.
 - [ ] Après une charge plus lourde que d'habitude : « Nouveau record ! », puis la charge se retrouve dans « Mes records ».
 - [ ] Un dimanche : « Ton bilan de la semaine est prêt » s'affiche dans Suivi.
+
+## Aujourd'hui (PR F)
+- [ ] À l'ouverture, l'accueil s'affiche vite, et « Commencer » se voit sans faire défiler.
+- [ ] Toucher n'importe où sur une carte ouvre le bon écran ; toucher « Commencer » ouvre la séance, pas l'écran Sport.
+- [ ] Noter un repas, revenir : les calories restantes ont changé.
+- [ ] Commencer une séance depuis l'accueil, fermer : le bouton devient « Reprendre ».

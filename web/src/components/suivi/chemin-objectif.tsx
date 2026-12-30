@@ -1,5 +1,5 @@
 import { BarreAvancee } from "@/components/barre-avancee";
-import type { compteARebours } from "@/lib/calculs/bilan";
+import type { compteARebours } from "@/lib/calculs/rebours";
 import { dateAvecAnnee } from "@/lib/calculs/detail";
 import { fmt } from "@/lib/calculs/nombres";
 

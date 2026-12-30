@@ -1,5 +1,5 @@
 import { BarreAvancee } from "@/components/barre-avancee";
-import { Carte } from "@/components/carte";
+import { Carte, type LienCarte } from "@/components/carte";
 import type { Plan } from "@/lib/calculs/calories";
 import { fmt } from "@/lib/calculs/nombres";
 import type { Nutriments } from "@/lib/calculs/repas";
@@ -7,7 +7,7 @@ import type { Nutriments } from "@/lib/calculs/repas";
 const pourcent = (valeur: number, objectif: number) => (objectif ? Math.round((valeur / objectif) * 100) : 0);
 
 /** Ce qu'il reste à manger aujourd'hui, et les trois macros */
-export function CarteJournee({ plan, mange }: { plan: Plan; mange: Nutriments }) {
+export function CarteJournee({ plan, mange, lien }: { plan: Plan; mange: Nutriments; lien?: LienCarte }) {
   const kcal = Math.round(mange.kcal);
   const reste = plan.cible - kcal;
   const macros = [
@@ -16,7 +16,7 @@ export function CarteJournee({ plan, mange }: { plan: Plan; mange: Nutriments })
     ["Lipides", Math.round(mange.l), plan.lipides],
   ] as const;
   return (
-    <Carte titre={`Calories${plan.modeCalories === "normal" ? "" : " · au maintien"}`}>
+    <Carte titre={`Calories${plan.modeCalories === "normal" ? "" : " · au maintien"}`} lien={lien}>
       <p className="text-4xl leading-none font-semibold tracking-tight">
         {fmt(Math.abs(reste))}{" "}
         <span className="text-base font-normal tracking-normal text-muted-foreground">{reste >= 0 ? "kcal restantes" : "kcal en trop"}</span>
