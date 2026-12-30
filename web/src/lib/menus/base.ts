@@ -45,8 +45,8 @@ export function kcalLignes(lignes: LigneMenu[]): number {
 
 export type RepasPret = RepasPrevu & { lignes: LigneMenu[] };
 export function repasPrevu(menus: Menus, cle: string, repasId: RepasId): RepasPret | null {
-  if (menus.mode === "sans") return null;
   const m = menus.semaines[lundiDe(cle)]?.[cle]?.repas[repasId];
+  if (menus.mode === "sans" && !m?.seul) return null;
   return m && RECETTE_PAR_ID.has(m.r) ? { ...m, lignes: m.lignes ?? [] } : null;
 }
 export function idLignePrevue(cle: string, repasId: RepasId, a: string): string {

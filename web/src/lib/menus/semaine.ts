@@ -122,9 +122,24 @@ export function ideesPourChanger(d: DonneesMenus, quand: Quand, cle: string, rep
   return { k, plats };
 }
 
+/** Menus arrêtés : un plat choisi pour un jour s'en va s'il devient interdit (allergie, refus). Rien n'est proposé à sa place. */
+function retirerInterdits(c: Contexte): boolean {
+  let change = false;
+  Object.values(c.d.menus.semaines).forEach((s) => Object.entries(s).forEach(([d, j]) => {
+    if (d < c.quand.jour) return;
+    (Object.keys(j.repas) as RepasId[]).forEach((repasId) => {
+      const x = j.repas[repasId];
+      if (!x?.seul || repasEntame(c.d, d, repasId) || recettePermise(RECETTE_PAR_ID.get(x.r), c.exclusions)) return;
+      delete j.repas[repasId];
+      change = true;
+    });
+  }));
+  return change;
+}
+
 function mettreAJour(c: Contexte): boolean {
   const m = c.d.menus;
-  if (m.mode === "sans") return false;
+  if (m.mode === "sans") return retirerInterdits(c);
   const auj = c.quand.jour;
   const lundi = lundiDe(auj);
   let change = false;

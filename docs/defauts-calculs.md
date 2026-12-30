@@ -56,9 +56,13 @@ Différence **voulue**, décidée le 28 décembre 2026. Les refus (« je n'aime 
 - Un mot pas reconnu avec certitude est affiché dans le Profil.
 - Un refus retire l'aliment lui-même : ne pas aimer le pain ne retire pas les pâtes. Une allergie retire plus large.
 
-## 5. Réactiver les menus par le placard ne prépare que ce jour-là
+## 5. Le placard réactivait les menus : corrigé dans la nouvelle appli
 
-Avec « Pas de menus », choisir un plat dans « Avec ce que j'ai » remet le style « Mixte ». La semaine existe alors avec ce seul jour, donc l'appli ne prépare pas les autres : ils restent vides jusqu'à la semaine suivante, ou jusqu'à un changement de style. Même comportement dans les deux applis, pas corrigé.
+Différence **voulue**, décidée le 30 décembre 2026. L'ancienne appli n'est pas modifiée.
+
+- Ancienne appli : avec « Pas de menus », choisir un plat dans « Avec ce que j'ai » remet le style « Mixte », et les autres jours restent vides.
+- Nouvelle appli : le réglage reste « Pas de menus ». Le plat est prévu pour ce jour-là seulement (`seul: true` dans `menus_jours`), et les plats d'avant l'arrêt restent cachés.
+- Une allergie ou un refus ajouté ensuite retire ce plat, sans en proposer un autre.
 
 ## 6. Sans effet
 

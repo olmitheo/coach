@@ -237,7 +237,8 @@ export type ModeMenus = "routine" | "mixte" | "variete" | "sans";
 /** Un ingrédient : a = aliment, g = grammes */
 export type LigneMenu = { a: string; g: number };
 /** Un repas prévu : r = recette, k = kcal visées ; fixe : choisi à la main, ses quantités ne bougent plus */
-export type RepasPrevu = { r: string; k?: number; lignes?: LigneMenu[]; sans?: string[]; fixe?: boolean };
+/** seul : choisi alors que les menus étaient arrêtés. Il s'affiche quand même, sans les réactiver. */
+export type RepasPrevu = { r: string; k?: number; lignes?: LigneMenu[]; sans?: string[]; fixe?: boolean; seul?: boolean };
 export type JourMenu = { cible: number; repas: Partial<Record<RepasId, RepasPrevu>> };
 export type Menus = {
   mode: ModeMenus;

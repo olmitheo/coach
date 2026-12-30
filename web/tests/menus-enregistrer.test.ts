@@ -181,6 +181,41 @@ describe("courses, placard et bilan du dimanche", () => {
     expect(apres.change).toBe(true);
     expect(repasPrevu(apres.menus, JOUR, "diner")?.lignes).toEqual(p.lignes);
   });
+  describe("avec « Pas de menus »", () => {
+    const sans = faire(VIDE, [{ table: "profils", action: "poser", cle: "styleMenus", valeur: "sans" }, demandeMaison("c9104", true)]);
+    const choix = { r: "porridge", k: 600, lignes: [{ a: "c9104", g: 80 }], fixe: true };
+    const choisi = faire(sans, [demandePlat(sans.menus, JOUR, "diner", choix, 2000)]);
+    it("le plat du placard vaut pour ce jour-là, et les menus restent arrêtés", () => {
+      expect(choisi.menus.mode).toBe("sans");
+      expect(plat(choisi)).toMatchObject(choix);
+      expect(Object.keys(choisi.menus.semaines[lundi])).toEqual([JOUR]);
+      expect(majMenus(pourMenus(choisi), moment()).change).toBe(false); // aucun autre jour n'est préparé, même plus tard
+      expect(majMenus(pourMenus(choisi), { ...moment(), jour: ajouterJours(JOUR, 7) }).change).toBe(false);
+    });
+    it("il se note « comme prévu », puis se retire", () => {
+      const mange = faire(choisi, demandesCommePrevu(pourMenus(choisi), JOUR, "diner"));
+      expect(mange.journal[JOUR].diner?.map((l) => [l.alimentId, l.mange])).toEqual([["c9104", 80]]);
+      expect(plat(faire(choisi, [demandePlat(choisi.menus, JOUR, "diner", null, 2000)]))).toBeNull();
+    });
+    it("les plats d'avant l'arrêt restent cachés", () => {
+      const arrete = faire(depart, [{ table: "profils", action: "poser", cle: "styleMenus", valeur: "sans" }]);
+      const d = faire(arrete, [demandePlat(arrete.menus, JOUR, "diner", choix, 2000)]);
+      expect(plat(d)?.r).toBe("porridge");
+      expect(repasPrevu(d.menus, JOUR, "dejeuner")).toBeNull();
+      expect(plat(d, ajouterJours(JOUR, 1))).toBeNull();
+    });
+    it("une allergie ajoutée ensuite retire le plat, sans en proposer un autre", () => {
+      const { change, menus } = majMenus({ ...pourMenus(choisi), profil: { ...profil, coachNotes: { allergies: "gluten, lactose" } } }, moment());
+      expect([change, menus.mode, repasPrevu(menus, JOUR, "diner")]).toEqual([true, "sans", null]);
+      expect(plat(faire(choisi, demandesAuto(choisi.menus, menus, choisi.menusLe, JOUR)))).toBeNull();
+    });
+    it("réactiver les menus prépare tous les jours à partir de demain", () => {
+      const apres = changerModeMenus(pourMenus(choisi), moment(), "mixte");
+      const d = faire(choisi, demandesStyle(choisi.menus, apres, "mixte", JOUR));
+      expect(Object.keys(d.menus.semaines[lundi])).toHaveLength(5);
+      expect(plat(d)?.r).toBe("porridge");
+    });
+  });
   it("« Ajuster » corrige les jours à venir ; « Non » ne change rien et ne redemande pas", () => {
     const [l] = depart.menus.semaines[lundi][JOUR].repas.dejeuner?.lignes ?? [];
     if (!l) throw new Error("pas de déjeuner");

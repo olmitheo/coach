@@ -40,10 +40,7 @@ export function PanneauxMenus({ compte, d, aujourdhui, etape, etapes, voirJour }
   const { attente, message, enregistrer } = useEnregistrer(compte);
 
   const prevoir = (jour: string, repas: RepasId, plat: RepasPrevu | null) =>
-    void enregistrer([
-      ...(plat && d.menus.mode === "sans" ? [{ table: "profils", action: "poser", cle: "styleMenus", valeur: "mixte" } as const] : []), // un plat prévu réactive les menus
-      demandePlat(d.menus, jour, repas, plat, planDuJour(d, aujourdhui).cible),
-    ], "", fermer);
+    void enregistrer([demandePlat(d.menus, jour, repas, plat, planDuJour(d, aujourdhui).cible)], "", fermer);
 
   function changerStyle(mode: ModeMenus) {
     const apres = changerModeMenus(d, quandMenus(aujourdhui, crypto.randomUUID()), mode);
