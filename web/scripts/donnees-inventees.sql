@@ -16,7 +16,12 @@ select id::text, id, jsonb_build_object('sub', id, 'email', email), 'email', cre
 
 insert into public.profils (user_id, donnees)
 select id, jsonb_build_object('prenom', E'TEMOIN-SECRET « été » \\ "x" ''y''\nligne 2', 'vide', null, 'n', 1.10,
-  'creatine', jsonb_build_object('suivie', true, 'jours', jsonb_build_array('2026-02-28', '2026-03-01'))) from auth.users;
+  'creatine', jsonb_build_object('suivie', true, 'jours', jsonb_build_array('2026-02-28', '2026-03-01')),
+  'menus', '{"mode":"variete","coursesVues":"2026-02-23","avis":{"porridge":1,"dahl":-1},"mange":{"porridge":"2026-02-27","skyr-muesli":"2026-02-26"},
+    "ajust":{"c9104":{"f":1.25,"date":"2026-02-22"},"c13005":{"f":0.8,"date":"2026-02-15"}},"placard":["c9104","c31008","c31008"],
+    "courses":{"2026-02-23":{"c9104":300,"c13005":120.5},"2026-02-16":{}},
+    "semaines":{"2026-02-23":{"2026-02-27":{"cible":2100,"repas":{"diner":{"k":700,"r":"dahl","lignes":[{"a":"c9104","g":80}],"fixe":true}}},"2026-02-28":{"cible":2100,"repas":{}}},
+      "2026-03-02":{"2026-03-02":{"cible":2100,"repas":{"petitdej":{"r":"porridge","sans":["c13005"],"lignes":[]}}}}}}'::jsonb) from auth.users;
 insert into public.lignes_repas (user_id, id, jour, repas, ordre, aliment_id, mange, portion)
 select u.id, 'l' || n, date '2026-01-01' + n / 10, 'diner', n, 'pomme', n + 0.125, case when n % 2 = 0 then E'1\tpart, {a}' end
 from auth.users u, generate_series(1, 1234) n;

@@ -1,6 +1,6 @@
 import { envoyerLot } from "@/lib/donnees/envoyer";
 import { MODIFICATIONS_MAX } from "@/lib/formes/modifications";
-import { discrete } from "./appliquer";
+import { automatique, discrete } from "./appliquer";
 import { avecBase, type Entree } from "./base";
 import { changerEtat, prevenir } from "./magasin";
 
@@ -61,6 +61,7 @@ async function viderFile(compte: string) {
     await noter(lot, (e) => {
       const recu = etats.get(e.modification.id);
       if (!recu) return {};
+      if (recu === "ignoree" && automatique(e.modification)) return { etat: "douteuse", le: issue.le }; // un autre appareil a déjà fait mieux : relire
       if (recu === "ignoree" && (rechangee(e) || discrete(e.modification))) return { etat: "faite", le: issue.le };
       const etat = recu === "ignoree" && (dejaPartie.has(e.numero) || e.modification.action === "supprimer") ? "douteuse" : recu;
       return { etat, le: issue.le };

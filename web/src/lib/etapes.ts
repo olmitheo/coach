@@ -4,6 +4,9 @@ import { useEffect, useState } from "react";
 
 const CLE = "etapePanneau";
 
+/** Ce dont un panneau a besoin pour passer d'une étape à l'autre */
+export type Navigation<E> = Pick<ReturnType<typeof useEtapes<E>>, "avancer" | "remplacer" | "reculer" | "fermer">;
+
 /**
  * Les étapes d'un panneau (liste, puis quantité…). Chacune est une entrée de l'historique :
  * le geste retour du téléphone revient à l'étape d'avant, puis ferme le panneau, sans changer d'écran.

@@ -170,6 +170,60 @@ async function rangerCreatine(cible) {
   return n;
 }
 
+/**
+ * L'ancienne appli gardait tous les menus dans une case du profil ; la nouvelle a une ligne par jour, par recette,
+ * par aliment et par article. Une fois rangés, on refait l'ancienne forme depuis les tables : elle doit être identique.
+ */
+async function rangerMenus(cible) {
+  await cible.query(`
+    create temp view anciens_menus as
+      select user_id, donnees -> 'menus' as m from public.profils where jsonb_typeof(donnees -> 'menus') = 'object';
+    create temp view anciens_jours as
+      select user_id, jour.key as jour, jour.value as v from anciens_menus,
+        jsonb_each(coalesce(m -> 'semaines', '{}')) as semaine, jsonb_each(semaine.value) as jour;
+    create temp view anciens_articles as
+      select user_id, semaine.key as lundi, article.key as aliment_id, article.value as grammes from anciens_menus,
+        jsonb_each(coalesce(m -> 'courses', '{}')) as semaine, jsonb_each(semaine.value) as article;
+    create temp view anciennes_recettes as
+      select user_id, cle, m #> array['avis', cle] as avis, m #> array['mange', cle] as mange from anciens_menus,
+        jsonb_object_keys(coalesce(m -> 'avis', '{}') || coalesce(m -> 'mange', '{}')) as cle;
+    create temp view anciens_aliments as
+      select user_id, cle, coalesce(m -> 'placard', '[]') ? cle as maison, m #> array['ajust', cle] as ajust from anciens_menus,
+        lateral (select jsonb_array_elements_text(coalesce(m -> 'placard', '[]')) union select jsonb_object_keys(coalesce(m -> 'ajust', '{}'))) as c (cle);
+
+    insert into public.menus_jours (user_id, jour, donnees) select user_id, jour::date, v from anciens_jours;
+    insert into public.courses (user_id, lundi, aliment_id, grammes) select user_id, lundi::date, aliment_id, grammes::numeric from anciens_articles;
+    insert into public.menus_recettes (user_id, recette, avis, avis_le, mange_le)
+      select user_id, cle, avis::smallint, case when avis is not null then now() end, (mange #>> '{}')::date from anciennes_recettes;
+    insert into public.menus_aliments (user_id, aliment_id, maison, maison_le, facteur, facteur_jour, facteur_le)
+      select user_id, cle, case when maison then true end, case when maison then now() end,
+        (ajust ->> 'f')::numeric, (ajust ->> 'date')::date, case when ajust is not null then now() end from anciens_aliments`);
+
+  const { rows } = await cible.query(`
+    select
+      (select count(*)::int from public.menus_jours) as jours, (select count(*)::int from public.menus_recettes) as recettes,
+      (select count(*)::int from public.menus_aliments) as aliments, (select count(*)::int from public.courses) as articles,
+      not exists ((select user_id, jour, v from anciens_jours) except all (select user_id, jour::text, donnees from public.menus_jours))
+      and not exists ((select user_id, lundi, aliment_id, grammes::numeric from anciens_articles) except all (select user_id, lundi::text, aliment_id, grammes from public.courses))
+      and not exists ((select user_id, r.key, r.value::numeric from anciens_menus, jsonb_each(coalesce(m -> 'avis', '{}')) as r)
+                      except all (select user_id, recette, avis::numeric from public.menus_recettes where avis is not null))
+      and not exists ((select user_id, r.key, r.value from anciens_menus, jsonb_each_text(coalesce(m -> 'mange', '{}')) as r)
+                      except all (select user_id, recette, mange_le::text from public.menus_recettes where mange_le is not null))
+      and not exists ((select user_id, a.key, (a.value ->> 'f')::numeric, a.value ->> 'date' from anciens_menus, jsonb_each(coalesce(m -> 'ajust', '{}')) as a)
+                      except all (select user_id, aliment_id, facteur, facteur_jour::text from public.menus_aliments where facteur is not null))
+      and not exists ((select distinct user_id, p from anciens_menus, jsonb_array_elements_text(coalesce(m -> 'placard', '[]')) as p)
+                      except all (select user_id, aliment_id from public.menus_aliments where maison))
+      as identiques`);
+  const { identiques, ...nombres } = rows[0];
+  if (!identiques) throw new Refus("Des menus sont différents après le rangement.");
+  await cible.query(`
+    update public.profils set donnees = (donnees - 'menus')
+      || case when donnees #> '{menus,mode}' is null then '{}' else jsonb_build_object('styleMenus', donnees #> '{menus,mode}') end
+      || case when donnees #> '{menus,coursesVues}' is null then '{}' else jsonb_build_object('coursesVues', donnees #> '{menus,coursesVues}') end
+    where jsonb_typeof(donnees -> 'menus') = 'object'`);
+  return nombres;
+}
+
 async function copier(source, cible) {
   for (const client of [source, cible]) {
     await client.query("set datestyle to 'ISO, YMD'; set timezone to 'UTC'; set intervalstyle to 'postgres'");
@@ -204,13 +258,14 @@ async function copier(source, cible) {
     ligne.n = avant.n;
   }
   const creatine = await rangerCreatine(cible);
+  const menus = await rangerMenus(cible);
 
   const laissees = [];
   for (const table of NON_COPIEES) laissees.push({ table, n: await compter(source, table) });
 
   await cible.query("commit");
   await source.query("rollback");
-  return { bilan, laissees, creatine };
+  return { bilan, laissees, creatine, menus };
 }
 
 /** Le message de Postgres peut citer une ligne : on ne garde que le code et les noms. */
@@ -232,10 +287,11 @@ try {
     ouverts.push(client);
     await client.connect();
   }
-  const { bilan, laissees, creatine } = await copier(...ouverts);
+  const { bilan, laissees, creatine, menus } = await copier(...ouverts);
   for (const { table, n } of bilan) console.log(`${table} : ${n} ligne(s), identique`);
   for (const { table, n } of laissees) console.log(`${table} : ${n} ligne(s), non copiée exprès`);
   console.log(`Créatine : ${creatine} jour(s) rangé(s) dans public.creatine_jours`);
+  console.log(`Menus : ${menus.jours} jour(s), ${menus.recettes} recette(s), ${menus.aliments} aliment(s) et ${menus.articles} article(s) rangés dans leurs tables`);
   console.log("Copie terminée et vérifiée.");
 } catch (erreur) {
   console.error(decrire(erreur));

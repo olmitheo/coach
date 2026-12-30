@@ -1,11 +1,11 @@
 import { formeReponse, type Modification, type Resultat } from "@/lib/formes/modifications";
 
-type SansEntete<T> = T extends unknown ? Omit<T, "id" | "quand"> : never;
-/** Une modification telle qu'un écran la demande : son numéro et son heure sont ajoutés ici */
+type SansEntete<T> = T extends unknown ? Omit<T, "id" | "quand"> & { quand?: string } : never;
+/** Une modification telle qu'un écran la demande : son numéro et son heure sont ajoutés ici, sauf si elle a déjà une heure */
 export type Demande = SansEntete<Modification>;
 
 export function preparer(demandes: Demande[], quand: Date): Modification[] {
-  return demandes.map((d) => ({ ...d, id: crypto.randomUUID(), quand: quand.toISOString() }));
+  return demandes.map((d) => ({ ...d, id: crypto.randomUUID(), quand: d.quand ?? quand.toISOString() }));
 }
 
 /** reseau : à retenter plus tard. session : se reconnecter. compte : un autre compte est connecté. forme : jamais acceptée telle quelle. */
