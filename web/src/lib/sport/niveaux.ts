@@ -1,6 +1,7 @@
 import { ajouterJours, ecartEnJours, lundiDe } from "@/lib/calculs/dates";
-import type { DonneesSport, NiveauSport } from "@/lib/types";
+import type { DonneesSport, NiveauSport, Profil } from "@/lib/types";
 import { seanceRealisee, TYPES_REELS } from "./bases";
+import { avecReglages } from "./reglages";
 
 export type PropositionNiveau = { discipline: "muscu" | "course"; cle: "niveauMuscu" | "niveauCourse"; actuel: NiveauSport; suivant: NiveauSport };
 
@@ -27,3 +28,8 @@ export function propositionNiveau(d: DonneesSport, aujourdhui: string): Proposit
   }
   return null;
 }
+
+export const niveauAccepte = (p: Profil, n: PropositionNiveau, aujourdhui: string): Profil => avecReglages(p, { [n.cle]: n.suivant }, aujourdhui);
+/** Reproposé dans 14 jours au plus tôt */
+export const niveauPlusTard = (p: Profil, n: PropositionNiveau, aujourdhui: string): Profil =>
+  avecReglages(p, { propositionVue: { ...p.sportReglages?.propositionVue, [n.discipline]: aujourdhui } }, aujourdhui);

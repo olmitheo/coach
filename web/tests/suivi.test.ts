@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import { bilanSemaine, compteARebours, messageCoach, phraseAjustement } from "@/lib/calculs/bilan";
 import { ajouterJours, lundiDe } from "@/lib/calculs/dates";
 import { parcoursActif } from "@/lib/calculs/etapes";
+import { phraseKcal, phrasePoids } from "@/lib/calculs/textes-bilan";
 import { majFlamme } from "@/lib/calculs/flamme";
 import { calculerLiens, liensARefaire } from "@/lib/calculs/liens";
 import { chiffresPalier, commencerMaintien, commencerPause, majParcours, MOTIFS_PAUSE, nouvellePhase, objectifAtteintEnCours, reprendreMaintenant, resterACePoids, semaineDePhase, type Suite } from "@/lib/calculs/parcours";
@@ -82,6 +83,22 @@ describe("parcours, bilan et flamme : mêmes résultats que l'ancienne appli", (
       }
     }
     expect(messages.size).toBe(9); // tous les messages possibles sont sortis au moins une fois
+  });
+
+  it("la page du bilan dit les mêmes phrases que l'ancienne", () => {
+    const vues = new Set<string>();
+    for (let graine = 1; graine <= 600; graine += 1) {
+      const { donnees: d, moment } = inventerPersonne(graine);
+      for (const decalage of [0, -1, -2]) {
+        const b = bilanSemaine(d, ajouterJours(lundiDe(moment.jour), 7 * decalage), moment.jour);
+        const html = ancien.calculer(d, moment, "(() => { decalageBilan = args; return ecranBilan.html(); })()", decalage) as string;
+        const paragraphes = [...html.matchAll(/<p class="discret">([\s\S]*?)<\/p>/g)].map((m) => m[1]);
+        const phrases = [phrasePoids(b), "On compte les jours finis, avec au moins 2 repas notés.", phraseKcal(b)].filter((x) => x !== null);
+        expect(paragraphes).toEqual(phrases);
+        phrases.forEach((x) => vues.add(x.replace(/[\d\s.,]+/g, " ")));
+      }
+    }
+    expect(vues.size).toBeGreaterThanOrEqual(9); // chaque tournure est sortie
   });
 
   it("flamme et jokers", () => {

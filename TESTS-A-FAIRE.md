@@ -29,3 +29,9 @@ Une seule version suffit : en salle, à la maison, ou dehors.
 - [ ] Verrouiller l'iPhone, puis fermer l'appli et la rouvrir : « Reprendre » montre les séries cochées.
 - [ ] Une partie de la séance en mode avion ou avec un mauvais réseau : rien n'est perdu.
 - [ ] Commencer sur l'iPhone, reprendre sur l'ordinateur.
+
+## Bilan, records et niveau (PR E)
+- [ ] Suivi, puis « Bilan de la semaine » : le nombre de pesées et de jours remplis est juste. Même chose pour la semaine d'avant.
+- [ ] Le geste retour depuis le bilan ramène à Suivi.
+- [ ] Après une charge plus lourde que d'habitude : « Nouveau record ! », puis la charge se retrouve dans « Mes records ».
+- [ ] Un dimanche : « Ton bilan de la semaine est prêt » s'affiche dans Suivi.

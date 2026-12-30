@@ -2,7 +2,6 @@
 
 import { useState } from "react";
 import { AccesMenus } from "@/components/menus/acces-menus";
-import { AjusterQuantites } from "@/components/menus/ajuster-quantites";
 import { PanneauxMenus, type EtapeMenu } from "@/components/menus/menus";
 import { Ajout, type Etape } from "@/components/repas/ajout";
 import { CarteCreatine } from "@/components/repas/carte-creatine";
@@ -14,7 +13,7 @@ import { planDuJour } from "@/lib/calculs/calories";
 import { lundiDe } from "@/lib/calculs/dates";
 import { REPAS, totalJour } from "@/lib/calculs/repas";
 import type { DonneesProfil } from "@/lib/donnees/lire-profil";
-import { useJourAncien } from "@/lib/donnees/use-jour-ancien";
+import { useJoursAnciens } from "@/lib/donnees/use-jours-anciens";
 import { useMenus } from "@/lib/donnees/use-menus";
 import { useEtapes } from "@/lib/etapes";
 import { useCompte } from "@/lib/horsligne/use-compte";
@@ -30,7 +29,7 @@ export function Repas({ serveur }: { serveur?: DonneesProfil }) {
   const [ouverture, setOuverture] = useState(0); // un panneau neuf à chaque ouverture
   const jour = choisi ?? aujourdhui;
   const ancien = !!jour && !!donnees && jour < donnees.journalDepuis;
-  const journalAncien = useJourAncien(ancien ? jour : null);
+  const journalAncien = useJoursAnciens(ancien ? jour : null);
   if (!aujourdhui || !jour || !donnees || !menus) return <div className="h-96 rounded-carte bg-card" aria-hidden="true" />;
 
   const { perso, creatine } = donnees;
@@ -67,7 +66,6 @@ export function Repas({ serveur }: { serveur?: DonneesProfil }) {
               ouvrir={(vue) => ouvrir(vue === "courses" ? { menu: true, vue, lundi: semaineCourses } : { menu: true, vue })}
             />
           )}
-          {jour === aujourdhui && <AjusterQuantites compte={donnees.compte} d={d} aujourdhui={aujourdhui} />}
           {REPAS.map((r) => (
             <CarteRepas
               key={`${jour}|${r.id}`}

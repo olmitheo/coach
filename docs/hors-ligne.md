@@ -48,3 +48,9 @@ Les pages normales ont un nonce, un code neuf à chaque visite. `/offline` est g
 - **La copie n'est pas chiffrée par l'appli** : seul le chiffrement du téléphone la protège. Un script malveillant qui réussirait à s'exécuter sur notre site pourrait la lire.
 - **Session coupée ailleurs** (mot de passe changé) : la copie reste sur ce téléphone jusqu'à la déconnexion ou la connexion d'un autre compte.
 - **Tous les fichiers de script de notre site sont permis**, sans nonce. Il faudrait déjà pouvoir en publier un pour en profiter.
+
+## Le bilan
+
+- Il se calcule sur le téléphone, avec la copie. Une semaine qui commence avant `journalDepuis` (60 jours) est lue en entier dans le compte : il faut Internet.
+- Ouvert un dimanche, il note `bilanVu` par la file, sans être compté ni signalé.
+- « Passer au niveau supérieur ? » change un réglage du profil : il faut Internet.

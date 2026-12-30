@@ -89,7 +89,7 @@ describe("un aliment créé", () => {
 
 describe("sans réseau : affiché avant l'envoi, reconnu ensuite", () => {
   const vide: DonneesProfil = {
-    compte: "c", lueLe: "2026-12-28T10:00:00.000Z", profil: null, pesees: [], flamme: null, garde: {}, whoop: [], perso: [], journal: {}, journalDepuis: "2026-10-29",
+    compte: "c", lueLe: "2026-12-28T10:00:00.000Z", profil: null, pesees: [], flamme: null, bilanVu: null, garde: {}, whoop: [], perso: [], journal: {}, journalDepuis: "2026-10-29",
     creatine: { suivie: false, jours: [] }, poidsUnites: {}, recents: [], plats: [], favoris: ["vieux"], menus: completerMenus(), menusLe: {}, sport: SPORT_VIDE,
   };
   const commun = { id: "11111111-1111-4111-8111-111111111111", quand: "2026-12-28T11:00:00.000Z" };
@@ -119,6 +119,13 @@ describe("sans réseau : affiché avant l'envoi, reconnu ensuite", () => {
     expect(estDedans(compte, modifs[1])).toBe(true);
     expect(estDedans(compte, plat)).toBe(true);
     expect(estDedans({ ...compte, plats: [{ id: "p1", nom: "Changé ailleurs", lignes: [] }] }, plat)).toBe(false);
+  });
+
+  it("bilan ouvert le dimanche : noté tout de suite, sans être compté", () => {
+    const vu: Modification = { ...commun, table: "profils", action: "poser", cle: "bilanVu", valeur: "2026-12-27" };
+    expect(formeModification.safeParse(vu).success).toBe(true);
+    const d = appliquer(vide, file(vu));
+    expect([d.bilanVu, nombreAEnvoyer(file(vu), "c"), estDedans(vide, vu), estDedans(d, vu)]).toEqual(["2026-12-27", 0, false, true]);
   });
 
   it("supprimer", () => {
