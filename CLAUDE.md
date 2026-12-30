@@ -57,7 +57,7 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - Peu de couleurs : celles des 5 thèmes existants (fond, texte, accent, gris), rien de plus.
 - Une seule police (Archivo), avec une hiérarchie claire : un titre par écran, un sous-titre, une action principale évidente.
 - De l'espace : marges généreuses, rien de serré.
-- Cohérence : mêmes arrondis, ombres et espacements partout. Définis une fois dans `globals.css` (`rounded-carte`, `p-carte`, `gap-bloc`, `gap-ecran`, `shadow-carte`), puis réutilisés avec le composant `Carte`.
+- Cohérence : mêmes arrondis, ombres et espacements partout. Définis une fois dans `globals.css` (`rounded-carte`, `p-carte`, `gap-bloc`, `gap-ecran`, `shadow-carte`), puis réutilisés avec le composant `Carte` (ou `CartePli`, une carte qui s’ouvre).
 - Mobile first : on conçoit pour l'iPhone d'abord.
 - Accessibilité : contrastes suffisants dans les 5 thèmes, texte du corps à 16 px minimum, boutons de 44 px minimum, utilisables au clavier, texte alternatif sur les images.
 - Pas de dégradés violets ni de style « template IA générique ».

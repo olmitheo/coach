@@ -1,8 +1,8 @@
+import { CartePli } from "@/components/carte-pli";
 import { useState, type FormEvent } from "react";
 import { Champ } from "@/components/champ";
-import { ChoixSegments } from "@/components/choix-segments";
+import { ChoixGrille } from "@/components/choix-grille";
 import { MessageFormulaire } from "@/components/message-formulaire";
-import { Pli } from "@/components/pli";
 import { Button } from "@/components/ui/button";
 import { dateCourte } from "@/lib/calculs/dates";
 import { enPause, enReprise } from "@/lib/calculs/etapes";
@@ -33,43 +33,41 @@ export function ModePause({ compte, profil, aujourdhui }: { compte: string; prof
   }
 
   return (
-    <section className="rounded-lg bg-card px-4 py-1.5">
-      <Pli
-        titre="Mode pause"
-        apercu={pause
-          ? `En pause${pause.fin ? ` jusqu’au ${dateCourte(pause.fin)}` : ""}`
-          : reprise ? `Semaine de reprise jusqu’au ${dateCourte(reprise.fin)}` : "Programme en cours"}
-      >
-        <div className="flex flex-col gap-4 pb-2.5">
-          {pause ? (
-            <>
-              <p className="text-[15px]">
-                En pause ({MOTIFS_PAUSE[pause.motif ?? ""] ?? "Pause"}) depuis le {dateCourte(pause.debut)}
-                {pause.fin && `, jusqu’au ${dateCourte(pause.fin)} inclus`}.
-              </p>
-              <Button
-                variant="outline"
-                disabled={attente}
-                onClick={() => changer((x) => reprendreMaintenant(finirPausePassee(x, aujourdhui), aujourdhui).profil, "C’est reparti, avec une semaine de reprise.")}
-              >
-                Reprendre maintenant
-              </Button>
-            </>
-          ) : (
-            <form noValidate onSubmit={commencer} className="flex flex-col gap-4">
-              <p className="text-sm text-muted-foreground">
-                Vacances, maladie, examens : tes calories passent au maintien (tu manges à ta dépense). Au retour, une semaine de reprise plus légère.
-              </p>
-              <ChoixSegments nom="motif" legende="Pourquoi ?" options={MOTIFS_PAUSE} valeur="vacances" />
-              <Champ nom="fin" libelle="Dernier jour de pause" facultatif type="date" min={aujourdhui} aide="Sans date, la pause dure jusqu’à ce que tu appuies sur « Reprendre maintenant »." />
-              <Button type="submit" variant="outline" disabled={attente}>
-                Mettre en pause
-              </Button>
-            </form>
-          )}
-          <MessageFormulaire {...(erreur ? { erreur } : message)} />
-        </div>
-      </Pli>
-    </section>
+    <CartePli
+      titre="Mode pause"
+      apercu={pause
+        ? `En pause${pause.fin ? ` jusqu’au ${dateCourte(pause.fin)}` : ""}`
+        : reprise ? `Semaine de reprise jusqu’au ${dateCourte(reprise.fin)}` : "Programme en cours"}
+    >
+      <div className="flex flex-col gap-4 pb-2.5">
+        {pause ? (
+          <>
+            <p className="text-base">
+              En pause ({MOTIFS_PAUSE[pause.motif ?? ""] ?? "Pause"}) depuis le {dateCourte(pause.debut)}
+              {pause.fin && `, jusqu’au ${dateCourte(pause.fin)} inclus`}.
+            </p>
+            <Button
+              variant="outline"
+              disabled={attente}
+              onClick={() => changer((x) => reprendreMaintenant(finirPausePassee(x, aujourdhui), aujourdhui).profil, "C’est reparti, avec une semaine de reprise.")}
+            >
+              Reprendre maintenant
+            </Button>
+          </>
+        ) : (
+          <form noValidate onSubmit={commencer} className="flex flex-col gap-4">
+            <p className="text-base text-muted-foreground">
+              Vacances, maladie, examens : tes calories passent au maintien (tu manges à ta dépense). Au retour, une semaine de reprise plus légère.
+            </p>
+            <ChoixGrille nom="motif" legende="Pourquoi ?" options={MOTIFS_PAUSE} valeur="vacances" />
+            <Champ nom="fin" libelle="Dernier jour de pause" facultatif type="date" min={aujourdhui} aide="Sans date, la pause dure jusqu’à ce que tu appuies sur « Reprendre maintenant »." />
+            <Button type="submit" variant="outline" disabled={attente}>
+              Mettre en pause
+            </Button>
+          </form>
+        )}
+        <MessageFormulaire {...(erreur ? { erreur } : message)} />
+      </div>
+    </CartePli>
   );
 }

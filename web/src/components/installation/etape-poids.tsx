@@ -23,12 +23,12 @@ export function EtapePoids({ brouillon: b, poids, whoop, aujourdhui }: Props) {
 
   return (
     <>
-      <p className="text-[15px] text-muted-foreground">Poids actuel : {fmt(poids, 1)} kg</p>
+      <p className="text-base text-muted-foreground">Poids actuel : {fmt(poids, 1)} kg</p>
       <Champ nom="poidsVise" libelle="Poids visé" unite="kg" inputMode="decimal" autoComplete="off" defaultValue={b.poidsVise != null ? fmt(b.poidsVise, 1) : ""} />
       <ChoixListe nom="rythme" legende="À quel rythme ?" options={rythmes} valeur={b.rythme} />
       <div aria-live="polite" className="flex flex-col gap-3 empty:hidden">
         {plan?.dateFin && (
-          <p className="text-[15px]">
+          <p className="text-base">
             Objectif atteint vers le {dateAvecAnnee(plan.dateFin)}, en {plan.semaines} semaines environ, avec {fmt(plan.cible)} kcal par jour.
           </p>
         )}

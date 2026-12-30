@@ -60,7 +60,7 @@ export function FormulaireEtape(p: Props) {
         setErreurs([]);
         p.onBrouillon(lire(evenement.currentTarget).brouillon);
       }}
-      className="flex flex-col gap-[22px]"
+      className="flex flex-col gap-ecran"
     >
       <header className="flex min-h-11 items-center gap-1">
         {p.onRetour && (
@@ -68,7 +68,7 @@ export function FormulaireEtape(p: Props) {
             <ChevronLeft className="size-6" />
           </Button>
         )}
-        <p className="text-sm text-muted-foreground">
+        <p className="text-base text-muted-foreground">
           {recap ? "Dernière étape" : `Étape ${p.numero} sur ${p.total}`}
         </p>
       </header>
@@ -77,14 +77,14 @@ export function FormulaireEtape(p: Props) {
         <h1 id="titre-etape" tabIndex={-1} className="text-2xl leading-tight font-semibold tracking-tight outline-none">
           {titre}
         </h1>
-        {sousTitre && <p className="text-[15px] text-muted-foreground">{sousTitre}</p>}
+        {sousTitre && <p className="text-base text-muted-foreground">{sousTitre}</p>}
       </div>
 
-      <div className="flex flex-col gap-5">
+      <div className="flex flex-col gap-ecran">
         <ContenuEtape etape={etape} brouillon={brouillon} donnees={p.donnees} aujourdhui={aujourdhui} />
       </div>
 
-      <div role="alert" className="text-[15px] font-medium text-destructive empty:hidden">
+      <div role="alert" className="text-base font-medium text-destructive empty:hidden">
         {[...erreurs, ...(p.panne ? [p.panne] : [])].map((erreur) => <p key={erreur}>{erreur}</p>)}
       </div>
 

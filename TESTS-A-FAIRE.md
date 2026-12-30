@@ -47,3 +47,7 @@ Une seule version suffit : en salle, à la maison, ou dehors.
 - [ ] Un dimanche : « Ton bilan de la semaine est prêt » s'affiche, puis part une fois le bilan ouvert.
 - [ ] Mettre une pause dans le Profil, puis « Reprendre maintenant » depuis l'accueil : la semaine de reprise commence.
 - [ ] **L'essai final** : une journée entière avec repas, pesée, séance et bilan, un passage en mode avion et un deuxième appareil.
+
+## Finition du design
+- [ ] Profil et installation : le texte se lit sans effort, rien n'est coupé ni serré.
+- [ ] Profil, « Mode pause » : les quatre raisons se touchent facilement.

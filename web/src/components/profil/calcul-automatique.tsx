@@ -1,3 +1,4 @@
+import { Carte } from "@/components/carte";
 import { MessageFormulaire } from "@/components/message-formulaire";
 import { Button } from "@/components/ui/button";
 import { calculerPlan, depenseWhoopValable } from "@/lib/calculs/calories";
@@ -17,13 +18,10 @@ export function CalculAutomatique({ compte, profil: p, pesees, aujourdhui }: Pro
   if (!p.cibleChoisie && !ajuste && !message.erreur && !message.succes) return null;
 
   return (
-    <section aria-labelledby="titre-calcul" className="flex flex-col gap-3 rounded-lg bg-card p-4">
-      <h2 id="titre-calcul" className="text-[15px] font-semibold">
-        Calcul automatique
-      </h2>
+    <Carte titre="Calcul automatique">
       {p.cibleChoisie && (
         <>
-          <p className="text-[15px]">
+          <p className="text-base">
             Depuis le {dateCourte(p.cibleChoisie.date)}, ton objectif est fixé à {fmt(p.cibleChoisie.kcal)} kcal par jour, avec le coach.
           </p>
           <Button variant="outline" disabled={attente} onClick={() => changer((x) => ({ ...x, cibleChoisie: undefined }), "Ton objectif est de nouveau calculé automatiquement.")}>
@@ -33,7 +31,7 @@ export function CalculAutomatique({ compte, profil: p, pesees, aujourdhui }: Pro
       )}
       {ajuste && p.depenseAjustee && (
         <>
-          <p className="text-[15px]">
+          <p className="text-base">
             Depuis le {dateCourte(p.depenseAjustee.date)}, ta dépense est fixée à {fmt(p.depenseAjustee.kcal)} kcal par jour, d’après tes repas notés et l’évolution de ton poids.
           </p>
           <Button variant="outline" disabled={attente} onClick={() => changer((x) => ({ ...x, depenseAjustee: undefined }), "L’ajustement est retiré.")}>
@@ -42,6 +40,6 @@ export function CalculAutomatique({ compte, profil: p, pesees, aujourdhui }: Pro
         </>
       )}
       <MessageFormulaire {...message} />
-    </section>
+    </Carte>
   );
 }

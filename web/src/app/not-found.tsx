@@ -10,7 +10,7 @@ export default async function PageIntrouvable() {
   return (
     <Cadre>
       <EntetePage titre="Page introuvable" avecProfil={false} />
-      <p className="text-[15px] text-muted-foreground">
+      <p className="text-base text-muted-foreground">
         Cette page n’existe pas.
       </p>
       <Link href="/" className={buttonVariants()}>

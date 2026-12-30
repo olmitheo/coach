@@ -22,13 +22,13 @@ export default async function PageConfirmer({
       <EntetePage titre="Nouveau mot de passe" avecProfil={false} />
       {valide ? (
         <>
-          <p className="text-[15px] text-muted-foreground">
+          <p className="text-base text-muted-foreground">
             Appuie sur Continuer pour choisir un nouveau mot de passe.
           </p>
           <FormulaireLien tokenHash={tokenHash} />
         </>
       ) : (
-        <p role="alert" className="text-[15px]">
+        <p role="alert" className="text-base">
           Ce lien n’est pas valide.
         </p>
       )}

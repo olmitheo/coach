@@ -13,7 +13,7 @@ export default async function PageMotDePasseOublie() {
   return (
     <>
       <EntetePage titre="Mot de passe oublié" avecProfil={false} />
-      <p className="text-[15px] text-muted-foreground">
+      <p className="text-base text-muted-foreground">
         Écris ton adresse. Tu recevras un code à taper ici.
       </p>
       <FormulaireDemandeCode />
