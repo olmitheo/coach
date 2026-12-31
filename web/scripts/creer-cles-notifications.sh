@@ -1,7 +1,8 @@
 #!/bin/bash
 # Crée les clés des notifications et les range dans les secrets de coach-europe : npm run creer-cles-notifications
 # À lancer une seule fois : de nouvelles clés coupent les rappels de tous les téléphones déjà abonnés.
-# Les clés ne sont ni affichées, ni écrites dans un fichier.
+# Les clés ne sont jamais affichées. Elles passent par un fichier temporaire, lisible par toi seul,
+# effacé à la fin, même en cas d'erreur ou d'interruption (npx ne sait pas transmettre un « <(…) »).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 PROJET=oedpbydboxwkodmzzxwg
@@ -22,7 +23,20 @@ fi
 case "$NOMS" in
   *VAPID_PRIVATE_KEY*) echo "Les clés existent déjà : rien n'est changé."; exit 0 ;;
 esac
-npx supabase secrets set --remote="$PROJET" --env-file <(creer) --yes >/dev/null
+
+FICHIER=""
+trap '[ -z "$FICHIER" ] || rm -f "$FICHIER"' EXIT
+trap 'exit 130' INT
+trap 'exit 143' TERM HUP
+FICHIER=$(mktemp "${TMPDIR:-/tmp}/coach-cles.XXXXXX")
+chmod 600 "$FICHIER"
+creer > "$FICHIER"
+if ! npx supabase secrets set --remote="$PROJET" --env-file "$FICHIER" --yes >/dev/null; then
+  echo "L'envoi à Supabase a échoué. Relance la commande : si les clés y sont déjà, rien ne changera."
+  exit 1
+fi
+rm -f "$FICHIER"
+
 APRES=$(npx supabase secrets list --remote="$PROJET" --output-format json 2>/dev/null)
 case "$APRES" in
   *VAPID_PRIVATE_KEY*) ;;
