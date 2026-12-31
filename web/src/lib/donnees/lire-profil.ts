@@ -85,7 +85,7 @@ function exiger<T>(quoi: string, forme: z.ZodType<T>, donnees: unknown): T {
 }
 
 /** Des chiffres venus de Whoop, pas saisis ici : une ligne illisible est laissée de côté, elle ne bloque pas l'appli */
-function lignesWhoop(lignes: unknown[]): LigneWhoop[] {
+export function lignesWhoop(lignes: unknown[]): LigneWhoop[] {
   const lues = lignes.map((l) => lire(formeLigneWhoop, l));
   const erreurs = lues.flatMap((l) => (l.ok ? [] : l.erreurs));
   if (erreurs.length) console.error("Lignes Whoop illisibles :", erreurs.slice(0, 10).join(", "));

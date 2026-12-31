@@ -26,6 +26,14 @@ Un appel venu directement d'un navigateur est refusé.
 - Rien n'est importé tant que ce téléphone a des changements en attente, ni pour aujourd'hui si une séance est ouverte dans l'appli.
 - « Déconnecter » efface aussi ces séances. Les séances notées à la main restent, sans les chiffres de Whoop. Si tu relies Whoop à nouveau, les séances des 45 derniers jours reviennent, même celles que tu avais annulées.
 
+## « Ce qu'on remarque »
+
+De simples comparaisons entre deux groupes de jours, sans IA (`calculs/liens.ts`). Il faut jusqu'à 400 jours de repas et 200 jours de Whoop : le calcul se fait donc sur notre serveur (`actions/remarques.ts`), jamais dans le téléphone.
+
+- Refait le dimanche, après 7 jours, ou quand Whoop est relié ou déconnecté.
+- Le résultat est gardé dans le téléphone, pas dans le compte. Il s'efface à la déconnexion, et quand Whoop est déconnecté, même depuis un autre appareil.
+- Un passé incomplet donne une erreur, jamais une comparaison fausse.
+
 **Attention tant que l'ancienne appli sert encore** : les deux utilisent la même application Whoop. Déconnecter dans l'une peut retirer l'accès à l'autre.
 
 ## Les rappels

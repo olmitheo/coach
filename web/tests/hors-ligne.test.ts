@@ -938,3 +938,46 @@ describe("la flamme", () => {
     expect(serveur.blocs[A].flamme.serie).toBe(9);
   });
 });
+
+describe("« Ce qu'on remarque » dans le téléphone", () => {
+  const CONNECTE = "2026-12-01T08:00:00.000Z";
+  const remarques = (compte: string, historique: string | null) => ({ compte, date: "2026-12-27", historique, liste: ["On remarque…"], details: [], nuits: 30, recups: 30, depuis: null });
+  const etatWhoop = (connecteLe: string) => ({ connecteLe, derniereSynchro: connecteLe, aRenouveler: false, annulees: [] });
+
+  it("un téléphone d'avant garde sa file en passant à la nouvelle base", async () => {
+    serveur = new FauxServeur();
+    const disque = new IDBFactory();
+    await new Promise<void>((fini, rate) => {
+      const q = disque.open("coach", 1);
+      q.onupgradeneeded = () => {
+        q.result.createObjectStore("file", { keyPath: "numero", autoIncrement: true }).add({ compte: A, etat: "attente", modification: { id: crypto.randomUUID(), table: "pesees", action: "poser", cle: "2026-12-28", valeur: { kg: 80 }, quand: "2026-12-28T08:00:00.000Z" } });
+        q.result.createObjectStore("copie");
+        q.result.createObjectStore("ouvertures", { keyPath: ["compte", "jour"] });
+      };
+      q.onsuccess = () => { q.result.close(); fini(); };
+      q.onerror = () => rate(q.error);
+    });
+    const t = await ouvrir(disque);
+    expect(t.lireEtat().file).toHaveLength(1);
+    const { garderRemarques, lireRemarques } = await import("@/lib/horsligne/remarques");
+    await garderRemarques(remarques(A, null));
+    expect((await lireRemarques(A))?.liste).toHaveLength(1);
+  });
+
+  it("partent avec Whoop, et avec le compte ; celles d'un autre compte restent", async () => {
+    serveur = new FauxServeur();
+    const t = await ouvrir();
+    const { garderRemarques, lireRemarques } = await import("@/lib/horsligne/remarques");
+    const lu = await serveur.lire();
+    await garderRemarques(remarques(lu.compte, CONNECTE));
+    await t.garderCopie({ ...lu, whoopEtat: etatWhoop(CONNECTE) });
+    expect(await lireRemarques(lu.compte)).not.toBeNull();
+    await t.garderCopie({ ...lu, lueLe: new Date(Date.parse(lu.lueLe) + 1000).toISOString(), whoopEtat: null });
+    expect(await lireRemarques(lu.compte)).toBeNull();
+    // Sans Whoop : elles ne dépendent que du compte
+    await garderRemarques(remarques(lu.compte, null));
+    await garderRemarques(remarques("un-autre", null));
+    await t.effacerCompte(lu.compte);
+    expect([await lireRemarques(lu.compte), (await lireRemarques("un-autre"))?.compte]).toEqual([null, "un-autre"]);
+  });
+});

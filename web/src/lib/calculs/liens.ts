@@ -1,7 +1,7 @@
 import { RESSENTIS, seanceRealisee } from "@/lib/sport/bases";
 import { typeDepuisWhoop } from "@/lib/sport/reconnaitre-whoop";
 import type { Donnees, LigneWhoop, Seance } from "@/lib/types";
-import { ajouterJours, joursDeLaSemaine, jourSemaine, lundiDe, momentLocal, suiteDeJours } from "./dates";
+import { ajouterJours, joursDeLaSemaine, lundiDe, momentLocal, suiteDeJours } from "./dates";
 import { fmt } from "./nombres";
 import { poidsMoyen7j } from "./poids";
 import { REPAS, totalAliments, totalJour } from "./repas";
@@ -188,12 +188,4 @@ export function calculerLiens(d: Donnees & { seances: Seance[] }, lignesWhoop: L
       `On remarque que ton poids moyen évolue de ${signe(r.ma)} par semaine quand tu manges en moyenne ${fmt(seuilS)} kcal par jour ou moins, contre ${signe(r.mb)} au-dessus (sur ${r.n} semaines).`);
 
   return { liste: liste.sort((a, b) => b.force - a.force).slice(0, LIENS_MAX), details };
-}
-
-/** Le calcul se fait une fois par semaine : le dimanche, après 7 jours, ou quand l'historique Whoop arrive */
-export function liensARefaire(liens: { date?: string; historique?: string | null } | null | undefined, whoopHistorique: string | null | undefined, aujourdhui: string): boolean {
-  const dernier = liens?.date;
-  if (!dernier) return true;
-  if (whoopHistorique && liens.historique !== whoopHistorique) return true;
-  return (jourSemaine(aujourdhui) === 6 && dernier !== aujourdhui) || dernier <= ajouterJours(aujourdhui, -7);
 }
