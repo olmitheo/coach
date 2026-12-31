@@ -2,7 +2,10 @@
 
 import { useEffect, useState } from "react";
 import type { EtatFormulaire } from "@/lib/compte";
-import { lireEtat } from "@/lib/horsligne/magasin";
+import { appliquer } from "@/lib/horsligne/appliquer";
+import { ajouter, lireEtat } from "@/lib/horsligne/magasin";
+import { vider } from "@/lib/horsligne/vider";
+import { demandesSansWhoop } from "@/lib/sport/importer-whoop";
 import { synchroniser } from "@/lib/horsligne/synchroniser";
 import { synchroniserWhoop } from "@/lib/horsligne/synchroniser-whoop";
 import type { RetourWhoop } from "@/lib/retour-whoop";
@@ -67,6 +70,10 @@ export function useWhoop(compte: string, aujourdhui: string, retour?: RetourWhoo
     const reponse = await demanderWhoop(compte, "deconnecter");
     if (typeof reponse === "string") setMessage({ erreur: reponse });
     else {
+      // Par la file du téléphone : même si l'appli se ferme maintenant, les séances venues de Whoop partiront
+      const { copie, file } = lireEtat();
+      const sansWhoop = copie?.compte === compte && copie.profil ? demandesSansWhoop({ profil: copie.profil, sport: appliquer(copie, file).sport }) : [];
+      if (sansWhoop.length) await ajouter(compte, sansWhoop).then(() => vider(compte)).catch(() => {});
       const erreur = await changerProfil(compte, (p) => ({ ...p, depenseWhoop: undefined }));
       await synchroniser(aujourdhui);
       setMessage(

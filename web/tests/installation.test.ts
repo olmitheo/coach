@@ -68,6 +68,6 @@ describe("la dépense dès l'installation", () => {
     expect(profil.coachNotes).toEqual({ refus: "thon" });
     // La synchronisation suivante ne change plus rien
     const d = { profil, seances: [], tournois: [], plansSport: {}, depart: { date: AUJ } };
-    expect(appliquerWhoop(d, journees(14), AUJ, () => "x").profil.depenseWhoop).toEqual(profil.depenseWhoop);
+    expect(appliquerWhoop(d, journees(14), AUJ, () => ({ id: "x" })).profil.depenseWhoop).toEqual(profil.depenseWhoop);
   });
 });

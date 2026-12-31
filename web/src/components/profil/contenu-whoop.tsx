@@ -53,7 +53,7 @@ export function ContenuWhoop({ compte, profil, etat, aujourdhui, retour }: Props
       {question && (
         <Confirmation
           titre="Déconnecter ton Whoop ?"
-          texte="Toutes les données Whoop seront effacées de ton compte, sur tous tes appareils. Tu pourras le relier à nouveau plus tard."
+          texte="Toutes les données Whoop seront effacées de ton compte, sur tous tes appareils, y compris les séances ajoutées par Whoop. Tu pourras le relier à nouveau plus tard."
           oui="Déconnecter"
           confirmer={() => {
             setQuestion(false);

@@ -1,4 +1,4 @@
-import { formeReponse, type Modification, type Resultat } from "@/lib/formes/modifications";
+import { MODIFICATIONS_MAX, formeReponse, type Modification, type Resultat } from "@/lib/formes/modifications";
 
 type SansEntete<T> = T extends unknown ? Omit<T, "id" | "quand"> & { quand?: string } : never;
 /** Une modification telle qu'un écran la demande : son numéro et son heure sont ajoutés ici, sauf si elle a déjà une heure */
@@ -27,6 +27,14 @@ export async function envoyerLot(compte: string, modifications: Modification[]):
   } catch {
     return { raison: "reseau" };
   }
+}
+
+/** Ce que l'appli prépare toute seule, sans la file : perdu, ce sera refait à la prochaine lecture du compte. true : tout est parti. */
+export async function envoyerPlusieurs(compte: string, demandes: Demande[]): Promise<boolean> {
+  const modifications = preparer(demandes, new Date());
+  for (let i = 0; i < modifications.length; i += MODIFICATIONS_MAX)
+    if ("raison" in (await envoyerLot(compte, modifications.slice(i, i + MODIFICATIONS_MAX)))) return false;
+  return true;
 }
 
 const MESSAGES: Record<Raison, string> = {

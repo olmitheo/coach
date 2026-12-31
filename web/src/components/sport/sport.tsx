@@ -7,11 +7,13 @@ import { MessageFormulaire } from "@/components/message-formulaire";
 import { BandeSemaine } from "@/components/sport/bande-semaine";
 import { CarteNiveau } from "@/components/sport/carte-niveau";
 import { CarteSeance } from "@/components/sport/carte-seance";
+import { ActivitesWhoop } from "@/components/sport/activites-whoop";
 import { CarteEnCours } from "@/components/sport/en-cours/carte-en-cours";
 import { LienReglages } from "@/components/sport/lien-reglages";
 import { ListeExercices } from "@/components/sport/liste-exercices";
 import { ActionsSeance } from "@/components/sport/noter/actions-seance";
 import { CarteDouleur } from "@/components/sport/noter/carte-douleur";
+import { VersionSeance } from "@/components/sport/version-seance";
 import { PanneauxSeance } from "@/components/sport/panneaux-seance";
 import { SeanceNotee } from "@/components/sport/noter/seance-notee";
 import { NavigationSemaine } from "@/components/sport/navigation-semaine";
@@ -25,10 +27,10 @@ import { useSport } from "@/lib/donnees/use-sport";
 import { useCompte } from "@/lib/horsligne/use-compte";
 import { adaptation } from "@/lib/sport/adaptation";
 import { SEMAINES_LEGERES } from "@/lib/sport/affichage";
-import { seanceRealisee } from "@/lib/sport/bases";
+import { activitesDuJour, seanceRealisee } from "@/lib/sport/bases";
 import { douleursActives } from "@/lib/sport/douleurs";
 import { propositionNiveau } from "@/lib/sport/niveaux";
-import { annulerSeance, changerRessenti, leverDouleur } from "@/lib/sport/noter";
+import { annulerSeance, changerRessenti, leverDouleur, mettreEnPlus } from "@/lib/sport/noter";
 import { exercicesACharger } from "@/lib/sport/saisies";
 
 const AVANT_MAX = -8;
@@ -80,6 +82,7 @@ export function Sport({ serveur, rechargement }: { serveur?: DonneesProfil; rech
       {enCours && !(commencee && aNoter) && <CarteEnCours enCours={enCours} reprendre={deroule.reprendre} />}
       <CarteSeance d={d} adapt={adapt} seance={seance} jour={jour} aujourdhui={aujourdhui}>
         {seance && aNoter && <ActionsSeance prevu={seance} deroule={deroule} />}
+        <VersionSeance deroule={deroule} />
         {!etape && <MessageFormulaire erreur={deroule.erreur} />}
       </CarteSeance>
       {notees.length > 0 && (
@@ -90,12 +93,14 @@ export function Sport({ serveur, rechargement }: { serveur?: DonneesProfil; rech
                 key={s.id} seance={s} prevu={seance}
                 ressentir={(r) => void enregistrer(changerRessenti(s, r), "")}
                 annuler={() => void enregistrer(annulerSeance(carnet, s), "")}
+                enPlus={s.source === "whoop" && s.statut === "autre" ? () => void enregistrer(mettreEnPlus(s), "") : undefined}
                 charges={seanceRealisee(s) && s.type === "muscu" && exercicesACharger(d, s, seance, adapt).length ? () => avancer({ vue: "charges", seance: s }) : undefined}
               />
             ))}
           </ul>
         </Carte>
       )}
+      <ActivitesWhoop activites={activitesDuJour(d.seances, jour)} />
       {!!seance?.exercices?.length && <ListeExercices key={jour} d={d} adapt={adapt} seance={seance} jour={jour} />}
       {passe && <Button variant="outline" onClick={() => avancer({ vue: "ajouter" })}>Ajouter une séance non prévue</Button>}
       {niveau && <CarteNiveau compte={donnees.compte} niveau={niveau} aujourdhui={aujourdhui} />}

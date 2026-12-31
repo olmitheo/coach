@@ -13,7 +13,7 @@ function resumer(texte: string): string {
   return [a, b].map((n) => (n >>> 0).toString(36)).join("-");
 }
 /** Le même texte quel que soit l'ordre des champs : la base et le téléphone ne les rangent pas pareil */
-const enTexte = (x: unknown) =>
+export const enTexte = (x: unknown) =>
   JSON.stringify(x, (_, v) => (v && typeof v === "object" && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).sort(([a], [b]) => (a < b ? -1 : 1))) : v));
 
 /**
