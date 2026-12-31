@@ -6,7 +6,7 @@ Coach : appli de suivi repas, sport et poids, pour téléphone, en français.
 
 - `main` (racine : `index.html`, `js/`, `css/`) : l'appli en service sur GitHub Pages, avec de vraies données. **Ne pas y toucher**, sauf correction de sécurité ou de bug demandée.
 - `refonte`, dossier `web/` : la nouvelle appli. Chaque phase part de `refonte` et y revient par une PR.
-- `supabase/migrations/`, `supabase/tests/` : la base de la nouvelle appli. Le reste de `supabase/` (scripts SQL, Edge Functions) : l'appli en service. L'ancien projet Supabase est en lecture seule.
+- `supabase/migrations/`, `supabase/tests/` : la base de la nouvelle appli. `supabase/functions/whoop`, `notifications`, `_shared/serveur.ts` et `tests/` : la nouvelle appli, voir `docs/whoop-notifications.md`. Le reste de `supabase/` (scripts SQL, `coach`, `photo-repas`, `compte`) : l'appli en service, à déployer seulement depuis `main`. L'ancien projet Supabase est en lecture seule.
 
 ## Stack (web/)
 
@@ -21,6 +21,7 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - types : `npm run typecheck` · cache du service worker, après un build : `npm run verifier-sw` · pages privées et nonces, après un build : `npm run verifier-pages` · scan, après un build : `npm run verifier-scan`
 - calculs : `npm test` (nouveau code comparé à l'ancien `js/`, dans trois fuseaux, sans Docker)
 - base locale (Docker requis) : `npm run db:start`, `db:test` (RLS à deux comptes), `db:types` après chaque migration, `test:copie` (copie des données entre deux bases d'essai), `db:stop`
+- fonctions Whoop et notifications (Deno requis) : `npm run db:start-complet`, puis `npm run test:fonctions`. Déployer : l'utilisateur, avec `--remote=oedpbydboxwkodmzzxwg` écrit en entier
 - sauvegarde : `npm run sauvegarder`, `tester-sauvegarde`, `copier-donnees`, voir `docs/sauvegarde.md`. Jamais vers l'ancien projet sans le mot de passe tapé par l'utilisateur
 
 ## Règles
@@ -36,6 +37,7 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - La table des aliments (`lib/aliments/catalogue`) est lourde : seulement dans Repas, Menus et Bilan, et sur l’accueil dans `CarteCalories`, chargée après le reste. Jamais dans la file, la copie ou les autres écrans : importer `calculs/repas` ou `calculs/bilan` suffit à l’amener.
 - Menus : `useMenus()` prépare la semaine et l'affiche ; ce qu'il faut enregistrer vient de `lib/menus/demandes.ts`. L'appli seule : `creer` ou `ajuster`, jamais `poser` (réservé à l'utilisateur). Voir `docs/hors-ligne.md`. Une liste à cocher (`CaseAliment`) ne change jamais d'ordre quand on coche.
 - Sport : `useSport()` prépare et refait les semaines (`lib/sport/demandes.ts`). Une donnée qui change la semaine doit entrer dans `empreinteSemaine()`. Les références viennent de `references_sport` (`donneesSport()`), jamais de `profil`. Un réglage du sport : `avecReglages()`, avec `useChangerProfil()` ; une référence : `demandesReferences()`, par la file. Noter, corriger ou annuler une séance : `lib/sport/noter.ts`, qui rejoue les références. Sport et l’accueil partagent `useSeance()` et `<PanneauxSeance>`. La séance en cours : `seance_en_cours` et `useBrouillon()`, jamais dans le profil ; la finir envoie toujours `demandeFermer()` avec la séance notée, sous le même identifiant.
+- Whoop et notifications : les secrets restent dans Supabase, les fonctions ne répondent qu'au serveur Next.js (session vérifiée) et au Cron. Jamais de jeton Whoop dans une réponse, un journal ou une policy. Le retour de Whoop n'est accepté que pour la personne connectée qui a commencé.
 - Rappels de l’accueil (`components/aujourdhui/rappels.tsx`) : un seul en grand, les autres en lignes. Chargés après le reste, avec `loading`, sinon l’écran attend. Une réponse part du profil relu et amené à aujourd’hui (`majParcours`).
 - Un aliment perso supprimé est caché (`supprime: true`), jamais effacé : d'anciens repas l'utilisent. `recents` part sans être compté ni signalé (`discrete()`).
 - Scan : le lecteur (`src/scan/lecteur.ts`, `zxing-wasm` figé) est un Worker servi dans `/scan/` avec sa propre CSP, la seule avec `'wasm-unsafe-eval'`. Jamais importé par l'appli, aucun CDN. Voir `docs/scan.md`.

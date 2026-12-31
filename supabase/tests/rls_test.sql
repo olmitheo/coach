@@ -22,6 +22,7 @@ create function tests.id(p_nom text) returns uuid language sql
   as $$ select id from tests.comptes where nom = p_nom $$;
 
 -- genre : perso (tout sur les siennes), lecture (lire les siennes), serveur (rien)
+-- whoop_connexions est en lecture, sauf ses jetons : voir la partie 4
 -- {u} est remplacé par l'identifiant du compte
 create table tests.cas (tab text primary key, genre text not null, colonnes text not null, valeurs text not null, maj text not null);
 insert into tests.cas values
@@ -46,7 +47,7 @@ insert into tests.cas values
   ('notif_prevues',     'perso',   'user_id, cle, type, quand, expire, fuseau, titre, texte, lien',
                                                                             $$'{u}', 'c1', 'diner', now(), now(), 'x', 'x', 'x', 'x'$$, $$titre = 'y'$$),
   ('whoop_donnees',     'lecture', 'user_id, type, whoop_id, jour, donnees', $$'{u}', 'cycle', 'w1', '2026-01-01', '{}'$$,     $$donnees = '{"x":1}'$$),
-  ('whoop_connexions',  'serveur', 'user_id, access_token, expire_le',      $$'{u}', 'faux', now()$$,                          $$access_token = 'x'$$),
+  ('whoop_connexions',  'lecture', 'user_id, access_token, expire_le',      $$'{u}', 'faux', now()$$,                          $$access_token = 'x'$$),
   ('whoop_etats',       'serveur', 'user_id, etat, retour',                 $$'{u}', 'etat-{u}', 'x'$$,                        $$retour = 'y'$$),
   ('photos_compteur',   'serveur', 'user_id, jour, nombre',                 $$'{u}', '2026-01-01', 1$$,                        'nombre = 0'),
   ('coach_compteur',    'serveur', 'user_id, jour, nombre',                 $$'{u}', '2026-01-01', 1$$,                        'nombre = 0'),
@@ -61,6 +62,7 @@ do $$
 declare
   c tests.cas;
 begin
+  delete from public.notif_cle_cron; -- celle de la migration : le test met la sienne
   for c in select * from tests.cas loop
     execute tests.ajout(c, 'A');
     if c.tab <> 'notif_cle_cron' then execute tests.ajout(c, 'B'); end if;
@@ -102,8 +104,8 @@ select is(relrowsecurity, true, relname || ' : RLS activée')
 select set_eq(
   $$ select r || ' ' || p.proname from pg_proc p, unnest(array['anon', 'authenticated']) r
      where p.pronamespace = 'public'::regnamespace and p.proname <> 'rls_auto_enable' and has_function_privilege(r, p.oid, 'execute') $$,
-  array['authenticated enregistrer_modifications', 'authenticated recommencer_installation'],
-  'seules ces deux fonctions sont ouvertes, et seulement avec un compte');
+  array['authenticated enregistrer_modifications', 'authenticated programmer_rappels', 'authenticated recommencer_installation'],
+  'seules ces trois fonctions sont ouvertes, et seulement avec un compte');
 
 -- ------------------------------------------------------------
 -- 2. Sans connexion : tout est refusé
@@ -150,6 +152,11 @@ select is(tests.essai('authenticated', nom, format('select 1 from public.%I', ta
 select is(tests.essai('authenticated', 'B', format('select 1 from public.%I where user_id = %L', tab, tests.id('A'))), '0', tab || ' : B ne lit pas la ligne de A')
   from tests.cas where genre = 'lecture' order by tab;
 
+-- L'état de la connexion se lit, jamais les jetons : même les siens
+select is(tests.essai('authenticated', 'A', 'select user_id, connecte_le, derniere_synchro, a_renouveler from public.whoop_connexions'), '1', 'whoop_connexions : A lit l''état de sa connexion');
+select is(tests.essai('authenticated', 'A', format('select %s from public.whoop_connexions', colonne)), '42501', 'whoop_connexions : ' || colonne || ' refusé')
+  from unnest(array['access_token', 'refresh_token', 'expire_le', '*']) colonne;
+
 -- ------------------------------------------------------------
 -- 5. Refusé à tout compte connecté
 -- ------------------------------------------------------------
@@ -178,6 +185,8 @@ select is(tests.essai(role, 'B', appel), '42501', role || ' : ' || appel || ' re
 select is(tests.essai('service_role', null, tests.ajout(c, 'C')), '1', tab || ' : le serveur écrit')
   from tests.cas c where genre in ('serveur', 'lecture') and tab <> 'notif_cle_cron' order by tab;
 select is(tests.essai('service_role', null, 'select 1 from public.notif_cle_cron'), '1', 'notif_cle_cron : le serveur lit');
+select is(tests.essai('service_role', null, $$update public.notif_cle_cron set adresse = 'https://x.test/functions/v1/notifications'$$), '1', 'notif_cle_cron : le serveur écrit l''adresse');
+select is(tests.essai('service_role', null, $$update public.notif_cle_cron set secret = 'x'$$), '42501', 'notif_cle_cron : le serveur ne change pas le mot de passe');
 select is(tests.essai('service_role', null, format('select public.photo_compter(%L, current_date, 15)', tests.id('A'))), '1', 'photo_compter : le serveur l''appelle');
 
 select * from finish();

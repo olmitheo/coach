@@ -1,0 +1,53 @@
+# Whoop et les notifications
+
+## Qui parle à qui
+
+1. Le téléphone parle seulement à notre serveur (Next.js), jamais à Supabase ni à Whoop.
+2. Le serveur appelle une fonction Supabase avec la session de la personne.
+3. La fonction vérifie la session, puis lit ou écrit les lignes de cette personne.
+
+Un appel venu directement d'un navigateur est refusé.
+
+## Relier Whoop
+
+- La fonction crée un code au hasard (`state`), relié au compte, valable 10 minutes et une seule fois.
+- Whoop renvoie vers `/whoop/retour`. La connexion est acceptée seulement si **la personne connectée est celle qui a commencé**. Dans l'ancienne appli, le lien d'un autre compte aurait été accepté.
+- Les jetons vivent dans `whoop_connexions`. Le compte peut y lire la date de connexion, la dernière synchro et « autorisation à redonner ». Les colonnes des jetons lui sont interdites, même pour sa propre ligne.
+- La première synchro remonte 6 mois, les suivantes relisent les 3 derniers jours. Pas plus d'une par minute.
+- « Déconnecter » retire l'accès chez Whoop et efface les données copiées. Si Whoop ne répond pas, tout est effacé ici et la réponse le dit (`retire: false`).
+
+**Attention tant que l'ancienne appli sert encore** : les deux utilisent la même application Whoop. Déconnecter dans l'une peut retirer l'accès à l'autre.
+
+## Les rappels
+
+- Le téléphone calcule les rappels des 7 prochains jours et les envoie d'un coup à `programmer_rappels`. Ce qui est fait disparaît de la liste.
+- Toutes les 5 minutes, le Cron de la base regarde s'il y a un rappel à envoyer. Si oui, il appelle la fonction `notifications`, avec un mot de passe créé au hasard dans la base.
+- Au plus 3 par jour, jamais entre 22 h et 8 h, à l'heure du téléphone.
+- L'adresse appelée est vide au départ. La fonction l'écrit quand un premier téléphone s'abonne : une base d'essai n'appelle donc jamais personne.
+- Seules les adresses d'Apple, Google et Mozilla sont acceptées pour l'envoi.
+
+## Les secrets (coach-europe, Edge Functions › Secrets)
+
+| Nom | Rôle |
+|---|---|
+| `WHOOP_CLIENT_SECRET` | L'application Whoop |
+| `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | Signer les notifications. `npm run creer-cles-notifications`, une seule fois |
+| `ADRESSE_APPLI` (facultatif) | Si l'appli change d'adresse. À changer aussi dans le tableau de bord Whoop |
+
+Le coach IA et les photos auront besoin de `ANTHROPIC_API_KEY`. Sans elle, le reste de l'appli marche normalement.
+
+## Installer
+
+Dans `web/`, dans cet ordre :
+
+```bash
+npx supabase db push --remote=oedpbydboxwkodmzzxwg
+npm run creer-cles-notifications
+npx supabase functions deploy whoop notifications --remote=oedpbydboxwkodmzzxwg --use-api
+```
+
+Dans le tableau de bord développeur Whoop, **ajouter** `https://coach-olmitheo.vercel.app/whoop/retour` aux adresses de retour, sans enlever l'ancienne.
+
+## Tester
+
+`npm run db:start-complet`, puis `npm run test:fonctions` : deux comptes inventés, un faux Whoop et un faux Apple. Aucun appel ne sort de l'ordinateur.

@@ -1,22 +1,17 @@
 // ============================================================
-// whoop : ce que l'appli demande (connecter, synchroniser, statut, déconnecter)
+// whoop : ce que l'appli demande (connecter, terminer, synchroniser, déconnecter)
 // ============================================================
-// Chaque appel doit venir de quelqu'un de connecté à l'appli : on vérifie son jeton Supabase
-// ici même (« Authorization: Bearer ... »), puis on ne touche qu'à SES lignes.
-// Les jetons Whoop ne quittent jamais cette fonction : l'appli ne reçoit que les données.
-import {
-  admin, nouvelEtat, RETOURS_PERMIS, REDIRECT_URI,
-  WHOOP_API, WHOOP_AUTH, WHOOP_CLIENT_ID, WHOOP_SCOPES
-} from '../_shared/whoop.ts';
-import { type Connexion, type Db, jetonValide, retirerAcces } from '../_shared/whoop-acces.ts';
-import { avecCors } from '../_shared/cors.ts';
+// Appelée par le serveur de l'appli, avec la session de la personne : on ne touche qu'à SES lignes.
+// Les jetons Whoop ne quittent jamais cette fonction : l'appli lit seulement les données, dans whoop_donnees.
+import { demanderJetons, nouvelEtat, REDIRECT_URI, WHOOP_API, WHOOP_AUTH, WHOOP_CLIENT_ID, WHOOP_SCOPES } from '../_shared/whoop.ts';
+import { type Connexion, jetonValide, retirerAcces } from '../_shared/whoop-acces.ts';
+import { admin, type Db, quiAppelle, repondre, servir } from '../_shared/serveur.ts';
 
-const repondre = (corps: unknown, status = 200) =>
-  new Response(JSON.stringify(corps), { status, headers: { 'Content-Type': 'application/json' } });
-
-const JOURS_HISTORIQUE = 30; // à la première synchro, on remonte 30 jours
-const JOURS_RECOUVREMENT = 3; // Whoop peut recalculer les derniers jours : on les relit
-
+const JOURS_PREMIERE_FOIS = 180; // la première synchro remonte 6 mois : « Ce qu'on remarque » en a besoin
+const JOURS_ENSUITE = 30;        // ensuite, au plus 30 jours en arrière…
+const JOURS_RECOUVREMENT = 3;    // …et toujours les 3 derniers : Whoop peut les recalculer
+const PAUSE_SYNCHRO_MS = 60_000; // pas plus d'une synchro par minute
+const DUREE_ETAT_MS = 10 * 60_000;
 
 // ----- Le jour « local » d'une date Whoop (avec le décalage horaire de l'enregistrement) -----
 function jourLocal(iso: string, decalage?: string): string {
@@ -30,14 +25,13 @@ const jourDuMatin = (iso: string, decalage?: string) => jourLocal(new Date(Date.
 const kcal = (kj?: number) => (typeof kj === 'number' ? Math.round(kj / 4.184) : null);
 
 // ----- Lire une collection Whoop, page par page -----
-async function lireCollection(db: Db, c: Connexion, chemin: string, debut: string, fin?: string) {
+async function lireCollection(db: Db, c: Connexion, chemin: string, debut: string) {
   const resultats: Record<string, unknown>[] = [];
   let suivant: string | null = null;
   for (let page = 0; page < 40; page++) {
     const url = new URL(`${WHOOP_API}${chemin}`);
     url.searchParams.set('limit', '25');
     url.searchParams.set('start', debut);
-    if (fin) url.searchParams.set('end', fin);
     if (suivant) url.searchParams.set('nextToken', suivant);
     const jeton = await jetonValide(db, c);
     let r = await fetch(url, { headers: { Authorization: `Bearer ${jeton}` } });
@@ -61,27 +55,19 @@ async function lireCollection(db: Db, c: Connexion, chemin: string, debut: strin
 // deno-lint-ignore no-explicit-any
 type R = any;
 async function synchroniser(db: Db, c: Connexion) {
-  const depuisMs = c.derniere_synchro
-    ? Math.max(Date.parse(c.derniere_synchro) - JOURS_RECOUVREMENT * 86400000, Date.now() - JOURS_HISTORIQUE * 86400000)
-    : Date.now() - JOURS_HISTORIQUE * 86400000;
-  const compte = await importer(db, c, new Date(depuisMs).toISOString());
-  const maintenant = new Date().toISOString();
-  await db.from('whoop_connexions').update({ derniere_synchro: maintenant }).eq('user_id', c.user_id);
-  return { ...compte, derniereSynchro: maintenant };
+  const jour = 86400000;
+  const derniere = c.derniere_synchro ? Date.parse(c.derniere_synchro) : null;
+  if (derniere && Date.now() - derniere < PAUSE_SYNCHRO_MS) return;
+  const debut = derniere ? Math.max(derniere - JOURS_RECOUVREMENT * jour, Date.now() - JOURS_ENSUITE * jour) : Date.now() - JOURS_PREMIERE_FOIS * jour;
+  await importer(db, c, new Date(debut).toISOString());
+  const { error } = await db.from('whoop_connexions').update({ derniere_synchro: new Date().toISOString(), a_renouveler: false }).eq('user_id', c.user_id);
+  if (error) throw new Error(`enregistrement impossible (${error.code})`);
 }
 
-// L'historique : les mois d'avant la connexion (une seule fois, demandé par l'appli)
-const JOURS_HISTORIQUE_MAX = 365;
-async function historique(db: Db, c: Connexion, jours: number) {
-  const n = Math.max(30, Math.min(JOURS_HISTORIQUE_MAX, Math.round(jours) || 180));
-  return await importer(db, c, new Date(Date.now() - n * 86400000).toISOString(), new Date().toISOString());
-}
-
-async function importer(db: Db, c: Connexion, debut: string, fin?: string) {
-  const cycles: R[] = await lireCollection(db, c, '/v2/cycle', debut, fin);
-  const recuperations: R[] = await lireCollection(db, c, '/v2/recovery', debut, fin);
-  const sommeils: R[] = await lireCollection(db, c, '/v2/activity/sleep', debut, fin);
-  const seances: R[] = await lireCollection(db, c, '/v2/activity/workout', debut, fin);
+async function importer(db: Db, c: Connexion, debut: string) {
+  await jetonValide(db, c); // renouvelé une seule fois, avant les quatre lectures
+  const [cycles, recuperations, sommeils, seances]: R[][] = await Promise.all(
+    ['/v2/cycle', '/v2/recovery', '/v2/activity/sleep', '/v2/activity/workout'].map((chemin) => lireCollection(db, c, chemin, debut)));
 
   const jourDuCycle = new Map(cycles.map((x) => [String(x.id), jourDuMatin(x.start, x.timezone_offset)]));
   const lignes: Record<string, unknown>[] = [];
@@ -118,84 +104,76 @@ async function importer(db: Db, c: Connexion, debut: string, fin?: string) {
     const { error } = await db.from('whoop_donnees').upsert(lignes.slice(i, i + 200));
     if (error) throw new Error(`enregistrement impossible (${error.code})`);
   }
-  return { seances: seances.length, sommeils: sommeils.length, recuperations: recuperations.length, cycles: cycles.length };
 }
 
-Deno.serve(avecCors(async (req) => {
-  if (req.method !== 'POST') return repondre({ erreur: 'méthode' }, 405);
+// ----- Finir la connexion -----
+// Le lien de Whoop n'est accepté que si le « state » a été créé par la personne connectée ICI.
+// Sans ce contrôle, quelqu'un pourrait t'envoyer SON lien : ton Whoop alimenterait alors son compte.
+async function terminer(db: Db, moi: string, etat: string, code: string): Promise<'connecte' | 'refuse' | 'expire' | 'annule'> {
+  if (etat.length < 20) return 'refuse';
+  // Lu et effacé d'un coup : il ne sert qu'une fois, même en cas d'erreur
+  const { data: ligne, error } = await db.from('whoop_etats').delete().eq('etat', etat).select('user_id, cree_le').maybeSingle();
+  if (error) throw new Error(`lecture de whoop_etats (${error.code})`);
+  if (!ligne || ligne.user_id !== moi) return 'refuse';
+  if (Date.now() - Date.parse(ligne.cree_le) > DUREE_ETAT_MS) return 'expire';
+  if (!code) return 'annule'; // « Refuser » sur la page de Whoop
+  const j = await demanderJetons({ grant_type: 'authorization_code', code, redirect_uri: REDIRECT_URI });
+  // Une autorisation renouvelée garde sa date de connexion et sa dernière synchro
+  const { error: e2 } = await db.from('whoop_connexions').upsert({
+    user_id: moi, access_token: j.access_token, refresh_token: j.refresh_token ?? null,
+    expire_le: new Date(Date.now() + j.expires_in * 1000).toISOString(), a_renouveler: false
+  });
+  if (e2) throw new Error(`enregistrement impossible (${e2.code})`);
+  return 'connecte';
+}
 
-  // Qui appelle ? (jeton de session Supabase de l'appli)
+Deno.serve(servir(async (req, corps) => {
   const db = admin();
-  const jeton = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-  const { data: qui } = jeton ? await db.auth.getUser(jeton) : { data: { user: null } };
-  const user = qui?.user;
-  if (!user) return repondre({ erreur: 'non connecté' }, 401);
-
-  let corps: { action?: string; retour?: string; jours?: number } = {};
-  try { corps = await req.json(); } catch (_e) { /* corps vide */ }
-
+  const moi = await quiAppelle(db, req);
+  if (!moi) return repondre({ erreur: 'non connecté' }, 401);
   try {
-    const { data: connexion, error: erreurBase } = await db.from('whoop_connexions')
-      .select('user_id, access_token, refresh_token, expire_le, connecte_le, derniere_synchro')
-      .eq('user_id', user.id).maybeSingle();
-    if (erreurBase) {
-      console.error('whoop : lecture whoop_connexions', erreurBase.code);
-      return repondre({ erreur: 'base pas prête', code: erreurBase.code }, 500);
-    }
+    const { data, error } = await db.from('whoop_connexions')
+      .select('user_id, access_token, refresh_token, expire_le, connecte_le, derniere_synchro').eq('user_id', moi).maybeSingle();
+    if (error) throw new Error(`lecture de whoop_connexions (${error.code})`);
+    const connexion = data as Connexion | null;
 
     switch (corps.action) {
-      case 'statut':
-        return repondre({ connecte: !!connexion, depuis: connexion?.connecte_le ?? null, derniereSynchro: connexion?.derniere_synchro ?? null });
-
       case 'connecter': {
         // Un state à usage unique, relié à ce compte ; les anciens de ce compte sont effacés
-        const retour = RETOURS_PERMIS.includes(corps.retour || '') ? corps.retour! : RETOURS_PERMIS[0];
         const etat = nouvelEtat();
-        await db.from('whoop_etats').delete().eq('user_id', user.id);
-        const { error } = await db.from('whoop_etats').insert({ etat, user_id: user.id, retour });
-        if (error) {
-          console.error('whoop : écriture whoop_etats', error.code);
-          return repondre({ erreur: 'base pas prête', code: error.code }, 500);
-        }
+        await db.from('whoop_etats').delete().eq('user_id', moi);
+        const { error: e } = await db.from('whoop_etats').insert({ etat, user_id: moi, retour: '/whoop/retour' });
+        if (e) throw new Error(`écriture de whoop_etats (${e.code})`);
         const url = new URL(WHOOP_AUTH);
-        url.searchParams.set('client_id', WHOOP_CLIENT_ID);
-        url.searchParams.set('redirect_uri', REDIRECT_URI);
-        url.searchParams.set('response_type', 'code');
-        url.searchParams.set('scope', WHOOP_SCOPES);
-        url.searchParams.set('state', etat);
+        url.search = new URLSearchParams({
+          client_id: WHOOP_CLIENT_ID, redirect_uri: REDIRECT_URI, response_type: 'code', scope: WHOOP_SCOPES, state: etat
+        }).toString();
         return repondre({ url: url.toString() });
       }
 
-      case 'synchroniser': {
+      case 'terminer':
+        return repondre({ resultat: await terminer(db, moi, String(corps.etat ?? ''), String(corps.code ?? '')) });
+
+      case 'synchroniser':
         if (!connexion) return repondre({ connecte: false });
         try {
-          return repondre({ connecte: true, ...(await synchroniser(db, connexion as Connexion)) });
+          await synchroniser(db, connexion);
+          return repondre({ connecte: true });
         } catch (e) {
-          if (e instanceof Error && e.message === 'reconnecter') {
-            // Whoop demande une nouvelle autorisation. On ne supprime rien : la connexion et les
-            // données restent dans le compte, l'appli propose juste de « Renouveler l'autorisation ».
-            return repondre({ connecte: true, reconnecter: true, derniereSynchro: connexion.derniere_synchro });
-          }
-          throw e;
+          if (!(e instanceof Error && e.message === 'reconnecter')) throw e;
+          // Whoop demande une nouvelle autorisation. Rien n'est effacé : l'appli propose de la redonner.
+          await db.from('whoop_connexions').update({ a_renouveler: true }).eq('user_id', moi);
+          return repondre({ connecte: true, reconnecter: true });
         }
-      }
-
-      case 'historique': {
-        if (!connexion) return repondre({ connecte: false });
-        return repondre({ connecte: true, ...(await historique(db, connexion as Connexion, corps.jours || 180)) });
-      }
 
       case 'deconnecter': {
-        if (connexion) {
-          // On prévient Whoop (si ça échoue, on efface quand même tout de notre côté)
-          try {
-            await retirerAcces(db, connexion as Connexion);
-          } catch (_e) { /* tant pis */ }
+        // On prévient Whoop. S'il ne répond pas, on efface quand même tout ici, et l'appli le dit.
+        const retire = !connexion || await retirerAcces(db, connexion).then(() => true, () => false);
+        for (const table of ['whoop_connexions', 'whoop_etats', 'whoop_donnees']) {
+          const { error: e } = await db.from(table).delete().eq('user_id', moi);
+          if (e) throw new Error(`effacement de ${table} (${e.code})`);
         }
-        await db.from('whoop_connexions').delete().eq('user_id', user.id);
-        await db.from('whoop_etats').delete().eq('user_id', user.id);
-        await db.from('whoop_donnees').delete().eq('user_id', user.id);
-        return repondre({ connecte: false });
+        return repondre({ connecte: false, retire });
       }
 
       default:

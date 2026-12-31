@@ -1,24 +1,19 @@
 // ============================================================
 // notifications : envoie les rappels prévus par l'appli
 // ============================================================
-// Deux façons de l'appeler :
-// - « envoyer » : par la tâche planifiée (Cron) toutes les 5 minutes, avec le mot de passe interne
-//   rangé dans la base (table notif_cle_cron) ;
-// - « test » : par l'appli (bouton « Envoyer une notification test »), avec le jeton de la personne connectée.
+// Trois actions :
+// - « envoyer » : la tâche planifiée (Cron), toutes les 5 minutes, avec le mot de passe interne de la base ;
+// - « cle » : la clé publique dont un téléphone a besoin pour s'abonner ;
+// - « test » : le bouton « Envoyer une notification test ».
+// Les deux dernières demandent la session de la personne.
 // Règles : au maximum 3 notifications par jour, jamais entre 22 h et 8 h (à l'heure du téléphone).
-import { admin } from '../_shared/whoop.ts';
-import { envoyerPush } from '../_shared/webpush.ts';
-import { avecCors } from '../_shared/cors.ts';
-
-const repondre = (corps: unknown, status = 200) =>
-  new Response(JSON.stringify(corps), { status, headers: { 'Content-Type': 'application/json' } });
+import { admin, type Db, quiAppelle, repondre, servir } from '../_shared/serveur.ts';
+import { clePubliqueVapid, envoyerPush } from '../_shared/webpush.ts';
 
 const MAX_PAR_JOUR = 3;
 const HEURE_DEBUT = 8;  // pas avant 8 h…
 const HEURE_FIN = 22;   // …ni à partir de 22 h
-const JOURS_GARDES = 14; // les vieilles lignes sont effacées
 
-type Db = ReturnType<typeof admin>;
 type Abonnement = { user_id: string; endpoint: string; p256dh: string; auth: string };
 type Prevue = { user_id: string; cle: string; type: string; quand: string; expire: string; fuseau: string; titre: string; texte: string; lien: string };
 
@@ -78,46 +73,50 @@ async function envoyerLesRappels(db: Db) {
       envoyees += 1;
     }
   }
-  // Ménage : les lignes de plus de 14 jours
-  await db.from('notif_prevues').delete().lt('expire', new Date(Date.now() - JOURS_GARDES * 86400000).toISOString());
   return { aEnvoyer: (dues || []).length, envoyees };
 }
 
-Deno.serve(avecCors(async (req) => {
-  if (req.method !== 'POST') return repondre({ erreur: 'méthode' }, 405);
-  let corps: { action?: string } = {};
-  try { corps = await req.json(); } catch (_e) { /* corps vide */ }
-  const db = admin();
+// Le même temps de réponse que le mot de passe soit presque bon ou tout faux
+async function memeSecret(a: string, b: string): Promise<boolean> {
+  const [x, y] = await Promise.all([a, b].map(async (t) => new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(t)))));
+  return x.reduce((ecart, octet, i) => ecart | (octet ^ y[i]), 0) === 0;
+}
 
+Deno.serve(servir(async (req, corps) => {
+  const db = admin();
   try {
-    // 1. La tâche planifiée
     if (corps.action === 'envoyer') {
-      const recu = req.headers.get('x-cron') || '';
-      const { data: cle, error } = await db.from('notif_cle_cron').select('secret').eq('id', 1).maybeSingle();
-      if (error) return repondre({ erreur: 'base pas prête', code: error.code }, 500);
-      if (!cle || !recu || recu !== cle.secret) return repondre({ erreur: 'refusé' }, 401);
+      const { data, error } = await db.from('notif_cle_cron').select('secret').eq('id', 1).maybeSingle();
+      if (error) throw new Error(`base : ${error.code}`);
+      if (!data || !await memeSecret(req.headers.get('x-cron') || '', data.secret)) return repondre({ erreur: 'refusé' }, 401);
       const bilan = await envoyerLesRappels(db);
       console.log(`rappels : ${bilan.envoyees} envoyé(s) sur ${bilan.aEnvoyer} prévu(s)`);
       return repondre(bilan);
     }
 
-    // 2. Le test, depuis l'appli
-    const jeton = (req.headers.get('Authorization') || '').replace(/^Bearer\s+/i, '');
-    const { data: qui } = jeton ? await db.auth.getUser(jeton) : { data: { user: null } };
-    const user = qui?.user;
-    if (!user) return repondre({ erreur: 'non connecté' }, 401);
+    const moi = await quiAppelle(db, req);
+    if (!moi) return repondre({ erreur: 'non connecté' }, 401);
+
+    if (corps.action === 'cle') {
+      const cle = clePubliqueVapid();
+      // La tâche planifiée apprend ici où appeler cette fonction
+      const { error } = await db.from('notif_cle_cron').update({ adresse: `${Deno.env.get('SUPABASE_URL')}/functions/v1/notifications` }).eq('id', 1);
+      if (error) throw new Error(`base : ${error.code}`);
+      return repondre({ cle });
+    }
+
     if (corps.action === 'test') {
-      const { data: abonnements, error } = await db.from('notif_abonnements').select('user_id, endpoint, p256dh, auth').eq('user_id', user.id);
-      if (error) return repondre({ erreur: 'base pas prête', code: error.code }, 500);
-      if (!abonnements || !abonnements.length) return repondre({ abonnements: 0, recues: 0 });
-      const recues = await envoyerA(db, abonnements as Abonnement[], {
-        titre: 'Notification test', texte: 'Les rappels fonctionnent sur ce téléphone.', lien: '#profil', tag: 'test'
+      const { data, error } = await db.from('notif_abonnements').select('user_id, endpoint, p256dh, auth').eq('user_id', moi);
+      if (error) throw new Error(`base : ${error.code}`);
+      const abonnements = (data || []) as Abonnement[];
+      const recues = await envoyerA(db, abonnements, {
+        titre: 'Notification test', texte: 'Les rappels fonctionnent sur ce téléphone.', lien: '/profil', tag: 'test'
       }, 600);
       return repondre({ abonnements: abonnements.length, recues });
     }
     return repondre({ erreur: 'action inconnue' }, 400);
   } catch (e) {
-    console.log(`erreur : ${(e as Error).message}`);
+    console.error('notifications :', e instanceof Error ? e.message : 'erreur');
     return repondre({ erreur: 'erreur serveur' }, 500);
   }
 }));

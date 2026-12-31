@@ -161,14 +161,14 @@ export type Database = {
                   ]
                 },"notif_cle_cron": {
                   Row: {
-                    "id": number,"secret": string
+                    "adresse": string | null,"id": number,"secret": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "id": number,"secret": string
+                    "adresse"?: string | null,"id": number,"secret": string
                   }
                   Update: {
-                    "id"?: number,"secret"?: string
+                    "adresse"?: string | null,"id"?: number,"secret"?: string
                   }
                   Relationships: [
                     
@@ -315,14 +315,14 @@ export type Database = {
                   ]
                 },"whoop_connexions": {
                   Row: {
-                    "access_token": string,"connecte_le": string,"derniere_synchro": string | null,"expire_le": string,"refresh_token": string | null,"user_id": string
+                    "a_renouveler": boolean,"access_token": string,"connecte_le": string,"derniere_synchro": string | null,"expire_le": string,"refresh_token": string | null,"user_id": string
                   }
                   ComputedFields: never
                   Insert: {
-                    "access_token": string,"connecte_le"?: string,"derniere_synchro"?: string | null,"expire_le": string,"refresh_token"?: string | null,"user_id": string
+                    "a_renouveler"?: boolean,"access_token": string,"connecte_le"?: string,"derniere_synchro"?: string | null,"expire_le": string,"refresh_token"?: string | null,"user_id": string
                   }
                   Update: {
-                    "access_token"?: string,"connecte_le"?: string,"derniere_synchro"?: string | null,"expire_le"?: string,"refresh_token"?: string | null,"user_id"?: string
+                    "a_renouveler"?: boolean,"access_token"?: string,"connecte_le"?: string,"derniere_synchro"?: string | null,"expire_le"?: string,"refresh_token"?: string | null,"user_id"?: string
                   }
                   Relationships: [
                     
@@ -372,6 +372,9 @@ export type Database = {
                            },
 "photo_rendre":
 { Args: { "p_jour": string,"p_user": string }; Returns: undefined
+                           },
+"programmer_rappels":
+{ Args: { "p_rappels": Json }; Returns: undefined
                            },
 "recommencer_installation":
 { Args: { "p_donnees": Json }; Returns: undefined
