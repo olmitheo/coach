@@ -89,7 +89,7 @@ describe("un aliment créé", () => {
 
 describe("sans réseau : affiché avant l'envoi, reconnu ensuite", () => {
   const vide: DonneesProfil = {
-    compte: "c", lueLe: "2026-12-28T10:00:00.000Z", profil: null, pesees: [], flamme: null, bilanVu: null, derniereProposition: null, garde: {}, whoop: [], perso: [], journal: {}, journalDepuis: "2026-10-29",
+    compte: "c", lueLe: "2026-12-28T10:00:00.000Z", profil: null, pesees: [], flamme: null, bilanVu: null, derniereProposition: null, garde: {}, whoop: [], whoopEtat: null, perso: [], journal: {}, journalDepuis: "2026-10-29",
     creatine: { suivie: false, jours: [] }, poidsUnites: {}, recents: [], plats: [], favoris: ["vieux"], menus: completerMenus(), menusLe: {}, sport: SPORT_VIDE,
   };
   const commun = { id: "11111111-1111-4111-8111-111111111111", quand: "2026-12-28T11:00:00.000Z" };

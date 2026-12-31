@@ -143,4 +143,6 @@ export const formeDonneesWhoop = z.looseObject({
   distance: nombre(1_000_000).nullish(),
   fcMoy: nombre(300).nullish(),
   fcMax: nombre(300).nullish(),
+  fcRepos: nombre(300).nullish(),
+  vfc: nombre(2000).nullish(),
 }) satisfies z.ZodType<DonneesWhoop>;

@@ -37,6 +37,10 @@ for (const adresse of adresses) {
     erreurs.push(`Compte ou origine non vérifiés dans ${adresse}`);
 }
 
+// Le retour de Whoop vient d'un autre site : pas d'origine à vérifier, mais toujours le compte
+for (const adresse of globSync("src/app/whoop/**/route.ts", { cwd: racine }))
+  if (!/await lireUtilisateur\(\)/.test(lire(adresse))) erreurs.push(`Compte non vérifié dans ${adresse}`);
+
 if (erreurs.length > 0) {
   console.error(erreurs.join("\n"));
   process.exit(1);

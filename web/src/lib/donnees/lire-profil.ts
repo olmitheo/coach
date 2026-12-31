@@ -16,7 +16,7 @@ import { formeFlamme } from "@/lib/formes/suivi";
 import { exigerUtilisateur } from "@/lib/session";
 import { CLE_COURSE, rangerSeances, rangerSemaines, type SportCompte } from "@/lib/sport/ranger-sport";
 import { creerClient } from "@/lib/supabase/server";
-import type { Aliment, Flamme, JournalNote, LigneWhoop, Menus, Pesee, Plat, Profil, Recent } from "@/lib/types";
+import type { Aliment, EtatWhoop, Flamme, JournalNote, LigneWhoop, Menus, Pesee, Plat, Profil, Recent } from "@/lib/types";
 
 /** Tout ce dont les écrans Installation et Profil ont besoin. Aucune date du jour ici : c'est le téléphone qui la connaît. */
 export type DonneesProfil = {
@@ -32,8 +32,10 @@ export type DonneesProfil = {
   derniereProposition: string | null;
   /** Ce que « Recommencer l'installation » a gardé (allergies, réglages) */
   garde: Partial<Profil>;
-  /** Les journées Whoop récentes, pour la dépense mesurée */
+  /** Les données Whoop récentes : journées, récupérations, nuits et séances */
   whoop: LigneWhoop[];
+  /** null : pas de Whoop relié */
+  whoopEtat: EtatWhoop | null;
   /** Les aliments créés par l'utilisateur : leurs noms sont compris dans les refus */
   perso: Aliment[];
   /** Les repas depuis journalDepuis. Avant : avec Internet, voir actions/repas.ts */
@@ -55,7 +57,8 @@ export type DonneesProfil = {
 };
 
 const formePesees = z.array(z.object({ date: jour, kg: kilos }));
-const formeWhoop = z.array(z.object({ type: z.literal("cycle"), whoop_id: z.string(), jour, donnees: formeDonneesWhoop }));
+const formeLigneWhoop = z.object({ type: z.enum(["cycle", "recuperation", "sommeil", "seance"]), whoop_id: z.string(), jour, donnees: formeDonneesWhoop });
+const formeEtatWhoop = z.object({ connecteLe: instant, derniereSynchro: instant.nullable(), aRenouveler: z.boolean() });
 const formeJoursMenus = z.array(z.object({ jour, donnees: formeJourMenu, modifie_le: instant }));
 const formeRecettesMenus = z.array(z.object({ recette: id, avis: z.number().nullable(), mange_le: jour.nullable() }));
 const formeAlimentsMenus = z.array(z.object({ aliment_id: id, maison: z.boolean().nullable(), facteur: facteur.nullable(), facteur_jour: jour.nullable() }));
@@ -66,6 +69,7 @@ const reference = <C extends z.ZodType<string>, V extends z.ZodType>(cle: C, val
 const formeReferences = z.array(z.union([reference(z.literal(CLE_COURSE), formeReferenceCourse), reference(id.refine((x) => x !== CLE_COURSE), formeReferenceMuscu)]));
 const formeEnCours = z.object({ id, le: instant, donnees: formeSeanceEnCours });
 const JOURS_DE_REPAS = 60;
+const JOURS_WHOOP = 45;
 const JOURS_DE_MENUS = 15; // la semaine d'avant, plus de la marge pour le fuseau
 const PAR_PAGE = 1000;
 const PESEES_MAX = PAR_PAGE; // la limite d'une réponse de Supabase : les plus récentes d'abord
@@ -75,6 +79,14 @@ function exiger<T>(quoi: string, forme: z.ZodType<T>, donnees: unknown): T {
   const lecture = lire(forme, donnees);
   if (lecture.ok) return lecture.donnees;
   throw new Error(`${quoi} illisible : ${lecture.erreurs.slice(0, 10).join(", ")}`);
+}
+
+/** Des chiffres venus de Whoop, pas saisis ici : une ligne illisible est laissée de côté, elle ne bloque pas l'appli */
+function lignesWhoop(lignes: unknown[]): LigneWhoop[] {
+  const lues = lignes.map((l) => lire(formeLigneWhoop, l));
+  const erreurs = lues.flatMap((l) => (l.ok ? [] : l.erreurs));
+  if (erreurs.length) console.error("Lignes Whoop illisibles :", erreurs.slice(0, 10).join(", "));
+  return lues.flatMap((l) => (l.ok ? [l.donnees] : []));
 }
 
 type Client = Awaited<ReturnType<typeof creerClient>>;
@@ -108,14 +120,13 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
   const { id: compte } = await exigerUtilisateur();
   const supabase = await creerClient();
   const lueLe = new Date().toISOString();
-  // 20 jours : les 14 utiles, plus de la marge pour le fuseau
-  const debutWhoop = ajouterJours(cleDepuisDate(new Date()), -20);
+  const debutWhoop = ajouterJours(cleDepuisDate(new Date()), -JOURS_WHOOP);
   const debutRepas = ajouterJours(cleDepuisDate(new Date()), -JOURS_DE_REPAS);
   const debutMenus = ajouterJours(cleDepuisDate(new Date()), -JOURS_DE_MENUS);
-  const [bloc, pesees, whoop, perso, repas, creatine, plats, favoris, joursMenus, recettes, aliments, courses, seances, semaines, references, enCours] = await Promise.all([
+  const [bloc, pesees, whoop, perso, repas, creatine, plats, favoris, joursMenus, recettes, aliments, courses, seances, semaines, references, enCours, etatWhoop] = await Promise.all([
     supabase.from("profils").select("donnees").maybeSingle(),
     supabase.from("pesees").select("date:jour, kg").order("jour", { ascending: false }).limit(PESEES_MAX),
-    supabase.from("whoop_donnees").select("type, whoop_id, jour, donnees").eq("type", "cycle").gte("jour", debutWhoop).limit(100),
+    supabase.from("whoop_donnees").select("type, whoop_id, jour, donnees").gte("jour", debutWhoop).order("jour", { ascending: false }).order("whoop_id").limit(PAR_PAGE),
     supabase.from("aliments_perso").select("donnees").order("modifie_le", { ascending: false }).limit(PAR_PAGE),
     lireRepas(supabase, debutRepas),
     supabase.from("creatine_jours").select("jour").eq("prise", true).gte("jour", debutRepas).order("jour").limit(PAR_PAGE),
@@ -130,10 +141,11 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
     supabase.from("semaines_sport").select("lundi, donnees, modifie_le").order("lundi", { ascending: false }).limit(PAR_PAGE),
     supabase.from("references_sport").select("cle, saisie, saisie_le, seance, seance_le").order("cle").limit(PAR_PAGE),
     supabase.from("seance_en_cours").select("id:seance_id, le:modifie_le, donnees").maybeSingle(),
+    supabase.from("whoop_connexions").select("connecteLe:connecte_le, derniereSynchro:derniere_synchro, aRenouveler:a_renouveler").maybeSingle(),
   ]);
   const panne = bloc.error ?? pesees.error ?? whoop.error ?? perso.error ?? repas.erreur ?? creatine.error ?? plats.error ?? favoris.error
     ?? joursMenus.error ?? recettes.error ?? aliments.error ?? courses.error
-    ?? seances.erreur ?? semaines.error ?? references.error ?? enCours.error;
+    ?? seances.erreur ?? semaines.error ?? references.error ?? enCours.error ?? etatWhoop.error;
   if (panne) throw new Error(`Lecture du compte impossible (${panne.code})`);
 
   const donnees = exiger("Bloc du profil", z.record(z.string(), z.unknown()), bloc.data?.donnees ?? {});
@@ -148,7 +160,8 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
     bilanVu: exiger("Bilan vu", jour.nullish(), donnees.bilanVu) ?? null,
     derniereProposition: exiger("Dernière proposition", jour.nullish(), donnees.derniereProposition) ?? null,
     garde: exiger("Réglages gardés", formeProfil.partial(), depart?.garde ?? {}),
-    whoop: exiger("Données Whoop", formeWhoop, whoop.data),
+    whoop: lignesWhoop(whoop.data ?? []),
+    whoopEtat: exiger("Connexion Whoop", formeEtatWhoop.nullable(), etatWhoop.data),
     perso: exiger("Aliments perso", z.array(z.object({ donnees: formeAlimentPerso })), perso.data).map((l) => l.donnees),
     journal: rangerJournal(exiger("Repas", formeLignesRepas, repas.lignes)),
     journalDepuis: repas.depuis,

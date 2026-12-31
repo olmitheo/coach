@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import { useAujourdhui } from "@/lib/aujourdhui";
 import { lireEtat, noterOuverture } from "@/lib/horsligne/magasin";
 import { synchroniser } from "@/lib/horsligne/synchroniser";
+import { synchroniserWhoopSiBesoin } from "@/lib/horsligne/synchroniser-whoop";
 import { useTelephone } from "@/lib/horsligne/use-compte";
 import { vider } from "@/lib/horsligne/vider";
 
@@ -19,11 +20,12 @@ export function Synchro({ horsLigne = false }: { horsLigne?: boolean }) {
   useEffect(() => {
     if (!aujourdhui || horsLigne) return;
     let derniere = Date.now();
-    void synchroniser(aujourdhui);
+    const relire = () => void synchroniser(aujourdhui).then(() => synchroniserWhoopSiBesoin(aujourdhui));
+    relire();
     const revenir = () => {
       if (document.visibilityState !== "visible" || Date.now() - derniere < RELECTURE) return;
       derniere = Date.now();
-      void synchroniser(aujourdhui);
+      relire();
     };
     document.addEventListener("visibilitychange", revenir);
     return () => document.removeEventListener("visibilitychange", revenir);
