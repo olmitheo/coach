@@ -76,3 +76,38 @@ const serwist = new Serwist({
 });
 
 serwist.addEventListeners();
+
+// ----- Les notifications -----
+// Seulement une page de l'appli, jamais une adresse complète : un message ne peut pas envoyer ailleurs
+const lienInterne = (lien: unknown) => (typeof lien === "string" && /^\/[a-z-]*$/.test(lien) ? lien : "/");
+const texteDe = (x: unknown, secours: string) => (typeof x === "string" && x ? x.slice(0, 300) : secours);
+
+self.addEventListener("push", (evenement) => {
+  let recu: Record<string, unknown> = {};
+  try {
+    recu = evenement.data?.json() ?? {};
+  } catch {} // l'iPhone exige une notification pour chaque message reçu, même illisible
+  evenement.waitUntil(self.registration.showNotification(texteDe(recu.titre, "Coach"), {
+    body: texteDe(recu.texte, "Ouvre l’appli pour voir la suite."),
+    tag: texteDe(recu.tag, "coach"),
+    icon: "/icons/icon-192.png",
+    lang: "fr",
+    data: { lien: lienInterne(recu.lien) },
+  }));
+});
+
+self.addEventListener("notificationclick", (evenement) => {
+  evenement.notification.close();
+  const adresse = new URL(lienInterne(evenement.notification.data?.lien), self.location.origin).href;
+  evenement.waitUntil((async () => {
+    const fenetres = await self.clients.matchAll({ type: "window", includeUncontrolled: true });
+    const ouverte = fenetres.find((f) => f.visibilityState === "visible") ?? fenetres[0];
+    if (!ouverte) return void (await self.clients.openWindow(adresse));
+    try {
+      await ouverte.focus();
+      if (ouverte.url !== adresse) await ouverte.navigate(adresse);
+    } catch {
+      await self.clients.openWindow(adresse);
+    }
+  })());
+});

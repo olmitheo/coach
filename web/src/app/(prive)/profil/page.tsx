@@ -5,6 +5,7 @@ import { ChoixTheme } from "@/components/choix-theme";
 import { EntetePage } from "@/components/entete-page";
 import { InviteInstallation } from "@/components/invite-installation";
 import { PlanEtReponses } from "@/components/profil/plan-et-reponses";
+import { CarteNotifications } from "@/components/profil/carte-notifications";
 import { CarteWhoop } from "@/components/profil/carte-whoop";
 import { ReglagesProgramme } from "@/components/profil/reglages-programme";
 import { ResumeSport } from "@/components/profil/resume-sport";
@@ -30,6 +31,7 @@ export default async function PageProfil({ searchParams }: PageProps<"/profil">)
           <PlanEtReponses donnees={donnees} />
           <ResumeSport serveur={donnees} />
           <CarteWhoop serveur={donnees} retour={retourWhoop(whoop)} />
+          <CarteNotifications serveur={donnees} />
           <ReglagesProgramme compte={compte} profil={profil} pesees={pesees} perso={perso} noms={nomsIngredients()} />
         </>
       ) : (

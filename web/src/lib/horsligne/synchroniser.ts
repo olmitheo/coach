@@ -5,6 +5,10 @@ import { demandesWhoop } from "@/lib/sport/importer-whoop";
 import { effacements, garderCopie, lireEtat, noterOuverture, oublierOuvertures, relireTelephone } from "./magasin";
 import { vider } from "./vider";
 
+let relu = false;
+/** Le compte a été relu depuis l'ouverture de l'appli : la copie n'est pas une vieille copie */
+export const compteRelu = () => relu;
+
 /**
  * À l'ouverture et au retour dans l'appli : envoie ce qui attend, relit le compte, le fait avancer au jour
  * d'aujourd'hui (flamme, pause finie, palier, phase) et garde la copie. Sans réseau, note seulement l'ouverture.
@@ -16,6 +20,7 @@ export async function synchroniser(aujourdhui: string): Promise<void> {
   if (connu) await vider(connu);
   let lu = await relireProfil().catch(() => null);
   if (debut !== effacements()) return;
+  relu ||= !!lu;
   if (!lu) return connu ? noterOuverture(connu, aujourdhui) : undefined;
   if (lu.compte !== connu) await vider(lu.compte); // ce que ce compte avait laissé sur ce téléphone
   if (!lu.profil) return garderCopie(lu); // installation pas encore faite

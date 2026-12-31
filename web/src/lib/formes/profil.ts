@@ -24,6 +24,13 @@ const parcours = z.looseObject({
   nouvellePhaseVue: z.boolean().optional(),
 });
 
+const rappel = z.looseObject({ on: z.boolean().optional(), heure: texte(5).optional() }).optional();
+const notifications = z.looseObject({
+  active: z.boolean().optional(),
+  rappels: z.looseObject({ dejeuner: rappel, diner: rappel, seance: rappel, pesee: rappel, bilan: rappel, felicitations: rappel }).optional(),
+  joursPesee: liste(texte(3), 7).optional(),
+});
+
 /** Un profil à jour. Un profil d'une ancienne version passe d'abord par migrerProfil. */
 export const formeProfil = z.looseObject({
   sexe: z.enum(["homme", "femme"]),
@@ -59,5 +66,6 @@ export const formeProfil = z.looseObject({
   preferencesSport: formePreferencesSport.optional(),
   modifsSport: z.record(jour, formeSeancePrevue).optional(),
   coachNotes: z.looseObject({ refus: texte(300).optional(), allergies: texte(300).optional() }).optional(),
+  notifications: notifications.optional(),
   whoopIgnorees: liste(texte(80), 2000).optional(),
 }) satisfies z.ZodType<Profil>;
