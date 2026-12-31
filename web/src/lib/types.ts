@@ -293,6 +293,17 @@ export type DonneesWhoop = {
   distance?: number | null;
   fcMoy?: number | null;
   fcMax?: number | null;
+  /** Au repos, avec la récupération */
+  fcRepos?: number | null;
+  /** La variabilité de la fréquence cardiaque, en ms */
+  vfc?: number | null;
+};
+/** Le Whoop relié au compte. Les jetons, eux, ne sortent jamais de Supabase. */
+export type EtatWhoop = {
+  connecteLe: string;
+  derniereSynchro: string | null;
+  /** Whoop demande de redonner l'autorisation */
+  aRenouveler: boolean;
 };
 
 /** Une notification à envoyer. La clé évite de l'envoyer deux fois. */

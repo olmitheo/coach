@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { evolutionPoids, tracerCourbe } from "@/lib/calculs/courbe";
 import { ajouterJours } from "@/lib/calculs/dates";
+import { ilYA } from "@/lib/calculs/il-y-a";
 import { donneesDuJour } from "@/lib/calculs/jour";
+import { retourWhoop } from "@/lib/retour-whoop";
 import { lirePesee } from "@/lib/calculs/pesees";
-import type { Profil } from "@/lib/types";
+import type { LigneWhoop, Profil } from "@/lib/types";
 import { AncienMoteur, memeResultat } from "./ancien-moteur";
 import { De, inventerMoment, inventerProfil } from "./profils-inventes";
 
@@ -57,4 +59,19 @@ it("le jour : ce qui a changé est signalé, le reste ne bouge pas", () => {
   const pause = donneesDuJour({ profil: { ...profil, pause: { debut: "2026-12-10", fin: "2026-12-20" } }, pesees: [], flamme }, "2026-12-22");
   expect(pause.profilChange).toBe(true);
   expect(pause.profil.reprise).toEqual({ debut: "2026-12-21", fin: "2026-12-27" });
+});
+
+it("le jour : la dépense mesurée par Whoop entre dans le profil, une seule fois", () => {
+  const profil: Profil = { sexe: "homme", age: 30, taille: 180, poids: 85, objectif: "maintien", rythme: "normal", travail: "assis", sport: "0" };
+  const whoop = Array.from({ length: 8 }, (_, i): LigneWhoop => ({ type: "cycle", whoop_id: `c${i}`, jour: `2026-12-${20 + i}`, donnees: { etat: "SCORED", kcal: 2600, fin: "2026-12-28T06:00:00Z" } }));
+  const jour = donneesDuJour({ profil, pesees: [], flamme: { serie: 1, record: 1, jokers: 0, dernier: "2026-12-28", message: null }, whoop }, "2026-12-28");
+  expect(jour).toMatchObject({ profilChange: true, profil: { depenseWhoop: { kcal: 2600, jours: 8, derniere: "2026-12-27" } } });
+  expect(donneesDuJour(jour, "2026-12-28").profilChange, "déjà mesurée").toBe(false);
+  expect(donneesDuJour({ ...jour, whoop: [] }, "2026-12-28").profilChange, "sans nouvelles données").toBe(false);
+});
+
+it("Whoop : le retour vient de l'adresse, le reste est ignoré ; « il y a »", () => {
+  expect([retourWhoop("connecte"), retourWhoop("autre"), retourWhoop(["connecte"]), retourWhoop(undefined)]).toEqual(["connecte", undefined, undefined, undefined]);
+  const min = 60_000;
+  expect([1, 12, 90, 47 * 60, 72 * 60].map((m) => ilYA(0, m * min))).toEqual(["à l’instant", "il y a 12 min", "il y a 2 h", "il y a 47 h", "il y a 3 jours"]);
 });
