@@ -6,7 +6,9 @@ import { useEtapes } from "@/lib/etapes";
 import type { CompteAffiche } from "@/lib/horsligne/use-compte";
 import type { Adaptation } from "@/lib/sport/adaptation";
 import { seancesDuJour } from "@/lib/sport/bases";
+import { demandeVersion } from "@/lib/sport/demandes";
 import { noterSeance } from "@/lib/sport/noter";
+import { choixRecupPossible, recuperationDu } from "@/lib/sport/whoop";
 import { commencer, demandeBrouillon, demandeFermer } from "@/lib/sport/seance-en-cours";
 import { lundiDe } from "@/lib/calculs/dates";
 import type { DonneesSport, Seance, SeanceEnCours } from "@/lib/types";
@@ -45,7 +47,14 @@ export function useSeance(donnees: CompteAffiche | null, d: DonneesSport | null,
   }
   const reprendre = () => avancer({ vue: "seance" });
   const avecSeries = seance?.type === "muscu" && commencer(d, seance, jour, adapt).exercices.length > 0;
+  const plan = d.plansSport[lundiDe(jour)];
+  const version = plan && donnees.whoopEtat && !commencee ? choixRecupPossible(plan, d.seances, donnees.whoop, jour, aujourdhui) : null;
   return {
+    /** Récupération basse : la séance d'aujourd'hui peut s'alléger, ou redevenir normale */
+    version: version && {
+      choix: version, recuperation: recuperationDu(donnees.whoop, jour)?.score,
+      changer: () => void enregistrer(demandeVersion(d, jour, version, donnees.sport.semainesLe, new Date()), ""),
+    },
     jour, seance, notees, aNoter, carnet, enCours, commencee, attente, erreur: message.erreur, enregistrer,
     etape, avancer, reculer, fermer, noter, demarrer, reprendre,
     /** Seulement pour une séance de muscu avec des exercices */

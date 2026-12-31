@@ -24,7 +24,7 @@ export type Entree = {
 };
 
 /** À augmenter si la forme de la copie change : une ancienne copie est alors oubliée, puis relue du compte */
-export const VERSION_COPIE = 9;
+export const VERSION_COPIE = 10;
 type Copie = { version: number; donnees: DonneesProfil };
 
 interface Schema extends DBSchema {

@@ -11,10 +11,12 @@ type Props = {
   ressentir: (r: Ressenti) => void; annuler: () => void;
   /** Absent : aucune charge à noter */
   charges?: () => void;
+  /** Absent : ce n'est pas une séance Whoop prise pour la séance prévue */
+  enPlus?: () => void;
 };
 
 /** Une séance notée : ce qui a été fait, le ressenti, les charges, et de quoi l'annuler */
-export function SeanceNotee({ seance: s, prevu, ressentir, annuler, charges }: Props) {
+export function SeanceNotee({ seance: s, prevu, ressentir, annuler, charges, enPlus }: Props) {
   const [question, setQuestion] = useState(false);
   const [nom, ...infos] = texteReel(s).split(" · ");
   const details = detailsReel(s, prevu);
@@ -46,6 +48,7 @@ export function SeanceNotee({ seance: s, prevu, ressentir, annuler, charges }: P
         </Pli>
       )}
       {charges && <Button variant="outline" onClick={charges}>{s.charges ? "Modifier mes charges" : "Noter mes charges"}</Button>}
+      {enPlus && <Button variant="outline" onClick={enPlus}>Ce n’était pas ma séance prévue</Button>}
       {question && (
         <Confirmation
           titre="Annuler cette séance ?" texte="Ce qui a été noté sera effacé. Tes charges et ton allure d’avant reviennent, et la suite de la semaine se réorganise." oui="Effacer la séance" non="Garder la séance"

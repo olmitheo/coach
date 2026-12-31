@@ -57,3 +57,7 @@ Attends la phase 8 pour relier ton vrai Whoop : tes vraies données entreraient 
 - [ ] Profil, « Relier mon Whoop » depuis l'appli **installée** : la page de Whoop s'ouvre, puis « Autoriser » ramène dans Coach, toujours connecté.
 - [ ] Même chose avec « Refuser » : l'appli le dit, rien n'est relié.
 - [ ] Le lendemain matin : la dépense mesurée et l'heure de mise à jour ont changé toutes seules.
+- [ ] Après une vraie séance avec le bracelet : elle apparaît dans Sport, une seule fois, et la suite de la semaine en tient compte.
+- [ ] Une séance faite à la fois dans l'appli et avec Whoop : une seule séance, avec tes charges et les calories de Whoop.
+- [ ] Un matin de récupération basse : « Version légère » est proposée. La séance allégée te semble raisonnable.
+- [ ] Accueil et Suivi : récupération, effort et sommeil sont les mêmes que dans l'appli Whoop.

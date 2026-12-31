@@ -25,9 +25,11 @@ export type SportCompte = {
   /** L'heure de la dernière version de chaque semaine */
   semainesLe: Record<string, string>;
   references: LigneReference[];
+  /** L'heure de la dernière version des séances récentes */
+  seancesLe: Record<string, string>;
   enCours: SeanceEnCours | null;
 };
-export const SPORT_VIDE: SportCompte = { seances: [], tournois: [], plansSport: {}, semainesLe: {}, references: [], enCours: null };
+export const SPORT_VIDE: SportCompte = { seances: [], tournois: [], plansSport: {}, semainesLe: {}, references: [], seancesLe: {}, enCours: null };
 
 /** Dans l'ordre des jours, puis dans celui où elles ont été notées : le même sur tous les appareils */
 export const rangerSeances = (seances: Seance[]): Seance[] =>

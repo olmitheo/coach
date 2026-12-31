@@ -14,6 +14,7 @@ import { formeProfil } from "@/lib/formes/profil";
 import { formeDonneesWhoop, formeReferenceCourse, formeReferenceMuscu, formeSeance, formeSeanceEnCours, formeSemaineSport } from "@/lib/formes/sport";
 import { formeFlamme } from "@/lib/formes/suivi";
 import { exigerUtilisateur } from "@/lib/session";
+import { ID_WHOOP } from "@/lib/sport/importer-whoop";
 import { CLE_COURSE, rangerSeances, rangerSemaines, type SportCompte } from "@/lib/sport/ranger-sport";
 import { creerClient } from "@/lib/supabase/server";
 import type { Aliment, EtatWhoop, Flamme, JournalNote, LigneWhoop, Menus, Pesee, Plat, Profil, Recent } from "@/lib/types";
@@ -36,6 +37,8 @@ export type DonneesProfil = {
   whoop: LigneWhoop[];
   /** null : pas de Whoop relié */
   whoopEtat: EtatWhoop | null;
+  /** « Repartir de zéro » : le jour choisi et l'heure exacte. null : jamais fait. */
+  depart: { date: string; le: string | null } | null;
   /** Les aliments créés par l'utilisateur : leurs noms sont compris dans les refus */
   perso: Aliment[];
   /** Les repas depuis journalDepuis. Avant : avec Internet, voir actions/repas.ts */
@@ -107,9 +110,9 @@ async function lireRepas(supabase: Client, depuis: string) {
 
 /** Toutes les séances notées : une seule oubliée changerait les charges conseillées */
 async function lireSeances(supabase: Client) {
-  const lignes: { donnees: unknown }[] = [];
+  const lignes: { donnees: unknown; modifie_le: string }[] = [];
   for (;;) {
-    const page = await supabase.from("seances_sport").select("donnees").order("jour").order("id").range(lignes.length, lignes.length + PAR_PAGE - 1);
+    const page = await supabase.from("seances_sport").select("donnees, modifie_le").order("jour").order("id").range(lignes.length, lignes.length + PAR_PAGE - 1);
     if (page.error) return { erreur: page.error, lignes };
     lignes.push(...page.data);
     if (page.data.length < PAR_PAGE) return { erreur: null, lignes };
@@ -123,8 +126,8 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
   const debutWhoop = ajouterJours(cleDepuisDate(new Date()), -JOURS_WHOOP);
   const debutRepas = ajouterJours(cleDepuisDate(new Date()), -JOURS_DE_REPAS);
   const debutMenus = ajouterJours(cleDepuisDate(new Date()), -JOURS_DE_MENUS);
-  const [bloc, pesees, whoop, perso, repas, creatine, plats, favoris, joursMenus, recettes, aliments, courses, seances, semaines, references, enCours, etatWhoop] = await Promise.all([
-    supabase.from("profils").select("donnees").maybeSingle(),
+  const [bloc, pesees, whoop, perso, repas, creatine, plats, favoris, joursMenus, recettes, aliments, courses, seances, semaines, references, enCours, etatWhoop, annulees] = await Promise.all([
+    supabase.from("profils").select("donnees, recommence_le").maybeSingle(),
     supabase.from("pesees").select("date:jour, kg").order("jour", { ascending: false }).limit(PESEES_MAX),
     supabase.from("whoop_donnees").select("type, whoop_id, jour, donnees").gte("jour", debutWhoop).order("jour", { ascending: false }).order("whoop_id").limit(PAR_PAGE),
     supabase.from("aliments_perso").select("donnees").order("modifie_le", { ascending: false }).limit(PAR_PAGE),
@@ -142,14 +145,16 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
     supabase.from("references_sport").select("cle, saisie, saisie_le, seance, seance_le").order("cle").limit(PAR_PAGE),
     supabase.from("seance_en_cours").select("id:seance_id, le:modifie_le, donnees").maybeSingle(),
     supabase.from("whoop_connexions").select("connecteLe:connecte_le, derniereSynchro:derniere_synchro, aRenouveler:a_renouveler").maybeSingle(),
+    supabase.from("suppressions").select("cle, quand").eq("nom_table", "seances_sport").like("cle", `${ID_WHOOP}%`).order("quand", { ascending: false }).limit(PAR_PAGE),
   ]);
   const panne = bloc.error ?? pesees.error ?? whoop.error ?? perso.error ?? repas.erreur ?? creatine.error ?? plats.error ?? favoris.error
     ?? joursMenus.error ?? recettes.error ?? aliments.error ?? courses.error
-    ?? seances.erreur ?? semaines.error ?? references.error ?? enCours.error ?? etatWhoop.error;
+    ?? seances.erreur ?? semaines.error ?? references.error ?? enCours.error ?? etatWhoop.error ?? annulees.error;
   if (panne) throw new Error(`Lecture du compte impossible (${panne.code})`);
 
   const donnees = exiger("Bloc du profil", z.record(z.string(), z.unknown()), bloc.data?.donnees ?? {});
-  const depart = exiger("Départ", z.looseObject({ garde: z.record(z.string(), z.unknown()).optional() }).nullish(), donnees.depart);
+  const depart = exiger("Départ", z.looseObject({ date: jour.optional(), garde: z.record(z.string(), z.unknown()).optional() }).nullish(), donnees.depart);
+  const connexion = exiger("Connexion Whoop", formeEtatWhoop.nullable(), etatWhoop.data);
   const jours = exiger("Menus", formeJoursMenus, joursMenus.data);
   return {
     compte,
@@ -161,7 +166,12 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
     derniereProposition: exiger("Dernière proposition", jour.nullish(), donnees.derniereProposition) ?? null,
     garde: exiger("Réglages gardés", formeProfil.partial(), depart?.garde ?? {}),
     whoop: lignesWhoop(whoop.data ?? []),
-    whoopEtat: exiger("Connexion Whoop", formeEtatWhoop.nullable(), etatWhoop.data),
+    // Celles effacées par une déconnexion peuvent revenir si Whoop est relié à nouveau
+    whoopEtat: connexion && {
+      ...connexion,
+      annulees: (annulees.data ?? []).filter((a) => Date.parse(a.quand) > Date.parse(connexion.connecteLe)).map((a) => a.cle.slice(ID_WHOOP.length)),
+    },
+    depart: depart?.date ? { date: depart.date, le: bloc.data?.recommence_le ?? null } : null,
     perso: exiger("Aliments perso", z.array(z.object({ donnees: formeAlimentPerso })), perso.data).map((l) => l.donnees),
     journal: rangerJournal(exiger("Repas", formeLignesRepas, repas.lignes)),
     journalDepuis: repas.depuis,
@@ -186,6 +196,8 @@ export const lireProfil = cache(async (): Promise<DonneesProfil> => {
       seances: rangerSeances(exiger("Séances", z.array(z.object({ donnees: formeSeance })), seances.lignes).map((l) => l.donnees)),
       tournois: exiger("Tournois", z.array(jour).nullish(), donnees.tournois) ?? [],
       ...rangerSemaines(exiger("Semaines de sport", formeSemaines, semaines.data), cleDepuisDate(new Date())),
+      seancesLe: Object.fromEntries(exiger("Dates des séances", z.array(z.object({ donnees: z.looseObject({ id, date: jour }), modifie_le: instant })), seances.lignes)
+        .filter((l) => l.donnees.date >= debutRepas).map((l) => [l.donnees.id, l.modifie_le])),
       references: exiger("Références", formeReferences, references.data),
       enCours: exiger("Séance en cours", formeEnCours.nullable(), enCours.data),
     },

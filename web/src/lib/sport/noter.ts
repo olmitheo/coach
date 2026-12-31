@@ -4,6 +4,7 @@ import type { DonneesSport, Ressenti, Seance } from "@/lib/types";
 import { demandesApprises, demandesRejouees } from "./apprises";
 import { majSemaines } from "./demandes";
 import { enregistrerSeance } from "./enregistrer";
+import { ID_WHOOP } from "./importer-whoop";
 import type { LigneReference } from "./ranger-sport";
 import { changementsPlan, photoPlan } from "./semaine";
 
@@ -34,11 +35,19 @@ export function noterSeance({ d, lignes, aujourdhui }: Carnet, donnees: Omit<Sea
 /** Annuler : la séance disparaît, et les charges et l'allure d'avant reviennent */
 export function annulerSeance({ d, lignes }: Carnet, s: Seance): DemandeHorsLigne[] {
   const reste = { ...d, seances: d.seances.filter((x) => x.id !== s.id) };
-  return [{ table: "seances_sport", action: "supprimer", cle: s.id }, ...demandesRejouees(reste, s, lignes)];
+  // Venue de l'ancienne appli, une séance Whoop a un autre identifiant : l'annuler aussi sous celui de Whoop, sinon elle reviendrait
+  const cles = new Set([s.id, ...(s.source === "whoop" && s.whoop?.id ? [ID_WHOOP + s.whoop.id] : [])]);
+  return [...[...cles].map((cle): DemandeHorsLigne => ({ table: "seances_sport", action: "supprimer", cle })), ...demandesRejouees(reste, s, lignes)];
 }
 
 /** Le même ressenti touché deux fois : effacé */
 export const changerRessenti = (s: Seance, r: Ressenti): DemandeHorsLigne[] => [poser({ ...s, ressenti: s.ressenti === r ? null : r }, "corriger")];
+/** Whoop a cru que c'était la séance prévue : elle reste, en plus, et la prévue est de nouveau à faire */
+export function mettreEnPlus(s: Seance): DemandeHorsLigne[] {
+  const seance: Seance = { ...s, statut: "ajoutee", enPlus: true };
+  delete seance.planId;
+  return [poser(seance, "corriger")];
+}
 export const leverDouleur = (s: Seance, aujourdhui: string): DemandeHorsLigne[] => (s.douleur ? [poser({ ...s, douleur: { ...s.douleur, levee: aujourdhui } }, "corriger")] : []);
 
 /** Les charges d'une séance déjà notée. Une charge corrigée ou effacée ne compte plus. */

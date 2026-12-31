@@ -1,6 +1,7 @@
 import { relireProfil } from "@/app/actions/profil";
 import { donneesDuJour } from "@/lib/calculs/jour";
-import { envoyer, type Demande } from "@/lib/donnees/envoyer";
+import { envoyer, envoyerPlusieurs, type Demande } from "@/lib/donnees/envoyer";
+import { demandesWhoop } from "@/lib/sport/importer-whoop";
 import { effacements, garderCopie, lireEtat, noterOuverture, oublierOuvertures, relireTelephone } from "./magasin";
 import { vider } from "./vider";
 
@@ -13,14 +14,25 @@ export async function synchroniser(aujourdhui: string): Promise<void> {
   const debut = effacements();
   const connu = lireEtat().copie?.compte;
   if (connu) await vider(connu);
-  const lu = await relireProfil().catch(() => null);
+  let lu = await relireProfil().catch(() => null);
   if (debut !== effacements()) return;
   if (!lu) return connu ? noterOuverture(connu, aujourdhui) : undefined;
   if (lu.compte !== connu) await vider(lu.compte); // ce que ce compte avait laissé sur ce téléphone
   if (!lu.profil) return garderCopie(lu); // installation pas encore faite
 
-  const ouvertures = lireEtat().ouvertures.filter((o) => o.compte === lu.compte).map((o) => o.jour);
-  const jour = donneesDuJour({ ...lu, profil: lu.profil, ouvertures }, aujourdhui);
+  const { compte } = lu;
+  const ouvertures = lireEtat().ouvertures.filter((o) => o.compte === compte).map((o) => o.jour);
+  let jour = donneesDuJour({ ...lu, profil: lu.profil, ouvertures }, aujourdhui);
+  // Les nouvelles séances Whoop. Pas tant que ce téléphone a des changements en attente : ils passent avant.
+  const importees = lireEtat().file.some((e) => e.compte === compte && e.etat === "attente") ? [] : demandesWhoop({ ...lu, profil: jour.profil }, aujourdhui);
+  if (importees.length && (await envoyerPlusieurs(compte, importees))) {
+    const relu = await relireProfil().catch(() => null);
+    if (debut !== effacements()) return;
+    if (relu?.compte === compte && relu.profil) {
+      lu = relu;
+      jour = donneesDuJour({ ...relu, profil: relu.profil, ouvertures }, aujourdhui);
+    }
+  }
   const demandes: Demande[] = [];
   if (jour.profilChange) demandes.push({ table: "profils", action: "poser", cle: "profil", valeur: jour.profil });
   if (jour.flammeChange) demandes.push({ table: "profils", action: "poser", cle: "flamme", valeur: jour.flamme });

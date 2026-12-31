@@ -13,7 +13,7 @@ type PartieHorsLigne = "creatine" | "recents" | "poidsUnites" | "styleMenus" | "
 export type DemandeHorsLigne =
   | { [T in TableHorsLigne]: Extract<Demande, { table: T }> }[TableHorsLigne]
   | { [P in PartieHorsLigne]: Extract<Demande, { cle: P }> }[PartieHorsLigne]
-  | { table: Exclude<TableHorsLigne, "creatine_jours" | "semaines_sport" | "references_sport" | TableMenus>; action: "supprimer"; cle: string };
+  | { table: Exclude<TableHorsLigne, "creatine_jours" | "semaines_sport" | "references_sport" | TableMenus>; action: "supprimer"; cle: string; quand?: string };
 
 /** Remplace à sa place, ou ajoute devant */
 function avec<T extends { id: string }>(liste: T[], x: T): T[] {

@@ -5,6 +5,7 @@ import { useMemo } from "react";
 import { JourEtFlamme } from "@/components/aujourdhui/jour-et-flamme";
 import { PalierCourt } from "@/components/aujourdhui/palier-court";
 import { PoidsCourt } from "@/components/aujourdhui/poids-court";
+import { RecuperationEffort } from "@/components/aujourdhui/recuperation-effort";
 import { SeanceDuJour } from "@/components/aujourdhui/seance-du-jour";
 import { CarteEnCours } from "@/components/sport/en-cours/carte-en-cours";
 import { PanneauxSeance } from "@/components/sport/panneaux-seance";
@@ -42,6 +43,7 @@ export function Aujourdhui({ serveur, rechargement }: { serveur?: DonneesProfil;
   return (
     <div className="flex flex-col gap-ecran">
       <JourEtFlamme aujourdhui={aujourdhui} flamme={flamme} lien={vers("/suivi")} />
+      {donnees.whoopEtat && <RecuperationEffort lignes={donnees.whoop} aujourdhui={aujourdhui} lien={vers("/suivi")} />}
       {parcoursActif(profil) && !profil.parcours.atteint && !enPause(profil, aujourdhui) && (
         <PalierCourt profil={profil} pesees={pesees} aujourdhui={aujourdhui} lien={vers("/suivi")} />
       )}

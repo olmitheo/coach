@@ -1,5 +1,6 @@
 import { Carte, type LienCarte } from "@/components/carte";
 import { MessageFormulaire } from "@/components/message-formulaire";
+import { VersionSeance } from "@/components/sport/version-seance";
 import { BoutonSeance } from "@/components/sport/noter/bouton-seance";
 import type { Deroule } from "@/lib/donnees/use-seance";
 import { resumeSeance } from "@/lib/sport/affichage";
@@ -19,6 +20,7 @@ export function SeanceDuJour({ deroule, lien }: { deroule: Deroule; lien: LienCa
         {detail && <p className="mt-1 text-base text-muted-foreground">{detail}</p>}
       </div>
       {aNoter && <div className="relative z-10 flex flex-col"><BoutonSeance prevu={s} deroule={deroule} /></div>}
+      <VersionSeance deroule={deroule} />
       {!deroule.etape && <MessageFormulaire erreur={deroule.erreur} />}
     </Carte>
   );

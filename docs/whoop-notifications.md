@@ -16,6 +16,16 @@ Un appel venu directement d'un navigateur est refusé.
 - La première synchro remonte 6 mois, les suivantes relisent les 3 derniers jours. Pas plus d'une par minute.
 - « Déconnecter » retire l'accès chez Whoop et efface les données copiées. Si Whoop ne répond pas, tout est effacé ici et la réponse le dit (`retire: false`).
 
+## Les séances Whoop
+
+À chaque lecture du compte, `demandesWhoop()` (`web/src/lib/sport/importer-whoop.ts`) compare les séances Whoop des 45 derniers jours avec celles du compte.
+
+- Une séance nouvelle porte l'identifiant `whoop-` suivi de celui de Whoop : deux appareils n'en créent qu'une. Elle est datée de la fin de l'effort, donc une annulation faite ici gagne toujours.
+- Elle remplit la séance prévue si elle correspond, sinon « autre chose ». Une séance déjà notée à la main reçoit seulement les chiffres de Whoop. Une marche reste une simple ligne.
+- Un changement est daté juste après la version lue : un ressenti noté sur un autre téléphone n'est pas perdu.
+- Rien n'est importé tant que ce téléphone a des changements en attente, ni pour aujourd'hui si une séance est ouverte dans l'appli.
+- « Déconnecter » efface aussi ces séances. Les séances notées à la main restent, sans les chiffres de Whoop. Si tu relies Whoop à nouveau, les séances des 45 derniers jours reviennent, même celles que tu avais annulées.
+
 **Attention tant que l'ancienne appli sert encore** : les deux utilisent la même application Whoop. Déconnecter dans l'une peut retirer l'accès à l'autre.
 
 ## Les rappels

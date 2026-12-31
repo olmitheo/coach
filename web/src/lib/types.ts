@@ -304,6 +304,8 @@ export type EtatWhoop = {
   derniereSynchro: string | null;
   /** Whoop demande de redonner l'autorisation */
   aRenouveler: boolean;
+  /** Les séances Whoop annulées ici : elles ne reviennent pas */
+  annulees: string[];
 };
 
 /** Une notification à envoyer. La clé évite de l'envoyer deux fois. */

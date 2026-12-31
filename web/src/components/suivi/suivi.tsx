@@ -6,6 +6,7 @@ import { CarteFlamme } from "@/components/suivi/carte-flamme";
 import { CartePoids } from "@/components/suivi/carte-poids";
 import { DernieresPesees } from "@/components/suivi/dernieres-pesees";
 import { FormulairePesee } from "@/components/suivi/formulaire-pesee";
+import { SommeilRecuperation } from "@/components/suivi/sommeil-recuperation";
 import { MesRecords } from "@/components/suivi/mes-records";
 import { useAujourdhui } from "@/lib/aujourdhui";
 import { donneesDuJour } from "@/lib/calculs/jour";
@@ -25,6 +26,7 @@ export function Suivi({ serveur, rechargement }: { serveur?: DonneesProfil; rech
       <FormulairePesee key={aujourdhui} compte={compte} pesees={pesees} aujourdhui={aujourdhui} />
       <DernieresPesees compte={compte} pesees={pesees} />
       <AvanceeObjectif profil={profil} pesees={pesees} aujourdhui={aujourdhui} />
+      {donnees.whoopEtat && <SommeilRecuperation lignes={donnees.whoop} aujourdhui={aujourdhui} />}
       <AccesBilan aujourdhui={aujourdhui} rechargement={rechargement} />
       <MesRecords seances={donnees.sport.seances} />
       <CarteFlamme flamme={flamme} />

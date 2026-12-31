@@ -19,7 +19,7 @@ describe(`sport : mêmes résultats sur ${NOMBRE} sportifs inventés`, () => {
       if (g % 3 === 0) d.profil.whoopIgnorees = ["w2", "w5"];
       const avant = sansChange(d);
       let n = 0;
-      const r = appliquerWhoop(d, lignes, auj, () => `n${(n += 1)}`);
+      const r = appliquerWhoop(d, lignes, auj, () => ({ id: `n${(n += 1)}` }));
       memeResultat(`whoop ${g}`, ancien.calculer(d, moment, "(() => { cacheWhoop = { lignes: args }; let n = 0; nouvelId = () => `n${n += 1}`; adaptation(); const change = appliquerWhoop(); return [change, etat.seances, etat.plansSport, etat.profil]; })()", lignes),
         [r.change, r.seances, r.plansSport, r.profil]);
       expect(sansChange(d)).toBe(avant);

@@ -7,7 +7,7 @@ import { majReferencesDepuis } from "./references";
 import { seanceCardio, seanceLegere } from "./seances";
 import { planDeLaSemaine, reorganiser, semaineDepuisDebut } from "./semaine";
 
-// Ce que l'appli fait des données Whoop déjà reçues. Les appels à Whoop sont ailleurs (phase 7).
+// Ce que l'appli fait des données Whoop déjà reçues. Les appels à Whoop sont dans la fonction Supabase « whoop ».
 
 const JOURS_DEPENSE_WHOOP = 14; // la dépense : moyenne des 14 derniers jours complets…
 const JOURS_DEPENSE_MINIMUM = 7; // …s'il y en a au moins 7
@@ -39,6 +39,9 @@ export function sommeilDu(lignes: LigneWhoop[], date: string): { minutes: number
   const principale = nuits.reduce((a, b) => ((b.minutes || 0) > (a.minutes || 0) ? b : a));
   return { minutes: nuits.reduce((t, n) => t + (n.minutes || 0), 0), performance: principale.performance };
 }
+
+/** « 7 h 05 » */
+export const texteMinutes = (min: number) => `${Math.floor(min / 60)} h ${String(min % 60).padStart(2, "0")}`;
 
 const NOMS_WHOOP: Record<string, string | undefined> = {
   activity: 'Non précisée', other: 'Non précisée', walking: 'Marche', 'race walking': 'Marche rapide', 'dog walking': 'Promenade du chien', hiking: 'Randonnée', 'hiking rucking': 'Randonnée', rucking: 'Marche avec sac',
@@ -139,8 +142,8 @@ export function mesurerDepense(p: Pick<Profil, "depenseWhoop">, lignes: LigneWho
 
 export type ApresWhoop = { change: boolean; profil: Profil; seances: Seance[]; plansSport: PlansSport };
 
-/** Les séances réelles et la dépense, d'après les lignes Whoop. nouvelId donne l'identifiant d'une séance ajoutée. */
-export function appliquerWhoop(d: DonneesSport, lignes: LigneWhoop[], aujourdhui: string, nouvelId: () => string): ApresWhoop {
+/** Les séances réelles et la dépense, d'après les lignes Whoop. nouvelle donne l'identifiant d'une séance ajoutée, et son heure si on la connaît. */
+export function appliquerWhoop(d: DonneesSport, lignes: LigneWhoop[], aujourdhui: string, nouvelle: (ligne: LigneWhoop) => Pick<Seance, "id" | "noteeLe">): ApresWhoop {
   let { profil, seances } = d;
   // la semaine doit exister pour savoir ce qui était prévu
   let plansSport = planDeLaSemaine(d, aujourdhui, lundiDe(aujourdhui))?.plansSport ?? d.plansSport;
@@ -162,7 +165,8 @@ export function appliquerWhoop(d: DonneesSport, lignes: LigneWhoop[], aujourdhui
     change = true;
   };
 
-  lignes.filter((l) => l.type === "seance").forEach(({ whoop_id: id, jour, donnees: w }) => {
+  lignes.filter((l) => l.type === "seance").forEach((ligne) => {
+    const { whoop_id: id, jour, donnees: w } = ligne;
     if (jour > aujourdhui || (w.minutes || 0) < SEANCE_WHOOP_MIN || (id && ignorees.has(id))) return;
     if (d.depart && jour < d.depart.date) return; // d'avant le nouveau départ : reste dans l'historique Whoop
     const infos = { id, sport: w.sport, kcal: w.kcal, fcMoy: w.fcMoy, fcMax: w.fcMax, effort: w.effort };
@@ -191,7 +195,7 @@ export function appliquerWhoop(d: DonneesSport, lignes: LigneWhoop[], aujourdhui
     }
     // 3. Une nouvelle séance réelle (l'étape 4 dit si elle remplit la séance prévue)
     const seance: Seance = {
-      id: nouvelId(), date: jour, statut: "ajoutee", type, duree: w.minutes, source: "whoop", whoop: infos,
+      ...nouvelle(ligne), date: jour, statut: "ajoutee", type, duree: w.minutes, source: "whoop", whoop: infos,
       ...(type === "muscu" ? { zone: "complet" as const } : {}),
       ...(distance && TYPES_REELS[type]?.course ? { distance, allure: Math.round(allureDe(w.minutes, distance) ?? 0) } : {}),
     };

@@ -1,8 +1,9 @@
 import { ajouterJours, lundiDe } from "@/lib/calculs/dates";
 import type { DemandeHorsLigne } from "@/lib/horsligne/appliquer";
-import type { DonneesSport, PlansSport } from "@/lib/types";
+import type { DonneesSport, PlanSemaine, PlansSport } from "@/lib/types";
 import { empreinteSemaine } from "./empreinte";
 import { planDeLaSemaine, reorganiser } from "./semaine";
+import { appliquerChoixRecup, seanceAAlleger, versionLegere } from "./whoop";
 
 // Ce qu'il faut enregistrer pour le sport.
 
@@ -23,7 +24,22 @@ export function majSemaines(d: DonneesSport, aujourdhui: string, affiche: string
     // Une semaine venue de l'ancienne appli n'a pas d'empreinte : on la note, sans rien refaire
     if (plansSport[l] && plansSport[l].empreinte !== empreinte) plansSport = { ...plansSport, [l]: { ...plansSport[l], empreinte } };
   }
-  return plansSport;
+  // Refaite aujourd'hui, la séance garde la version légère déjà choisie
+  const plan = plansSport[lundi] && appliquerChoixRecup(d.profil, plansSport[lundi], d.seances, aujourdhui);
+  return plan && plan !== plansSport[lundi] ? { ...plansSport, [lundi]: plan } : plansSport;
+}
+
+/** La séance d'aujourd'hui en version légère, ou de nouveau normale. versions : l'heure de chaque semaine. */
+export function demandeVersion(d: DonneesSport, jour: string, choix: "legere" | "normale", versions: Record<string, string>, maintenant: Date): DemandeHorsLigne[] {
+  const cle = lundiDe(jour);
+  const plan = d.plansSport[cle];
+  const s = plan?.jours[jour];
+  if (!s) return [];
+  const suite = choix === "legere" && seanceAAlleger(s) ? versionLegere(d.profil, s, jour) : choix === "normale" && s.legere && s.normale ? { ...s.normale, id: s.id } : null;
+  if (!suite) return [];
+  const valeur: PlanSemaine = { ...plan, choixRecup: { ...plan.choixRecup, [jour]: choix }, jours: { ...plan.jours, [jour]: suite } };
+  const quand = Math.max(maintenant.getTime(), (Date.parse(versions[cle] ?? "") || 0) + 1);
+  return [{ table: "semaines_sport", action: "ajuster", cle, valeur, quand: new Date(quand).toISOString() }];
 }
 
 /**
