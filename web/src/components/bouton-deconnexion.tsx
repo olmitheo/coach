@@ -7,6 +7,7 @@ import { MessageFormulaire } from "@/components/message-formulaire";
 import { Button } from "@/components/ui/button";
 import { nombreAEnvoyer } from "@/lib/horsligne/appliquer";
 import { effacerCompte, lireEtat } from "@/lib/horsligne/magasin";
+import { desabonnerCeTelephone } from "@/lib/notifications/telephone";
 import { vider } from "@/lib/horsligne/vider";
 
 /** Se déconnecter efface la copie du téléphone. Ce qui n'est pas encore envoyé serait perdu : on le dit avant. */
@@ -27,6 +28,11 @@ export function BoutonDeconnexion({ compte }: { compte: string }) {
   }
 
   async function quitter() {
+    // Avant de fermer la session : après, on n'a plus le droit d'effacer l'abonnement de ce compte
+    if (!(await desabonnerCeTelephone(compte))) {
+      setErreur("Les rappels de ce téléphone n’ont pas pu être arrêtés. Réessaie dans un instant.");
+      return;
+    }
     try {
       await effacerCompte(compte);
     } catch {

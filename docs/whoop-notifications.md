@@ -38,7 +38,12 @@ De simples comparaisons entre deux groupes de jours, sans IA (`calculs/liens.ts`
 
 ## Les rappels
 
-- Le téléphone calcule les rappels des 7 prochains jours et les envoie d'un coup à `programmer_rappels`. Ce qui est fait disparaît de la liste.
+- Le téléphone calcule les rappels des 7 prochains jours (`web/src/lib/notifications/rappels.ts`) et les envoie d'un coup à `programmer_rappels`, par `/api/notifications`. Ce qui est fait disparaît de la liste.
+- La liste est refaite à l'ouverture et après chaque changement, si elle a changé. Jamais avant d'avoir relu le compte : une vieille copie rappellerait un repas déjà noté ailleurs. Si l'appli reste fermée plus de 7 jours, les rappels s'arrêtent.
+- Les réglages (`profil.notifications`) suivent le compte. L'abonnement, lui, appartient à un téléphone : il faut toucher « Activer les rappels » sur chacun.
+- Se déconnecter retire l'abonnement de ce téléphone, avant de fermer la session.
+- Une félicitation (palier, objectif, record) a une clé fixe : elle part une seule fois, dans les 36 heures.
+- Un message reçu n'ouvre qu'une page de l'appli (`sw.ts`), jamais une adresse complète.
 - Toutes les 5 minutes, le Cron de la base regarde s'il y a un rappel à envoyer. Si oui, il appelle la fonction `notifications`, avec un mot de passe créé au hasard dans la base.
 - Au plus 3 par jour, jamais entre 22 h et 8 h, à l'heure du téléphone.
 - L'adresse appelée est vide au départ. La fonction l'écrit quand un premier téléphone s'abonne : une base d'essai n'appelle donc jamais personne.

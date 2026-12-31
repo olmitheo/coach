@@ -34,6 +34,14 @@ export type Parcours = {
 
 export type Epreuve = { sport: string; sportAutre?: string; but?: string; distance?: number | null; date?: string; temps?: string };
 
+export type RappelId = "dejeuner" | "diner" | "seance" | "pesee" | "bilan" | "felicitations";
+export type ReglagesNotifications = {
+  /** Activées au moins une fois sur un téléphone de ce compte */
+  active?: boolean;
+  rappels?: Partial<Record<RappelId, { on?: boolean; heure?: string }>>;
+  joursPesee?: string[];
+};
+
 export type Profil = {
   sexe: Sexe;
   age: number;
@@ -66,6 +74,7 @@ export type Profil = {
   modifsSport?: Record<string, SeancePrevue>;
   /** Ce que l'utilisateur a écrit : aliments refusés, allergies */
   coachNotes?: { refus?: string; allergies?: string };
+  notifications?: ReglagesNotifications;
   /** Les séances Whoop annulées */
   whoopIgnorees?: string[];
 };

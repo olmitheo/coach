@@ -62,3 +62,13 @@ Attends la phase 8 pour relier ton vrai Whoop : tes vraies données entreraient 
 - [ ] Un matin de récupération basse : « Version légère » est proposée. La séance allégée te semble raisonnable.
 - [ ] Suivi, « Ce qu'on remarque » : les phrases se lisent bien. Au début, « Pas encore assez de données » est normal.
 - [ ] Accueil et Suivi : récupération, effort et sommeil sont les mêmes que dans l'appli Whoop.
+
+## Rappels (phase 7)
+Seulement dans l'appli **installée** sur l'écran d'accueil. Tant que tu utilises aussi l'ancienne appli, tu peux recevoir les rappels des deux.
+- [ ] Profil, « Activer les rappels » : l'iPhone demande l'autorisation, puis « Activés sur ce téléphone » s'affiche.
+- [ ] « Envoyer un essai » : la notification arrive en quelques secondes, avec l'icône de Coach, même appli fermée.
+- [ ] La toucher ouvre Coach sur le Profil, appli fermée puis appli ouverte.
+- [ ] Un rappel arrive tout seul, au plus 5 minutes après l'heure choisie. Le toucher ouvre le bon écran.
+- [ ] Noter le déjeuner avant l'heure : pas de rappel.
+- [ ] Le sélecteur d'heure de l'iPhone s'utilise bien, et « Enregistrer mes rappels » garde l'heure.
+- [ ] « Se déconnecter » : plus aucun rappel sur ce téléphone.

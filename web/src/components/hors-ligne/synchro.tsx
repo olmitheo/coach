@@ -5,6 +5,7 @@ import { useAujourdhui } from "@/lib/aujourdhui";
 import { lireEtat, noterOuverture } from "@/lib/horsligne/magasin";
 import { synchroniser } from "@/lib/horsligne/synchroniser";
 import { synchroniserWhoopSiBesoin } from "@/lib/horsligne/synchroniser-whoop";
+import { useProgrammerRappels } from "@/lib/notifications/use-programmer-rappels";
 import { useTelephone } from "@/lib/horsligne/use-compte";
 import { vider } from "@/lib/horsligne/vider";
 
@@ -15,6 +16,7 @@ export function Synchro({ horsLigne = false }: { horsLigne?: boolean }) {
   const aujourdhui = useAujourdhui();
   const { copie, file } = useTelephone();
   const compte = copie?.compte;
+  useProgrammerRappels(horsLigne ? null : aujourdhui);
   const doute = file.some((e) => e.compte === compte && e.etat === "douteuse");
 
   useEffect(() => {
