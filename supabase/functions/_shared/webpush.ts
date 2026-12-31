@@ -53,7 +53,7 @@ async function jetonVapid(endpoint: string): Promise<string> {
   const corps = b64uEncode(enc.encode(JSON.stringify({
     aud: new URL(endpoint).origin,
     exp: Math.floor(Date.now() / 1000) + 50 * 60,
-    sub: 'https://olmitheo.github.io/coach/'
+    sub: Deno.env.get('ADRESSE_APPLI') || 'https://coach-olmitheo.vercel.app'
   })));
   const signature = new Uint8Array(await crypto.subtle.sign(
     { name: 'ECDSA', hash: 'SHA-256' }, await signeur(), enc.encode(`${entete}.${corps}`)));

@@ -3,9 +3,10 @@
 // ============================================================
 // Sert à « whoop » (synchroniser, déconnecter) et à « compte » (supprimer le compte).
 // Les jetons ne sont jamais écrits dans les logs, ni renvoyés à l'appli.
-import { admin, demanderJetons, RefusJetons, WHOOP_API } from './whoop.ts';
+import { demanderJetons, RefusJetons, WHOOP_API } from './whoop.ts';
+import type { Db } from './serveur.ts';
 
-export type Db = ReturnType<typeof admin>;
+
 export type Connexion = { user_id: string; access_token: string; refresh_token: string | null; expire_le: string; connecte_le: string; derniere_synchro: string | null };
 
 // ----- Les jetons : renouvelés s'ils expirent bientôt -----

@@ -1,11 +1,11 @@
 // ============================================================
-// Ce qui sert aux deux fonctions Whoop (whoop et whoop-callback)
+// Ce qui sert à parler à Whoop
 // ============================================================
 // Règles de sécurité :
 // - le Client Secret vient seulement des secrets Supabase (WHOOP_CLIENT_SECRET) ;
 // - les jetons Whoop ne sont JAMAIS écrits dans les logs, ni renvoyés à l'appli ;
 // - en cas d'erreur, on note seulement un message court et le code HTTP.
-import { createClient } from 'npm:@supabase/supabase-js@2';
+export { admin } from './serveur.ts';
 
 // Le Client ID n'est pas secret (il apparaît dans l'adresse de connexion Whoop)
 export const WHOOP_CLIENT_ID = Deno.env.get('WHOOP_CLIENT_ID') || 'd5cc466b-bb68-4c77-96f5-593b75d711b8';
@@ -14,17 +14,9 @@ export const WHOOP_TOKEN = 'https://api.prod.whoop.com/oauth/oauth2/token';
 export const WHOOP_API = 'https://api.prod.whoop.com/developer';
 // « offline » : pour recevoir un jeton de renouvellement (pas de case pour lui dans le Dashboard)
 export const WHOOP_SCOPES = 'offline read:recovery read:cycles read:sleep read:workout';
-export const REDIRECT_URI = `${Deno.env.get('SUPABASE_URL')}/functions/v1/whoop-callback`;
-
-// Les seules adresses où l'on renvoie après la connexion
-export const RETOURS_PERMIS = ['https://olmitheo.github.io/coach/', 'http://localhost:8125/'];
-
-// Accès « serveur » à la base : il ignore la RLS, il ne sort jamais de la fonction
-export function admin() {
-  return createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, {
-    auth: { persistSession: false, autoRefreshToken: false }
-  });
-}
+// La page où Whoop renvoie après « Autoriser » : la même que dans le tableau de bord développeur Whoop.
+// ADRESSE_APPLI (facultatif, dans les secrets Supabase) : si l'appli change d'adresse.
+export const REDIRECT_URI = `${Deno.env.get('ADRESSE_APPLI') || 'https://coach-olmitheo.vercel.app'}/whoop/retour`;
 
 export function secretClient(): string {
   const s = Deno.env.get('WHOOP_CLIENT_SECRET');
