@@ -60,4 +60,5 @@ Attends la phase 8 pour relier ton vrai Whoop : tes vraies données entreraient 
 - [ ] Après une vraie séance avec le bracelet : elle apparaît dans Sport, une seule fois, et la suite de la semaine en tient compte.
 - [ ] Une séance faite à la fois dans l'appli et avec Whoop : une seule séance, avec tes charges et les calories de Whoop.
 - [ ] Un matin de récupération basse : « Version légère » est proposée. La séance allégée te semble raisonnable.
+- [ ] Suivi, « Ce qu'on remarque » : les phrases se lisent bien. Au début, « Pas encore assez de données » est normal.
 - [ ] Accueil et Suivi : récupération, effort et sommeil sont les mêmes que dans l'appli Whoop.

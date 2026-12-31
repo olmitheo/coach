@@ -60,10 +60,13 @@ export async function prevenir() {
 export async function garderCopie(donnees: DonneesProfil) {
   try {
     await avecBase(async (base) => {
-      const t = base.transaction(["file", "copie"], "readwrite");
+      const t = base.transaction(["file", "copie", "remarques"], "readwrite");
       const avant = await t.objectStore("copie").get("copie");
       const plusRecente = avant?.version === VERSION_COPIE && avant.donnees.compte === donnees.compte && avant.donnees.lueLe > donnees.lueLe;
       if (!plusRecente) await t.objectStore("copie").put({ version: VERSION_COPIE, donnees }, "copie");
+      // Whoop déconnecté ou relié à nouveau, peut-être depuis un autre appareil : ce qui venait de lui s'en va
+      const remarques = await t.objectStore("remarques").get(donnees.compte);
+      if (remarques?.historique && remarques.historique !== donnees.whoopEtat?.connecteLe) await t.objectStore("remarques").delete(donnees.compte);
       for (const e of (await t.objectStore("file").getAll()) as Entree[])
         if (e.compte === donnees.compte && dejaLue(e, donnees.lueLe)) {
           if (e.etat === "douteuse" && !discrete(e.modification) && !estDedans(donnees, e.modification)) await t.objectStore("file").put({ ...e, etat: "ignoree" });
@@ -127,7 +130,8 @@ export const effacements = () => numeroEffacement;
 export async function effacerCompte(compte: string) {
   numeroEffacement += 1;
   await avecBase(async (base) => {
-    const t = base.transaction(["file", "copie", "ouvertures"], "readwrite");
+    const t = base.transaction(["file", "copie", "ouvertures", "remarques"], "readwrite");
+    await t.objectStore("remarques").delete(compte);
     for (const e of (await t.objectStore("file").getAll()) as Entree[]) if (e.compte === compte) await t.objectStore("file").delete(e.numero);
     for (const o of await t.objectStore("ouvertures").getAll()) if (o.compte === compte) await t.objectStore("ouvertures").delete([o.compte, o.jour]);
     if ((await t.objectStore("copie").get("copie"))?.donnees.compte === compte) await t.objectStore("copie").delete("copie");

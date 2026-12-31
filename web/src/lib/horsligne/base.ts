@@ -1,4 +1,5 @@
 import { openDB, type DBSchema, type IDBPDatabase } from "idb";
+import type { DetailLien } from "@/lib/calculs/liens";
 import type { DonneesProfil } from "@/lib/donnees/lire-profil";
 import type { Modification } from "@/lib/formes/modifications";
 
@@ -27,9 +28,26 @@ export type Entree = {
 export const VERSION_COPIE = 10;
 type Copie = { version: number; donnees: DonneesProfil };
 
+/** « Ce qu'on remarque » : calculé sur le serveur une fois par semaine, gardé ici. Changer sa forme : augmenter VERSION_COPIE. */
+export type Remarques = {
+  version: number;
+  compte: string;
+  /** Le jour du calcul */
+  date: string;
+  /** Quelle liaison Whoop a servi : sa date. null : sans Whoop. */
+  historique: string | null;
+  liste: string[];
+  details: DetailLien[];
+  nuits: number;
+  recups: number;
+  /** La première nuit comptée */
+  depuis: string | null;
+};
+
 interface Schema extends DBSchema {
   file: { key: number; value: Omit<Entree, "numero"> & { numero?: number } };
   copie: { key: "copie"; value: Copie };
+  remarques: { key: string; value: Remarques };
   /** Les jours où l'appli a été ouverte sans réseau, pour la flamme */
   ouvertures: { key: [string, string]; value: { compte: string; jour: string } };
 }
@@ -38,8 +56,10 @@ export type Base = IDBPDatabase<Schema>;
 let ouverte: Promise<Base> | null = null;
 
 function ouvrir(): Promise<Base> {
-  ouverte ??= openDB<Schema>("coach", 1, {
-    upgrade(base) {
+  ouverte ??= openDB<Schema>("coach", 2, {
+    upgrade(base, avant) {
+      if (avant < 2) base.createObjectStore("remarques", { keyPath: "compte" });
+      if (avant >= 1) return;
       base.createObjectStore("file", { keyPath: "numero", autoIncrement: true });
       base.createObjectStore("copie");
       base.createObjectStore("ouvertures", { keyPath: ["compte", "jour"] });
