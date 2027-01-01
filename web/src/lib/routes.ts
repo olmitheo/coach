@@ -4,6 +4,7 @@ const PUBLIQUES = [
   "/mot-de-passe-oublie",
   "/mot-de-passe-oublie/code",
   "/auth/confirm",
+  "/confidentialite",
 ];
 
 export function estPublique(chemin: string) {
