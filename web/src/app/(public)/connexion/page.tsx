@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
+import { LienPolitique } from "@/components/confidentialite/lien-politique";
 import { EntetePage } from "@/components/entete-page";
 import { MessageFormulaire } from "@/components/message-formulaire";
 import { FormulaireConnexion } from "@/components/formulaire-connexion";
@@ -26,6 +27,7 @@ export default async function PageConnexion({ searchParams }: PageProps<"/connex
       <Link href="/mot-de-passe-oublie" className={buttonVariants({ variant: "link" })}>
         Mot de passe oublié ?
       </Link>
+      <LienPolitique />
     </>
   );
 }

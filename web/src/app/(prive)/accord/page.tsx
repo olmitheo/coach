@@ -6,6 +6,7 @@ import { RetirerAccord } from "@/components/accord/retirer-accord";
 import { TexteAccord } from "@/components/accord/texte-accord";
 import { BoutonDeconnexion } from "@/components/bouton-deconnexion";
 import { Carte } from "@/components/carte";
+import { LienPolitique } from "@/components/confidentialite/lien-politique";
 import { EntetePage } from "@/components/entete-page";
 import { BoutonExport } from "@/components/profil/bouton-export";
 import { buttonVariants } from "@/components/ui/button";
@@ -28,6 +29,7 @@ export default async function PageAccord() {
         retour={donne ? { href: "/profil", nom: "Profil" } : undefined}
       />
       <TexteAccord />
+      <LienPolitique />
       {donne ? <RetirerAccord compte={id} /> : <FormulaireAccord />}
       {!donne && (
         <Carte titre="Tu ne veux pas ?">

@@ -73,6 +73,20 @@ describe("les rappels à venir", () => {
   });
 });
 
+describe("l'écran verrouillé", () => {
+  it("une félicitation ne montre jamais un poids, une charge ni une allure", () => {
+    const { donnees } = inventerSportif(3);
+    const AUJ = "2026-12-28";
+    const quand = new Date(2026, 11, 28, 12).getTime();
+    const parcours = { debut: "2026-12-01", felicitation: { palier: 1, date: AUJ, poids: 81.5 }, atteint: { date: AUJ, poids: 78.2 } } as unknown as Profil["parcours"];
+    const seance = { id: "a", date: AUJ, statut: "fait", type: "muscu", noteeLe: new Date(quand - 3_600_000).toISOString(), records: ["Squat : 80 kg × 5 (avant 75 kg)"] } as DonneesSport["seances"][number];
+    const liste = rappelsAPrevoir({ d: { ...donnees, seances: [seance], profil: { ...donnees.profil, parcours } }, journal: {}, pesees: [], bilanVu: null }, AUJ, quand, FUSEAU)
+      .filter((r) => r.type === "felicitation");
+    expect(liste.map((r) => r.cle).sort()).toEqual(["objectif-2026-12-01", "palier-2026-12-01-1", "record-a"]);
+    for (const r of liste) expect(r.texte).not.toMatch(/\d|kg/);
+  });
+});
+
 describe("les réglages des rappels", () => {
   it("jamais avant 8 h ni à partir de 22 h, et une heure illisible ne casse rien", () => {
     expect(["07:59", "00:00", "08:00", "21:59", "22:00", "23:30", "", "25:00", "8h", null].map((h) => borner(h, "14:00")))

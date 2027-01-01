@@ -1,6 +1,7 @@
 import { cn } from "cn";
 import Link from "next/link";
 import { Carte } from "@/components/carte";
+import { LienPolitique } from "@/components/confidentialite/lien-politique";
 import { BoutonExport } from "@/components/profil/bouton-export";
 import { buttonVariants } from "@/components/ui/button";
 
@@ -13,6 +14,7 @@ export function CarteDonnees({ compte }: { compte: string }) {
       <Link href="/accord" className={cn(buttonVariants({ variant: "outline" }))}>
         Voir ou retirer mon accord
       </Link>
+      <LienPolitique />
       <Link href="/profil/supprimer" className={cn(buttonVariants({ variant: "ghost" }), "text-destructive")}>
         Supprimer mon compte
       </Link>

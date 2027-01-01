@@ -79,3 +79,5 @@ Avec le compte de test seulement.
 - [ ] Profil, « Exporter mes données », puis « Enregistrer le fichier » : la feuille de partage s'ouvre, et le fichier se range dans Fichiers.
 - [ ] « Voir ou retirer mon accord », puis « Retirer mon accord » : l'appli s'arrête et plus aucun rappel n'arrive. Redonner l'accord : tout revient. Les rappels sont à réactiver.
 - [ ] En dernier, « Supprimer mon compte » avec un compte de test : retour à la connexion, et on ne peut plus entrer.
+- [ ] « Politique de confidentialité » s'ouvre depuis Connexion, la page d'accord et le Profil. La flèche ramène en arrière.
+- [ ] Une félicitation (palier, objectif ou record) sur l'écran verrouillé : ni poids, ni charge, ni allure.

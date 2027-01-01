@@ -1,6 +1,5 @@
 import { ajouterJours, jourSemaine, lundiDe } from "@/lib/calculs/dates";
 import { enPause } from "@/lib/calculs/etapes";
-import { fmt } from "@/lib/calculs/nombres";
 import { JOURS } from "@/lib/calculs/reglages";
 import type { Rappel } from "@/lib/formes/rappels";
 import { seancesDuJour } from "@/lib/sport/bases";
@@ -49,12 +48,13 @@ export function rappelsAPrevoir({ d, journal, pesees, bilanVu }: Compte, aujourd
   }
 
   if (r.felicitations.on) {
+    // Jamais un poids, une charge ni une allure : le texte se lit sur l'écran verrouillé
     const feliciter = (cle: string, debut: number, titre: string, texte: string, lien: string) => poser(cle, "felicitation", debut, DUREE_FELICITATION, titre, texte, lien);
     const pc = d.profil.parcours;
-    if (pc?.felicitation) feliciter(`palier-${pc.debut}-${pc.felicitation.palier}`, instantLocal(pc.felicitation.date, "00:00"), `Palier ${pc.felicitation.palier} atteint !`, `Ton poids moyen sur 7 jours est passé à ${fmt(pc.felicitation.poids, 1)} kg. Bravo !`, "/");
-    if (pc?.atteint) feliciter(`objectif-${pc.debut}`, instantLocal(pc.atteint.date, "00:00"), "Objectif atteint !", `Ton poids moyen sur 7 jours est à ${fmt(pc.atteint.poids, 1)} kg. Bravo, ouvre l’appli pour choisir la suite.`, "/");
+    if (pc?.felicitation) feliciter(`palier-${pc.debut}-${pc.felicitation.palier}`, instantLocal(pc.felicitation.date, "00:00"), `Palier ${pc.felicitation.palier} atteint !`, "Bravo ! Ouvre l’appli pour voir la suite.", "/");
+    if (pc?.atteint) feliciter(`objectif-${pc.debut}`, instantLocal(pc.atteint.date, "00:00"), "Objectif atteint !", "Bravo, ouvre l’appli pour choisir la suite.", "/");
     for (const s of d.seances)
-      if (s.records?.length && s.noteeLe) feliciter(`record-${s.id}`.slice(0, 80), Date.parse(s.noteeLe), s.records.length > 1 ? "Nouveaux records !" : "Nouveau record !", s.records.join(" · "), "/suivi");
+      if (s.records?.length && s.noteeLe) feliciter(`record-${s.id}`.slice(0, 80), Date.parse(s.noteeLe), s.records.length > 1 ? "Nouveaux records !" : "Nouveau record !", "Bravo ! Ouvre l’appli pour voir les détails.", "/suivi");
   }
   return liste;
 }
