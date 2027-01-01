@@ -22,7 +22,9 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - calculs : `npm test` (nouveau code comparé à l'ancien `js/`, dans trois fuseaux, sans Docker)
 - base locale (Docker requis) : `npm run db:start`, `db:test` (RLS à deux comptes), `db:types` après chaque migration, `test:copie` (copie des données entre deux bases d'essai), `db:stop`
 - fonctions Whoop et notifications (Deno requis) : `npm run db:start-complet`, puis `npm run test:fonctions`. Déployer : l'utilisateur, avec `--remote=oedpbydboxwkodmzzxwg` écrit en entier
-- sauvegarde : `npm run sauvegarder`, `tester-sauvegarde`, `copier-donnees`, voir `docs/sauvegarde.md`. Jamais vers l'ancien projet sans le mot de passe tapé par l'utilisateur
+- sauvegarde : `npm run sauvegarder`, `tester-sauvegarde`, `test:sauvegarde` (effacement des sauvegardes de plus de 90 jours), voir `docs/sauvegarde.md`. Bascule : `docs/bascule.md`. Jamais vers l'ancien projet sans le mot de passe tapé par l'utilisateur
+
+- Vercel ne déploie que `refonte` (`web/vercel.json`) : pas d'aperçu des autres branches, ils liraient les vraies données
 
 ## Règles
 

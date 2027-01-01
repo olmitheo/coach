@@ -53,7 +53,7 @@ Une seule version suffit : en salle, à la maison, ou dehors.
 - [ ] Profil, « Mode pause » : les quatre raisons se touchent facilement.
 
 ## Whoop (phase 7)
-Attends la phase 8 pour relier ton vrai Whoop : tes vraies données entreraient trop tôt.
+À faire après le jour J (`docs/bascule.md`), pendant la semaine d'essai : avant, tes vraies données entreraient trop tôt.
 - [ ] Profil, « Relier mon Whoop » depuis l'appli **installée** : la page de Whoop s'ouvre, puis « Autoriser » ramène dans Coach, toujours connecté.
 - [ ] Même chose avec « Refuser » : l'appli le dit, rien n'est relié.
 - [ ] Le lendemain matin : la dépense mesurée et l'heure de mise à jour ont changé toutes seules.

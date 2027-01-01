@@ -8,10 +8,10 @@ import "./globals.css";
 const archivo = Archivo({ variable: "--font-archivo", subsets: ["latin"] });
 
 export const metadata: Metadata = {
-  title: { default: "Coach test", template: "%s · Coach test" },
+  title: { default: "Coach", template: "%s · Coach" },
   description: "Repas, sport et suivi.",
-  applicationName: "Coach test",
-  appleWebApp: { capable: true, title: "Coach test", statusBarStyle: "default" },
+  applicationName: "Coach",
+  appleWebApp: { capable: true, title: "Coach", statusBarStyle: "default" },
   icons: { icon: "/icons/icon-192.png", apple: "/apple-touch-icon.png" },
   formatDetection: { telephone: false },
   robots: { index: false, follow: false },

@@ -3,8 +3,8 @@ import type { MetadataRoute } from "next";
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
-    name: "Coach test", // redeviendra « Coach » à la bascule (phase 8)
-    short_name: "Coach test",
+    name: "Coach",
+    short_name: "Coach",
     description: "Repas, sport et suivi.",
     lang: "fr",
     start_url: "/",
