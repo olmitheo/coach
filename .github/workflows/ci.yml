@@ -37,6 +37,8 @@ jobs:
       - run: npm run typecheck
       # Les calculs comparés à l'ancienne appli (js/), dans trois fuseaux
       - run: npm test
+      # Les vieilles sauvegardes, et elles seules, sont effacées
+      - run: npm run test:sauvegarde
       - run: npm run build
       - run: npm run verifier-sw
       - run: npm run verifier-pages

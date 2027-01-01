@@ -1,5 +1,6 @@
 #!/bin/bash
 # Sauvegarde une base Supabase dans ~/Sauvegardes-Coach/AAAA-MM-JJ, en lecture seule.
+# Efface aussi, à chaque lancement, les sauvegardes de plus de 90 jours.
 #
 #   npm run sauvegarder -- IDENTIFIANT_DU_PROJET [HOTE_DU_POOLER]
 #
@@ -19,10 +20,18 @@ pooler="${2:-}"
 if [ -n "${pooler}" ]; then
   [[ "${pooler}" =~ ^[a-z0-9-]+\.pooler\.supabase\.com$ ]] || arreter "L'hôte du pooler doit finir par .pooler.supabase.com."
 fi
+# Avant tout le reste : la promesse des 3 mois tient même si la sauvegarde échoue ensuite
+node scripts/effacer-anciennes-sauvegardes.mjs || echo "ATTENTION : une ancienne sauvegarde est encore là, efface-la à la main." >&2
+
 docker info >/dev/null 2>&1 || arreter "OrbStack n'est pas ouvert : ouvre-le, puis recommence."
 
 dossier="${HOME}/Sauvegardes-Coach/$(date +%F)"
-[ ! -e "${dossier}" ] || arreter "${dossier} existe déjà : renomme-le d'abord, rien n'est écrasé."
+# Déjà une sauvegarde aujourd'hui : la suivante s'appelle AAAA-MM-JJ-2, rien n'est écrasé
+if [ -e "${dossier}" ]; then
+  for numero in 2 3 4 5 6 7 8 9; do [ -e "${dossier}-${numero}" ] || break; done
+  dossier="${dossier}-${numero}"
+  [ ! -e "${dossier}" ] || arreter "Déjà 9 sauvegardes aujourd'hui : arrêt, rien n'est écrasé."
+fi
 
 read -rsp "Mot de passe de la base (rien ne s'affiche), puis Entrée : " motdepasse
 echo
@@ -57,18 +66,26 @@ exporter() { # nom du fichier, puis options du CLI
 
 exporter roles.sql --role-only
 exporter schema.sql
-# La tâche Cron est exclue : restaurée ailleurs, elle appellerait encore l'ancien projet
+# La tâche Cron et les appels en attente sont exclus : restaurés ailleurs, ils appelleraient encore le vrai projet
 exporter data.sql --data-only --use-copy \
-  -x storage.buckets_vectors -x storage.vector_indexes -x cron.job -x cron.job_run_details
+  -x storage.buckets_vectors -x storage.vector_indexes -x cron.job -x cron.job_run_details \
+  -x net.http_request_queue -x net._http_response
 
 # Contrôles : les fichiers sont entiers. schema.sql n'a pas de ligne de fin, on compte ses tables.
 for fichier in roles.sql data.sql; do
   [ "$(tail -n 1 "${encours}/${fichier}")" = "RESET ALL;" ] || arreter "${fichier} est incomplet : aucune sauvegarde créée."
 done
-tables="$(grep -c '^CREATE TABLE IF NOT EXISTS "public"' "${encours}/schema.sql" || true)"
-donnees="$(grep -c '^COPY "public"' "${encours}/data.sql" || true)"
-[ "${tables}" = 17 ] && [ "${donnees}" = 17 ] ||
-  arreter "17 tables attendues, trouvé ${tables} dans schema.sql et ${donnees} dans data.sql : aucune sauvegarde créée."
+# Chaque table doit être dans les deux fichiers, sous le même nom.
+noms_schema="$(sed -n 's/^CREATE TABLE IF NOT EXISTS "public"\."\([^"]*\)".*/\1/p' "${encours}/schema.sql" | sort)"
+noms_donnees="$(sed -n 's/^COPY "public"\."\([^"]*\)".*/\1/p' "${encours}/data.sql" | sort)"
+tables="$(grep -c . <<<"${noms_schema}" || true)"
+[ "${noms_schema}" = "${noms_donnees}" ] || arreter "schema.sql et data.sql n'ont pas les mêmes tables : aucune sauvegarde créée."
+# L'ancienne base a 17 tables. La nouvelle (coach-europe) en a 26, ou plus après une migration.
+if grep -qx consentements <<<"${noms_schema}"; then
+  [ "${tables}" -ge 26 ] || arreter "26 tables attendues, ${tables} trouvées : aucune sauvegarde créée."
+else
+  [ "${tables}" = 17 ] || arreter "17 tables attendues pour l'ancienne base, ${tables} trouvées : aucune sauvegarde créée."
+fi
 mv "${encours}" "${dossier}"
 trap - EXIT
-echo "Sauvegarde terminée : ${dossier} (17 tables)."
+echo "Sauvegarde terminée : ${dossier} (${tables} tables)."

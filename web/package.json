@@ -21,6 +21,7 @@
     "copier-donnees": "node scripts/copier-donnees.mjs",
     "test:copie": "node --test scripts/copier-donnees.test.mjs",
     "sauvegarder": "bash scripts/sauvegarder.sh",
+    "test:sauvegarde": "node --test scripts/sauvegarder.test.mjs",
     "tester-sauvegarde": "node scripts/tester-sauvegarde.mjs",
     "test": "vitest run"
   },

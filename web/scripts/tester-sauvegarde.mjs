@@ -1,11 +1,12 @@
-// Restaure une sauvegarde dans une base locale et jetable, la contrôle, puis essaie la copie.
+// Restaure une sauvegarde dans une base locale et jetable et la contrôle.
+// Marche pour coach-europe et pour l'ancien projet (17 tables).
 //
 //   npm run tester-sauvegarde -- ~/Sauvegardes-Coach/AAAA-MM-JJ
 //
 // La base jetable est toujours effacée à la fin, même après une erreur.
 // Aucune donnée affichée : seulement des noms de tables et des nombres de lignes.
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 
@@ -14,7 +15,6 @@ const CONTENEUR = `supabase_db_${PROJET}`;
 const PORT = 55322;
 const FICHIERS = ["roles.sql", "schema.sql", "data.sql"];
 const web = new URL("..", import.meta.url).pathname;
-const migrations = new URL("../../supabase/migrations/", import.meta.url).pathname;
 
 function lancer(commande, options, reglages = {}) {
   return spawnSync(commande, options, { cwd: web, encoding: "utf8", maxBuffer: 64e6, ...reglages });
@@ -85,7 +85,8 @@ try {
     throw new Error("La sauvegarde contient le Cron ou des appels réseau vers l'ancien projet. Rien n'est restauré.");
   }
   const publiques = [...attendu.keys()].filter((t) => t.startsWith('"public"'));
-  if (publiques.length !== 17) throw new Error(`17 tables attendues, ${publiques.length} trouvées.`);
+  const nouvelle = attendu.has('"public"."consentements"'); // coach-europe, sinon l'ancien projet
+  if (nouvelle ? publiques.length < 26 : publiques.length !== 17) throw new Error(`${nouvelle ? "26" : "17"} tables attendues, ${publiques.length} trouvées.`);
 
   console.log("Création de la base jetable…");
   mkdirSync(join(travail, "supabase"));
@@ -94,20 +95,6 @@ try {
     JSON.stringify({ project_id: PROJET, db: { port: PORT, major_version: 17, seed: { enabled: false } } }),
   );
   if (supabase("db", "start").status !== 0) throw new Error("La base jetable ne démarre pas. OrbStack est-il ouvert ?");
-
-  // La cible de la copie : la même base encore vide, avec nos migrations
-  for (let essai = 1; ; essai++) {
-    try {
-      psql("template1", "select pg_terminate_backend(pid) from pg_stat_activity where datname = 'postgres'");
-      psql("template1", "create database cible template postgres owner postgres");
-      break;
-    } catch (erreur) {
-      if (essai === 5) throw erreur;
-    }
-  }
-  for (const fichier of readdirSync(migrations).sort()) {
-    psql("cible", `set role postgres;\n${readFileSync(join(migrations, fichier), "utf8")}`, ["-1"]);
-  }
 
   console.log("Restauration…");
   const [roles, schema, donnees] = FICHIERS.map((f) => readFileSync(join(dossier, f), "utf8"));
@@ -127,15 +114,7 @@ try {
   if (differentes > 0) throw new Error(`${differentes} table(s) différente(s).`);
   const sansRls = psql("postgres", "select count(*) from pg_class where relnamespace = 'public'::regnamespace and relkind = 'r' and not relrowsecurity");
   if (sansRls !== "0") throw new Error("Une table restaurée n'a plus de RLS.");
-  console.log(`Restauration réussie : ${attendu.size} tables comparées, aucune tâche Cron, RLS active partout.\n`);
-
-  console.log("Essai de la copie…");
-  const adresse = (base) => `postgresql://postgres:postgres@127.0.0.1:${PORT}/${base}`;
-  const copie = lancer(process.execPath, ["scripts/copier-donnees.mjs"], {
-    env: { PATH: process.env.PATH, SOURCE_URL: adresse("postgres"), CIBLE_URL: adresse("cible") },
-  });
-  process.stdout.write(copie.stdout + copie.stderr);
-  if (copie.status !== 0) throw new Error("La copie a échoué.");
+  console.log(`Restauration réussie : ${attendu.size} tables comparées, aucune tâche Cron, RLS active partout.`);
 } catch (erreur) {
   console.error(`ÉCHEC : ${erreur.message}`);
   process.exitCode = 1;
