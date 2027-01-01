@@ -13,7 +13,7 @@ import { formeLignesRepas } from "@/lib/formes/repas";
 import { formeProfil } from "@/lib/formes/profil";
 import { formeDonneesWhoop, formeReferenceCourse, formeReferenceMuscu, formeSeance, formeSeanceEnCours, formeSemaineSport } from "@/lib/formes/sport";
 import { formeFlamme } from "@/lib/formes/suivi";
-import { exigerUtilisateur } from "@/lib/session";
+import { exigerAccord } from "./accord-compte";
 import { ID_WHOOP } from "@/lib/sport/importer-whoop";
 import { CLE_COURSE, rangerSeances, rangerSemaines, type SportCompte } from "@/lib/sport/ranger-sport";
 import { creerClient } from "@/lib/supabase/server";
@@ -120,7 +120,7 @@ async function lireSeances(supabase: Client) {
 }
 
 export const lireProfil = cache(async (): Promise<DonneesProfil> => {
-  const { id: compte } = await exigerUtilisateur();
+  const { id: compte } = await exigerAccord();
   const supabase = await creerClient();
   const lueLe = new Date().toISOString();
   const debutWhoop = ajouterJours(cleDepuisDate(new Date()), -JOURS_WHOOP);

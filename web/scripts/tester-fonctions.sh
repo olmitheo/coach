@@ -1,5 +1,5 @@
 #!/bin/bash
-# Les fonctions Whoop et notifications, sur la base locale : npm run test:fonctions
+# Les fonctions Whoop, notifications et supprimer-compte, sur la base locale : npm run test:fonctions
 # Demande Deno, et Supabase démarré en local avec la connexion : npm run db:start-complet
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -12,5 +12,5 @@ SUPABASE_SERVICE_ROLE_KEY=$(lire SERVICE_ROLE_KEY)
 export SUPABASE_URL SUPABASE_ANON_KEY SUPABASE_SERVICE_ROLE_KEY
 [ -n "$SUPABASE_URL" ] && [ -n "$SUPABASE_SERVICE_ROLE_KEY" ] || { echo "Il manque la connexion : npm run db:start-complet"; exit 1; }
 cd ../supabase/functions
-deno check whoop/index.ts notifications/index.ts
+deno check whoop/index.ts notifications/index.ts supprimer-compte/index.ts
 deno test --allow-env --allow-net=127.0.0.1,localhost tests/

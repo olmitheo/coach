@@ -1,5 +1,5 @@
 // ============================================================
-// Les fonctions « whoop » et « notifications », avec une vraie base locale et deux comptes
+// Les fonctions « whoop », « notifications » et « supprimer-compte », avec une vraie base locale et deux comptes
 // ============================================================
 // Lancer : npm run test:fonctions (dans web/), avec Supabase démarré en local.
 // Whoop et Apple sont imités ici même : aucun appel ne sort de l'ordinateur.
@@ -61,13 +61,14 @@ globalThis.fetch = async (entree: string | URL | Request, init?: RequestInit) =>
   return Response.json({ records: tout.slice(debut, debut + 25), next_token: tout.length > debut + 25 ? String(debut + 25) : null });
 };
 
-// ----- Les deux fonctions, sans serveur : on garde ce qu'elles donnent à Deno.serve -----
+// ----- Les trois fonctions, sans serveur : on garde ce qu'elles donnent à Deno.serve -----
 type Traiter = (req: Request) => Promise<Response>;
 const recues: Traiter[] = [];
 Deno.serve = ((t: Traiter) => { recues.push(t); }) as unknown as typeof Deno.serve;
 await import('../whoop/index.ts');
 await import('../notifications/index.ts');
-const [whoop, notifications] = recues;
+await import('../supprimer-compte/index.ts');
+const [whoop, notifications, supprimer] = recues;
 
 const appeler = async (f: Traiter, corps: unknown, entetes: Record<string, string> = {}) => {
   const r = await f(new Request('http://fonction.test', { method: 'POST', body: JSON.stringify(corps), headers: entetes }));
@@ -85,7 +86,7 @@ async function compte(nom: string) {
   const client = createClient(URL_BASE, Deno.env.get('SUPABASE_ANON_KEY')!, options);
   const { data: s, error: e2 } = await client.auth.signInWithPassword({ email, password });
   if (e2) throw e2;
-  return { id: data.user!.id, client, entete: { Authorization: `Bearer ${s.session!.access_token}` } };
+  return { id: data.user!.id, client, motDePasse: password, entete: { Authorization: `Bearer ${s.session!.access_token}` } };
 }
 const [A, B] = [await compte('a'), await compte('b')];
 const etatDe = async (c: typeof A) => new URL((await appeler(whoop, { action: 'connecter' }, c.entete)).corps.url).searchParams.get('state')!;
@@ -276,7 +277,50 @@ essai('Notifications : téléphone disparu oublié, adresse inconnue jamais appe
   faux.codePush = 201;
 });
 
-essai('Ménage : les deux comptes inventés sont supprimés', async () => {
-  for (const c of [A, B]) egal((await db.auth.admin.deleteUser(c.id)).error, null, 'suppression');
+// ----- Supprimer son compte -----
+const existe = async (id: string) => !!(await db.auth.admin.getUserById(id)).data.user;
+const demande = (c: typeof A, plus = {}) => ({ confirmation: 'SUPPRIMER', motDePasse: c.motDePasse, ...plus });
+
+essai('Supprimer : sans session, sans le mot, ou avec un mauvais mot de passe, rien ne bouge', async () => {
+  egal((await appeler(supprimer, demande(A))).status, 401, 'sans session');
+  egal((await appeler(supprimer, demande(A), { ...A.entete, Origin: 'https://autre.test' })).status, 403, 'depuis un navigateur');
+  egal((await appeler(supprimer, demande(A, { confirmation: 'oui' }), A.entete)).status, 400, 'mauvais mot');
+  egal((await appeler(supprimer, { confirmation: 'SUPPRIMER' }, A.entete)).status, 400, 'sans mot de passe');
+  egal((await appeler(supprimer, demande(A, { motDePasse: 'faux-mot-de-passe' }), A.entete)).corps, { resultat: 'motdepasse' }, 'faux mot de passe');
+  egal((await appeler(supprimer, demande(B), A.entete)).corps, { resultat: 'motdepasse' }, 'le mot de passe de B avec la session de A');
+  egal([await existe(A.id), await existe(B.id)], [true, true], 'les deux comptes restent');
+});
+
+essai('Supprimer : Whoop en panne le dit, rien n’est effacé, la vérification ne laisse pas de session', async () => {
+  await appeler(whoop, { action: 'terminer', etat: await etatDe(A), code: 'bon-code' }, A.entete);
+  faux.retraitEnPanne = true;
+  egal((await appeler(supprimer, demande(A), A.entete)).corps, { resultat: 'whoop' }, 'Whoop en panne');
+  egal([await existe(A.id), !!(await connexion(A.id))], [true, true], 'tout est encore là');
+  verifier((await A.client.auth.getUser()).data.user, 'la session de A marche toujours');
+});
+
+essai('Supprimer : A efface tout ce qui est à A, et rien de B', async () => {
+  await A.client.from('pesees').insert({ jour: '2026-01-01', kg: 70 });
+  await A.client.from('consentements').insert({ type: 'sante', version: 'v1', accorde: true });
+  await B.client.from('pesees').insert({ jour: '2026-01-01', kg: 71 });
+  faux.retraitEnPanne = false;
+  faux.retraits = 0;
+  // Le compte visé est celui de la session, quoi que dise la demande
+  egal((await appeler(supprimer, demande(A, { user_id: B.id, compte: B.id }), A.entete)).corps, { resultat: 'supprime', whoopRetire: true }, 'A supprimé');
+  egal([faux.retraits, await existe(A.id), await connexion(A.id)], [1, false, null], 'accès retiré chez Whoop, compte parti');
+  egal((await B.client.from('pesees').select('kg')).data, [{ kg: 71 }], 'B garde sa pesée');
+  egal(await existe(B.id), true, 'B existe');
+  egal((await appeler(supprimer, demande(A), A.entete)).status, 401, 'l’ancienne session ne sert plus');
+});
+
+essai('Supprimer : quand même, si Whoop ne répond toujours pas', async () => {
+  await appeler(whoop, { action: 'terminer', etat: await etatDe(B), code: 'bon-code' }, B.entete);
+  faux.retraitEnPanne = true;
+  egal((await appeler(supprimer, demande(B, { sansWhoop: true }), B.entete)).corps, { resultat: 'supprime', whoopRetire: false }, 'dit que Whoop garde l’accès');
+  egal(await existe(B.id), false, 'B parti');
+});
+
+essai('Ménage : plus aucun compte inventé', async () => {
+  for (const c of [A, B]) if (await existe(c.id)) await db.auth.admin.deleteUser(c.id);
   await db.from('notif_cle_cron').update({ adresse: null }).eq('id', 1);
 });

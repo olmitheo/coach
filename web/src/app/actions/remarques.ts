@@ -5,7 +5,7 @@ import { lireHistorique } from "@/lib/donnees/lire-historique";
 import { lireProfil } from "@/lib/donnees/lire-profil";
 import { jour } from "@/lib/formes/commun";
 import type { Remarques } from "@/lib/horsligne/base";
-import { exigerUtilisateur } from "@/lib/session";
+import { exigerAccord } from "@/lib/donnees/accord-compte";
 
 const fuseauConnu = (fuseau: string) => {
   try {
@@ -17,7 +17,7 @@ const fuseauConnu = (fuseau: string) => {
 
 /** « Ce qu'on remarque », sur plusieurs mois de données. De simples comparaisons, sans IA. null : calcul impossible. */
 export async function calculerRemarques(compte: string, aujourdhui: string, fuseau: string): Promise<Omit<Remarques, "version"> | null> {
-  const { id } = await exigerUtilisateur();
+  const { id } = await exigerAccord();
   if (compte !== id || !jour.safeParse(aujourdhui).success || typeof fuseau !== "string" || !fuseauConnu(fuseau)) return null;
   try {
     const [d, { whoop, journal }] = await Promise.all([lireProfil(), lireHistorique(aujourdhui)]);

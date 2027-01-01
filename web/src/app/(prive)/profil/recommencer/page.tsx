@@ -5,7 +5,7 @@ import Link from "next/link";
 import { EntetePage } from "@/components/entete-page";
 import { FormulaireRecommencer } from "@/components/profil/formulaire-recommencer";
 import { buttonVariants } from "@/components/ui/button";
-import { exigerUtilisateur } from "@/lib/session";
+import { exigerAccord } from "@/lib/donnees/accord-compte";
 
 export const metadata: Metadata = { title: "Repartir de zéro" };
 
@@ -27,7 +27,7 @@ const GARDE = [
 ];
 
 export default async function PageRecommencer() {
-  const { id } = await exigerUtilisateur();
+  const { id } = await exigerAccord();
   return (
     <>
       <EntetePage titre="Repartir de zéro" sousTitre="Efface ton programme et ton suivi" avecProfil={false} />

@@ -3,6 +3,7 @@ import { CHAMPS_OFF, produitDepuisOff } from "@/lib/aliments/open-food-facts";
 import { lire } from "@/lib/formes/commun";
 import { formeDemandeProduit } from "@/lib/formes/produit";
 import { vientDeChezNous } from "@/lib/origine";
+import { lireAccord } from "@/lib/donnees/accord-compte";
 import { lireUtilisateur } from "@/lib/session";
 
 // Cherche un code-barres sur Open Food Facts. C'est notre serveur qui demande : Open Food Facts ne reçoit
@@ -18,6 +19,7 @@ export async function POST(demande: NextRequest) {
   if (!vientDeChezNous(demande)) return repondre({ erreur: "origine" }, 403);
   const utilisateur = await lireUtilisateur();
   if (!utilisateur) return repondre({ erreur: "connexion" }, 401);
+  if ((await lireAccord("sante")) !== "donne") return repondre({ erreur: "accord" }, 403);
   if (Number(demande.headers.get("content-length") ?? 0) > 200) return repondre({ erreur: "taille" }, 413);
 
   const recu = lire(formeDemandeProduit, await demande.json().catch(() => null));

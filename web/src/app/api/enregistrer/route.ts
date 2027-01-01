@@ -3,6 +3,7 @@ import { formeEnvoi, formeReponse, OCTETS_MAX } from "@/lib/formes/modifications
 import { lire } from "@/lib/formes/commun";
 import type { Json } from "@/lib/database.types";
 import { vientDeChezNous } from "@/lib/origine";
+import { lireAccord } from "@/lib/donnees/accord-compte";
 import { lireUtilisateur } from "@/lib/session";
 import { creerClient } from "@/lib/supabase/server";
 
@@ -18,6 +19,7 @@ export async function POST(demande: NextRequest) {
 
   const utilisateur = await lireUtilisateur();
   if (!utilisateur) return repondre({ erreur: "connexion" }, 401);
+  if ((await lireAccord("sante")) !== "donne") return repondre({ erreur: "accord" }, 403);
 
   if (Number(demande.headers.get("content-length") ?? 0) > OCTETS_MAX) return repondre({ erreur: "taille" }, 413);
   const corps = await demande.text();
