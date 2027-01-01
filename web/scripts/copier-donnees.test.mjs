@@ -66,10 +66,10 @@ before(async () => {
   // La base locale peut contenir des comptes d'autres essais : on vide le modèle, pas elle
   await dans(MODELE, (c) => c.query("truncate auth.users, public.notif_cle_cron cascade"), "supabase_admin");
   await creer(SOURCE);
-  // La source a la forme de l'ancien projet : sans les ajouts des phases 5 à 7
+  // La source a la forme de l'ancien projet : sans les ajouts des phases 5 à 8
   await dans(SOURCE, (c) => c.query(`
     drop table public.creatine_jours, public.suppressions, public.menus_jours, public.menus_recettes, public.menus_aliments, public.courses,
-      public.references_sport, public.seance_en_cours;
+      public.references_sport, public.seance_en_cours, public.consentements;
     alter table public.profils drop column parties_le, drop column recommence_le;
     alter table public.favoris drop column modifie_le;
     drop policy "whoop_connexions : lire la sienne" on public.whoop_connexions;

@@ -21,7 +21,8 @@ insert into auth.users (id, email) select id, lower(nom) || '@example.test' from
 create function tests.id(p_nom text) returns uuid language sql
   as $$ select id from tests.comptes where nom = p_nom $$;
 
--- genre : perso (tout sur les siennes), lecture (lire les siennes), serveur (rien)
+-- genre : perso (tout sur les siennes), lecture (lire les siennes), serveur (rien),
+-- journal (lire les siennes et en ajouter, sans jamais corriger ni effacer)
 -- whoop_connexions est en lecture, sauf ses jetons : voir la partie 4
 -- {u} est remplacé par l'identifiant du compte
 create table tests.cas (tab text primary key, genre text not null, colonnes text not null, valeurs text not null, maj text not null);
@@ -49,6 +50,7 @@ insert into tests.cas values
   ('whoop_donnees',     'lecture', 'user_id, type, whoop_id, jour, donnees', $$'{u}', 'cycle', 'w1', '2026-01-01', '{}'$$,     $$donnees = '{"x":1}'$$),
   ('whoop_connexions',  'lecture', 'user_id, access_token, expire_le',      $$'{u}', 'faux', now()$$,                          $$access_token = 'x'$$),
   ('whoop_etats',       'serveur', 'user_id, etat, retour',                 $$'{u}', 'etat-{u}', 'x'$$,                        $$retour = 'y'$$),
+  ('consentements',     'journal', 'user_id, type, version, accorde',       $$'{u}', 'sante', 'v1', true$$,                    'accorde = false'),
   ('photos_compteur',   'serveur', 'user_id, jour, nombre',                 $$'{u}', '2026-01-01', 1$$,                        'nombre = 0'),
   ('coach_compteur',    'serveur', 'user_id, jour, nombre',                 $$'{u}', '2026-01-01', 1$$,                        'nombre = 0'),
   ('notif_cle_cron',    'serveur', 'id, secret',                            $$1, 'faux'$$,                                     $$secret = 'x'$$);
@@ -148,9 +150,16 @@ select is(tests.essai('authenticated', 'B', format('update public.%I set user_id
 -- 4. Whoop : chacun lit les siennes, personne n'écrit
 -- ------------------------------------------------------------
 select is(tests.essai('authenticated', nom, format('select 1 from public.%I', tab)), '1', tab || ' : ' || nom || ' lit seulement sa ligne')
-  from tests.cas, unnest(array['A', 'B']) nom where genre = 'lecture' order by tab, nom;
+  from tests.cas, unnest(array['A', 'B']) nom where genre in ('lecture', 'journal') order by tab, nom;
 select is(tests.essai('authenticated', 'B', format('select 1 from public.%I where user_id = %L', tab, tests.id('A'))), '0', tab || ' : B ne lit pas la ligne de A')
-  from tests.cas where genre = 'lecture' order by tab;
+  from tests.cas where genre in ('lecture', 'journal') order by tab;
+
+-- L'accord : chacun ajoute le sien. Ni le nom d'un autre, ni une fausse date, ni une correction
+select is(tests.essai('authenticated', 'C', $$insert into public.consentements (type, version, accorde) values ('whoop', 'v1', true)$$), '1', 'consentements : C donne son accord');
+select is(tests.essai('authenticated', 'B', format('insert into public.consentements (user_id, type, version, accorde) values (%L, ''sante'', ''v1'', true)', tests.id('A'))), '42501', 'consentements : B ne décide pas pour A');
+select is(tests.essai('authenticated', 'B', $$insert into public.consentements (type, version, accorde, le) values ('sante', 'v1', true, '2020-01-01')$$), '42501', 'consentements : la date ne se choisit pas');
+select is(tests.essai('authenticated', 'B', $$insert into public.consentements (type, version, accorde) values ('pub', 'v1', true)$$), '23514', 'consentements : type inconnu refusé');
+select is(tests.essai('service_role', null, 'select 1 from public.consentements'), '42501', 'consentements : le serveur n''y touche pas');
 
 -- L'état de la connexion se lit, jamais les jetons : même les siens
 select is(tests.essai('authenticated', 'A', 'select user_id, connecte_le, derniere_synchro, a_renouveler from public.whoop_connexions'), '1', 'whoop_connexions : A lit l''état de sa connexion');
@@ -163,11 +172,11 @@ select is(tests.essai('authenticated', 'A', format('select %s from public.whoop_
 select is(tests.essai('authenticated', nom, format('select 1 from public.%I', tab)), '42501', tab || ' : ' || nom || ', lire refusé')
   from tests.cas, unnest(array['A', 'B']) nom where genre = 'serveur' order by tab, nom;
 select is(tests.essai('authenticated', 'C', tests.ajout(c, 'C')), '42501', tab || ' : ajouter refusé')
-  from tests.cas c where genre in ('serveur', 'lecture') order by tab;
+  from tests.cas c where genre in ('serveur', 'lecture', 'journal') order by tab;
 select is(tests.essai('authenticated', nom, format('update public.%I set %s', tab, maj)), '42501', tab || ' : ' || nom || ', modifier refusé')
-  from tests.cas, unnest(array['A', 'B']) nom where genre in ('serveur', 'lecture') order by tab, nom;
+  from tests.cas, unnest(array['A', 'B']) nom where genre in ('serveur', 'lecture', 'journal') order by tab, nom;
 select is(tests.essai('authenticated', nom, format('delete from public.%I', tab)), '42501', tab || ' : ' || nom || ', supprimer refusé')
-  from tests.cas, unnest(array['A', 'B']) nom where genre in ('serveur', 'lecture') order by tab, nom;
+  from tests.cas, unnest(array['A', 'B']) nom where genre in ('serveur', 'lecture', 'journal') order by tab, nom;
 
 -- TRUNCATE vide une table sans regarder la RLS
 select is(tests.essai('authenticated', 'B', format('truncate public.%I', tab)), '42501', tab || ' : vider la table refusé') from tests.cas order by tab;
@@ -188,6 +197,21 @@ select is(tests.essai('service_role', null, 'select 1 from public.notif_cle_cron
 select is(tests.essai('service_role', null, $$update public.notif_cle_cron set adresse = 'https://x.test/functions/v1/notifications'$$), '1', 'notif_cle_cron : le serveur écrit l''adresse');
 select is(tests.essai('service_role', null, $$update public.notif_cle_cron set secret = 'x'$$), '42501', 'notif_cle_cron : le serveur ne change pas le mot de passe');
 select is(tests.essai('service_role', null, format('select public.photo_compter(%L, current_date, 15)', tests.id('A'))), '1', 'photo_compter : le serveur l''appelle');
+
+-- ------------------------------------------------------------
+-- 7. Supprimer un compte emporte toutes ses lignes, et seulement les siennes
+-- ------------------------------------------------------------
+delete from auth.users where id = tests.id('A');
+create function tests.restantes(p_tab text, p_nom text) returns bigint language plpgsql as $$
+declare
+  n bigint;
+begin
+  execute format('select count(*) from public.%I where user_id = $1', p_tab) into n using tests.id(p_nom);
+  return n;
+end
+$$;
+select is(tests.restantes(tab, 'A'), 0::bigint, tab || ' : plus rien de A') from tests.cas where tab <> 'notif_cle_cron' order by tab;
+select is(tests.restantes(tab, 'B'), 1::bigint, tab || ' : B garde sa ligne') from tests.cas where tab <> 'notif_cle_cron' order by tab;
 
 select * from finish();
 rollback;

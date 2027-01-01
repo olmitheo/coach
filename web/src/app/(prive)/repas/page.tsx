@@ -3,12 +3,12 @@ import { EntetePage } from "@/components/entete-page";
 import { InviteInstallation } from "@/components/invite-installation";
 import { Repas } from "@/components/repas/repas";
 import { lireProfil } from "@/lib/donnees/lire-profil";
-import { exigerUtilisateur } from "@/lib/session";
+import { exigerAccord } from "@/lib/donnees/accord-compte";
 
 export const metadata: Metadata = { title: "Repas" };
 
 export default async function PageRepas() {
-  await exigerUtilisateur();
+  await exigerAccord();
   const donnees = await lireProfil();
   return (
     <>

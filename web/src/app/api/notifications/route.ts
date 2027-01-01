@@ -3,6 +3,7 @@ import { z } from "zod";
 import { lire } from "@/lib/formes/commun";
 import { formeDemandeNotifications } from "@/lib/formes/rappels";
 import { vientDeChezNous } from "@/lib/origine";
+import { lireAccord } from "@/lib/donnees/accord-compte";
 import { lireUtilisateur } from "@/lib/session";
 import { creerClient } from "@/lib/supabase/server";
 
@@ -17,6 +18,7 @@ export async function POST(demande: NextRequest) {
   if (!vientDeChezNous(demande)) return repondre({ erreur: "origine" }, 403);
   const utilisateur = await lireUtilisateur();
   if (!utilisateur) return repondre({ erreur: "connexion" }, 401);
+  if ((await lireAccord("sante")) !== "donne") return repondre({ erreur: "accord" }, 403);
 
   const recu = lire(formeDemandeNotifications, await demande.json().catch(() => null));
   if (!recu.ok) return repondre({ erreur: "forme" }, 400);

@@ -47,6 +47,20 @@ export type Database = {
                   Relationships: [
                     
                   ]
+                },"consentements": {
+                  Row: {
+                    "accorde": boolean,"id": number,"le": string,"type": string,"user_id": string,"version": string
+                  }
+                  ComputedFields: never
+                  Insert: {
+                    "accorde": boolean,"id"?: never,"le"?: string,"type": string,"user_id"?: string,"version": string
+                  }
+                  Update: {
+                    "accorde"?: boolean,"id"?: never,"le"?: string,"type"?: string,"user_id"?: string,"version"?: string
+                  }
+                  Relationships: [
+                    
+                  ]
                 },"courses": {
                   Row: {
                     "aliment_id": string,"grammes": number,"lundi": string,"modifie_le": string,"user_id": string

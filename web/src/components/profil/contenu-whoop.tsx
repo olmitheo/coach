@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { CaseAccord } from "@/components/case-accord";
 import { Carte } from "@/components/carte";
 import { Confirmation } from "@/components/confirmation";
 import { LigneValeur } from "@/components/ligne-valeur";
@@ -18,6 +19,7 @@ type Props = { compte: string; profil: Profil; etat: EtatWhoop | null; aujourdhu
 export function ContenuWhoop({ compte, profil, etat, aujourdhui, retour }: Props) {
   const { occupe, message, relier, mettreAJour, deconnecter } = useWhoop(compte, aujourdhui, retour);
   const [question, setQuestion] = useState(false);
+  const [accord, setAccord] = useState(false);
   const depense = depenseWhoopValable(profil, aujourdhui);
   const relie = (texte: string) => (occupe === "relier" ? "Ouverture de Whoop…" : texte);
 
@@ -27,8 +29,14 @@ export function ContenuWhoop({ compte, profil, etat, aujourdhui, retour }: Props
         <p className="text-base text-muted-foreground">
           Relie ton Whoop : ta dépense réelle remplace la formule, et tes séances, ton sommeil et ta récupération arrivent tout seuls.
         </p>
+        <p className="text-base text-muted-foreground">
+          « Déconnecter » efface ces données de ton compte et retire ton accord, quand tu veux.
+        </p>
+        <CaseAccord nom="accord-whoop" coche={accord} changer={setAccord}>
+          J’accepte que Coach lise et garde mes séances, mon sommeil, ma récupération et ma dépense Whoop.
+        </CaseAccord>
         <MessageFormulaire {...message} />
-        <Button variant="outline" disabled={!!occupe} onClick={relier}>{relie("Relier mon Whoop")}</Button>
+        <Button variant="outline" disabled={!!occupe || !accord} onClick={() => relier(true)}>{relie("Relier mon Whoop")}</Button>
       </Carte>
     );
 
@@ -42,7 +50,7 @@ export function ContenuWhoop({ compte, profil, etat, aujourdhui, retour }: Props
       {etat.aRenouveler && (
         <>
           <p role="alert" className="text-base font-medium">Whoop demande une nouvelle autorisation. Tes données sont gardées : il suffit de l’accepter à nouveau.</p>
-          <Button disabled={!!occupe} onClick={relier}>{relie("Renouveler l’autorisation")}</Button>
+          <Button disabled={!!occupe} onClick={() => relier()}>{relie("Renouveler l’autorisation")}</Button>
         </>
       )}
       <MessageFormulaire {...message} />

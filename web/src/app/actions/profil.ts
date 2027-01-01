@@ -4,20 +4,20 @@ import { apresRecommencer } from "@/lib/calculs/recommencer";
 import type { Json } from "@/lib/database.types";
 import { lireProfil, type DonneesProfil } from "@/lib/donnees/lire-profil";
 import { jour } from "@/lib/formes/commun";
-import { exigerUtilisateur } from "@/lib/session";
+import { exigerAccord } from "@/lib/donnees/accord-compte";
 import { creerClient } from "@/lib/supabase/server";
 
 const PANNE = "Rien n’est effacé. Réessaie dans un instant.";
 
 /** Le profil tel qu'il est maintenant dans le compte, juste avant de le changer */
 export async function relireProfil(): Promise<DonneesProfil> {
-  await exigerUtilisateur();
+  await exigerAccord();
   return lireProfil();
 }
 
 /** Efface le programme et le suivi, tout ou rien. Renvoie un message en cas d'échec, sinon null. */
 export async function recommencerInstallation(compte: string, aujourdhui: string): Promise<string | null> {
-  const { id } = await exigerUtilisateur();
+  const { id } = await exigerAccord();
   if (compte !== id) return "Un autre compte est connecté. Recharge la page.";
   if (!jour.safeParse(aujourdhui).success) return PANNE;
 

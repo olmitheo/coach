@@ -6,7 +6,7 @@ Coach : appli de suivi repas, sport et poids, pour téléphone, en français.
 
 - `main` (racine : `index.html`, `js/`, `css/`) : l'appli en service sur GitHub Pages, avec de vraies données. **Ne pas y toucher**, sauf correction de sécurité ou de bug demandée.
 - `refonte`, dossier `web/` : la nouvelle appli. Chaque phase part de `refonte` et y revient par une PR.
-- `supabase/migrations/`, `supabase/tests/` : la base de la nouvelle appli. `supabase/functions/whoop`, `notifications`, `_shared/serveur.ts` et `tests/` : la nouvelle appli, voir `docs/whoop-notifications.md`. Le reste de `supabase/` (scripts SQL, `coach`, `photo-repas`, `compte`) : l'appli en service, à déployer seulement depuis `main`. L'ancien projet Supabase est en lecture seule.
+- `supabase/migrations/`, `supabase/tests/` : la base de la nouvelle appli. `supabase/functions/whoop`, `notifications`, `supprimer-compte`, `_shared/serveur.ts` et `tests/` : la nouvelle appli, voir `docs/whoop-notifications.md`. Le reste de `supabase/` (scripts SQL, `coach`, `photo-repas`, `compte`) : l'appli en service, à déployer seulement depuis `main`. L'ancien projet Supabase est en lecture seule.
 
 ## Stack (web/)
 
@@ -30,7 +30,8 @@ Avant de coder avec Next.js, lire @web/AGENTS.md : la doc de la version install�
 - Jamais de clé secrète côté client, jamais de `NEXT_PUBLIC_` sur un secret.
 - Dépôt public : aucun secret, aucune donnée de santé, aucune adresse e-mail.
 - Toute nouvelle table Supabase : RLS activée + policies, via une migration.
-- Toute page privée va dans `src/app/(prive)/` et commence par `await exigerUtilisateur()`. Même règle pour chaque action serveur privée. Une page publique s’ajoute aussi dans `src/lib/routes.ts`.
+- Toute page privée va dans `src/app/(prive)/` et commence par `await exigerAccord()` : connecté, et d’accord pour les données de santé. Même règle pour chaque action serveur privée ; une adresse `/api` vérifie `lireAccord("sante")`. Seules les pages de `PAGES_SANS_ACCORD` (`lib/accord.ts`), l’export et la suppression s’en passent, avec `exigerUtilisateur()`. Une page publique s’ajoute aussi dans `src/lib/routes.ts`.
+- Droits (`docs/droits.md`) : `consentements` est un journal, jamais corrigé. Texte d’accord changé : changer sa version dans `lib/accord.ts`. Nouvelle table : l’ajouter à `TABLES_EXPORT`, sinon les types échouent, et la lier au compte avec `on delete cascade`. Jamais une clé ni un jeton dans l’export.
 - Données du compte : lecture dans `src/lib/donnees/` (illisible = erreur, jamais un compte vide), écriture par `/api/enregistrer` → fonction SQL `enregistrer_modifications` (la plus récente gagne, une seule partie de `profils.donnees` à la fois). Nouvelle table : l'ajouter à la fonction, à `formes/modifications.ts` et aux deux tests SQL.
 - Sans réseau (`src/lib/horsligne/`, IndexedDB) : le téléphone a une copie du compte et une file d'attente. Un écran affiche `useCompte(serveur)` et écrit avec `useEnregistrer()`, qui met dans la file avant d'envoyer. Nouvelle donnée modifiable hors ligne : l'ajouter à `appliquer.ts` et à `tests/hors-ligne.test.ts`. Forme de la copie changée : augmenter `VERSION_COPIE`. `envoyer()` : seulement ce qui demande Internet (installation, réglages). Jamais `profil` dans la file : une vieille copie effacerait un réglage plus récent.
 - Un panneau plein écran : `Panneau` + `useEtapes()`, pour que le geste retour du téléphone revienne en arrière puis ferme, sans changer d'écran.

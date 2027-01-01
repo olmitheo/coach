@@ -72,3 +72,10 @@ Seulement dans l'appli **installée** sur l'écran d'accueil. Tant que tu utilis
 - [ ] Noter le déjeuner avant l'heure : pas de rappel.
 - [ ] Le sélecteur d'heure de l'iPhone s'utilise bien, et « Enregistrer mes rappels » garde l'heure.
 - [ ] « Se déconnecter » : plus aucun rappel sur ce téléphone.
+
+## Tes droits (phase 8)
+Avec le compte de test seulement.
+- [ ] À l'ouverture, la page « Tes données de santé » s'affiche. Après « Continuer », l'appli s'ouvre et ne redemande plus.
+- [ ] Profil, « Exporter mes données », puis « Enregistrer le fichier » : la feuille de partage s'ouvre, et le fichier se range dans Fichiers.
+- [ ] « Voir ou retirer mon accord », puis « Retirer mon accord » : l'appli s'arrête et plus aucun rappel n'arrive. Redonner l'accord : tout revient. Les rappels sont à réactiver.
+- [ ] En dernier, « Supprimer mon compte » avec un compte de test : retour à la connexion, et on ne peut plus entrer.

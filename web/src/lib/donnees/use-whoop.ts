@@ -47,10 +47,11 @@ export function useWhoop(compte: string, aujourdhui: string, retour?: RetourWhoo
     return () => window.removeEventListener("pageshow", revenir);
   }, []);
 
-  async function relier() {
+  /** accord : la case vient d'être cochée. Sans elle, le serveur vérifie l'accord déjà donné. */
+  async function relier(accord?: true) {
     setOccupe("relier");
     setMessage({});
-    const reponse = await demanderWhoop(compte, "connecter");
+    const reponse = await demanderWhoop(compte, "connecter", accord);
     if (typeof reponse !== "string" && reponse.url) return window.location.assign(reponse.url); // la page de Whoop
     setMessage({ erreur: typeof reponse === "string" ? reponse : "Ça n’a pas marché. Réessaie dans un instant." });
     setOccupe(null);

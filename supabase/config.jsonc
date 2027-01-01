@@ -18,7 +18,8 @@
   // la tâche planifiée n'en a pas, et doit pouvoir appeler « notifications ».
   "functions": {
     "whoop": { "verify_jwt": false },
-    "notifications": { "verify_jwt": false }
+    "notifications": { "verify_jwt": false },
+    "supprimer-compte": { "verify_jwt": false }
   },
 
   "auth": {

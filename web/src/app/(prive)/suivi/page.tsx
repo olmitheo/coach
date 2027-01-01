@@ -3,12 +3,12 @@ import { EntetePage } from "@/components/entete-page";
 import { InviteInstallation } from "@/components/invite-installation";
 import { Suivi } from "@/components/suivi/suivi";
 import { lireProfil } from "@/lib/donnees/lire-profil";
-import { exigerUtilisateur } from "@/lib/session";
+import { exigerAccord } from "@/lib/donnees/accord-compte";
 
 export const metadata: Metadata = { title: "Suivi" };
 
 export default async function PageSuivi() {
-  await exigerUtilisateur();
+  await exigerAccord();
   const donnees = await lireProfil();
   return (
     <>

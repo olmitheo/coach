@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Cadre } from "@/components/cadre";
+import { AvecAccord } from "@/components/avec-accord";
 import { EtatEnvoi } from "@/components/hors-ligne/etat-envoi";
 import { Synchro } from "@/components/hors-ligne/synchro";
 
@@ -8,8 +9,10 @@ import { Synchro } from "@/components/hors-ligne/synchro";
 export default function MiseEnPagePrivee({ children }: { children: ReactNode }) {
   return (
     <Cadre onglets>
-      <Synchro />
-      <EtatEnvoi />
+      <AvecAccord>
+        <Synchro />
+        <EtatEnvoi />
+      </AvecAccord>
       {children}
     </Cadre>
   );

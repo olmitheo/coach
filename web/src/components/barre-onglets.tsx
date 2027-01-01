@@ -14,8 +14,8 @@ export function BarreOnglets({ rechargement = false }: { rechargement?: boolean 
   // Une page hors ligne garde sa propre CSP : la quitter doit recharger
   const Lien = rechargement ? "a" : Link;
 
-  // Pendant l'installation, une seule chose à faire
-  if (chemin === "/installation") return null;
+  // Pendant l'installation ou l'accord, une seule chose à faire
+  if (chemin === "/installation" || chemin === "/accord") return null;
 
   return (
     <nav
